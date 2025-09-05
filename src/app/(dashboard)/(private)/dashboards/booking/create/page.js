@@ -30,6 +30,8 @@ export default function BookingPage() {
     { id: 1, name: 'Card' },
     { id: 2, name: 'Online' }
   ]
+  const [paymentMethods, setPaymentMethods] = useState([])
+  const [selectedMethod, setSelectedMethod] = useState(null)
   const [checkInTime, setCheckInTime] = useState(() => {
     return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
   })
@@ -212,6 +214,9 @@ export default function BookingPage() {
 
         const res = await fetch('/api/extrabed')
         const da = await res.json()
+        const resp1 = await fetch(`/api/payments/banklist`)
+        const data1 = await resp1.json()
+        setPaymentMethods(data1.data)
         console.log('extrabed', da[0].price)
         setextrabedprice(da[0].price)
       } catch (error) {
@@ -393,6 +398,10 @@ export default function BookingPage() {
         alert('Please type where the customer is arrived from')
         return
       }
+      if (isAdvance === true && advancePaymentMethod !== '0' && !selectedMethod) {
+        alert('Please Select the bank account for advance payment')
+        return
+      }
 
       // ==== 2. BUILD CHECK-IN AND CHECK-OUT DATES ====
       const checkIn = new Date(checkInDate)
@@ -428,6 +437,7 @@ export default function BookingPage() {
         formData.append('bookingid', bookid)
         formData.append('extrabedprice', extrabedprice)
         formData.append('transaction', advancePaymentReference)
+        formData.append('bank', advancePaymentMethod !== '0' ? selectedMethod : null)
         formData.append('type', true)
         formData.append('isonline', isonline)
         formData.append('taxIncluded', includeTax)
@@ -1301,20 +1311,41 @@ export default function BookingPage() {
 
                         {/* Optional Reference Field */}
                         {advancePaymentMethod && advancePaymentMethod !== '0' && (
-                          <div className='flex items-center justify-between  text-sm text-gray-700'>
-                            <label className='mb-1 font-medium'>
-                              {advancePaymentMethod === 'CARD' ? 'Transaction number' : 'Transaction ID'}
-                            </label>
-                            <input
-                              type='text'
-                              value={advancePaymentReference}
-                              onChange={e => setAdvancePaymentReference(e.target.value)}
-                              className='w-full md:w-64 px-4 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-2 focus:ring-[#C59F56] focus:border-[#C59F56]'
-                              placeholder={
-                                advancePaymentMethod === 'CARD' ? 'Enter Transaction number' : 'Enter transaction ID'
-                              }
-                            />
-                          </div>
+                          <>
+                            <div className='flex items-center justify-between  text-sm text-gray-700'>
+                              <label className='mb-1 font-medium'>
+                                {advancePaymentMethod === 'CARD' ? 'Transaction number' : 'Transaction ID'}
+                              </label>
+                              <input
+                                type='text'
+                                value={advancePaymentReference}
+                                onChange={e => setAdvancePaymentReference(e.target.value)}
+                                className='w-full md:w-64 px-4 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-2 focus:ring-[#C59F56] focus:border-[#C59F56]'
+                                placeholder={
+                                  advancePaymentMethod === 'CARD' ? 'Enter Transaction number' : 'Enter transaction ID'
+                                }
+                              />
+                            </div>
+                            <div className='flex items-center justify-between  text-sm text-gray-700'>
+                              <label className='mb-1 font-medium'>Bank Account</label>
+                              <select
+                                value={selectedMethod}
+                                onChange={e => {
+                                  setSelectedMethod(e.target.value)
+                                }}
+                                className='w-full md:w-64 px-4 py-2 border border-gray-300 rounded-md bg-white shadow-sm focus:ring-2 focus:ring-[#C59F56] focus:border-[#C59F56]'
+                              >
+                                <option value='' disabled selected={!selectedMethod}>
+                                  Select Method
+                                </option>
+                                {paymentMethods.map(method => (
+                                  <option key={method.id} value={method.id}>
+                                    {method.name}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          </>
                         )}
                       </div>
                     )}

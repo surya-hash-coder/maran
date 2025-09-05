@@ -28,7 +28,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: 'Database connection failed', error: dbError.message }, { status: 500 })
     }
 
-    const isEmail = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+\$/.test(emailOrUsername)
+    const emailPattern = new RegExp('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+    const isEmail = emailPattern.test(emailOrUsername)
     console.log(`Is email: ${isEmail}, value: ${emailOrUsername}`)
 
     const user = await prisma.user.findUnique({

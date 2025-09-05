@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { Prisma, PrismaClient } from '@prisma/client'
 import jwt from 'jsonwebtoken'
+import { sendSMS } from '@/utils/sendsms'
 const prisma = new PrismaClient({
   log: [
     { emit: 'event', level: 'query' },
@@ -111,7 +112,11 @@ export async function GET(req: NextRequest) {
               status: true
             },
             select: {
-              amount: true
+              amount: true,
+              method: true,
+              date: true,
+              transactionid: true,
+              bankAccountId: true
             }
           }
         }
@@ -176,6 +181,7 @@ export async function POST(req: NextRequest) {
       isadvance,
       amount,
       method,
+      bank,
       transaction
     } = body
 
@@ -260,14 +266,29 @@ export async function POST(req: NextRequest) {
             method: parseInt(method),
             note: `Advance payment for booking ${booking.id}`,
             transactionid: transaction,
-            date: new Date()
+            date: new Date(),
+            bankAccountId: bank ? parseInt(bank) : null,
+            isadvance: true
           }
         })
       }
 
       return { booking, customer, bookingRooms }
     })
+    // const customer = await prisma.customer.findUnique({
+    //     where: { id: Number(result.booking.customerId) },
+    //     select: { name: true, phoneNumber: true }
+    //   })
 
+    //   if (customer?.phoneNumber) {
+    //     await sendSMS(customer.phoneNumber, 'bookingConfirmation', {
+    //       name: customer.name || 'Guest',
+    //       details: `for ${result.booking.rooms} room(s)`,
+    //       total: totalAmount,
+    //       paid: Number(amount || 0),
+    //       balance: totalAmount - Number(amount || 0)
+    //     })
+    //   }
     return NextResponse.json(
       {
         message: 'Booking created successfully',
@@ -343,167 +364,6 @@ export async function PATCH(request: NextRequest) {
     )
   }
 }
-
-// export async function PUT(req: NextRequest) {
-//   try {
-//     const user = verifyToken(req)
-//     if (!user) {
-//       return NextResponse.json({ message: 'Unauthorized' }, { status: 403 })
-//     }
-//     const body = await req.json()
-//     const {
-//       bookingId,
-//       phoneNumber,
-//       customerName,
-//       checkIn,
-//       numberOfRooms,
-//       isadvance,
-//       amount,
-//       method,
-//       transaction,
-//       arriveFrom
-//     } = body
-//     console.log('[DEBUG] PUT request body:', body)
-//     // Validate required fields
-//     if (!bookingId || !phoneNumber || !customerName || !checkIn || !numberOfRooms) {
-//       console.log('[DEBUG] Missing required fields:', {
-//         bookingId,
-//         phoneNumber,
-//         customerName,
-//         checkIn,
-//         numberOfRooms
-//       })
-//       return NextResponse.json(
-//         { message: 'Missing required fields (bookingId, phoneNumber, customerName, checkIn, numberOfRooms)' },
-//         { status: 400 }
-//       )
-//     }
-
-//     // Parse and validate date
-//     const checkInDate = new Date(checkIn)
-//     if (isNaN(checkInDate.getTime())) {
-//       return NextResponse.json({ message: 'Invalid date format' }, { status: 400 })
-//     }
-//     const result = await prisma.$transaction(async tx => {
-//       const existingBooking = await tx.booking.findUnique({
-//         where: { id: Number(bookingId) },
-//         include: { customer: true }
-//       })
-
-//       if (!existingBooking) {
-//         throw new Error('Booking not found')
-//       }
-
-//       if (existingBooking.userId !== user.id) {
-//         throw new Error('Unauthorized to update this booking')
-//       }
-
-//       // 2. Update customer information if changed
-//       let customer = existingBooking.customer
-//       const customerChanged = customer.phoneNumber !== phoneNumber || customer.name !== customerName
-
-//       if (customerChanged) {
-//         customer = await tx.customer.update({
-//           where: { id: existingBooking.customerId },
-//           data: {
-//             phoneNumber,
-//             name: customerName
-//           }
-//         })
-//       }
-
-//       // 3. Prepare booking update data
-//       const bookingUpdateData = {
-//         date: checkInDate,
-//         rooms: numberOfRooms,
-//         isadvance: isadvance,
-//         ...(arriveFrom && { arriveFrom })
-//       }
-
-//       // 4. Update the booking
-//       const updatedBooking = await tx.booking.update({
-//         where: { id: Number(bookingId) },
-//         data: bookingUpdateData
-//       })
-
-//       // 5. Handle advance payment updates
-
-//       if (isadvance) {
-//         const hasValidAmount = typeof amount === 'number' && !isNaN(amount)
-//         const hasValidMethod = typeof method === 'number' && method >= 0
-
-//         if (hasValidAmount && hasValidMethod) {
-//           // Check for existing advance payment
-//           const existingPayment = await tx.payment.findFirst({
-//             where: {
-//               bookingId: Number(bookingId),
-//               isadvance: true
-//             }
-//           })
-
-//           if (existingPayment) {
-//             await tx.payment.update({
-//               where: { id: existingPayment.id },
-//               data: {
-//                 amount: new Prisma.Decimal(amount),
-//                 method,
-//                 transactionid: transaction || null,
-//                 date: new Date()
-//               }
-//             })
-//           } else {
-//             await tx.payment.create({
-//               data: {
-//                 amount: new Prisma.Decimal(amount),
-//                 bookingId: Number(bookingId),
-//                 method,
-//                 note: `Advance payment for booking ${updatedBooking.bookingref}`,
-//                 transactionid: transaction || null,
-//                 date: new Date(),
-//                 isadvance: true
-//               }
-//             })
-//           }
-//         } else {
-//           console.log('[DEBUG] Advance true but missing amount/method → skipping payment update')
-//         }
-//       } else {
-//         // delete old advance payments if user unchecked it
-//         await tx.payment.deleteMany({
-//           where: {
-//             bookingId: Number(bookingId),
-//             isadvance: true
-//           }
-//         })
-//       }
-
-//       return { booking: updatedBooking, customer }
-//     })
-//     return NextResponse.json(
-//       {
-//         message: 'Booking updated successfully',
-//         booking: result.booking,
-//         customer: result.customer,
-//         status: 'UPDATED'
-//       },
-//       { status: 200 }
-//     )
-//   } catch (error) {
-//     console.error('[DEBUG] Booking update error:', error)
-//     return NextResponse.json(
-//       {
-//         message: error instanceof Error ? error.message : 'Error updating booking',
-//         ...(process.env.NODE_ENV === 'development' && {
-//           stack: error instanceof Error ? error.stack : undefined,
-//           fullError: JSON.stringify(error, Object.getOwnPropertyNames(error))
-//         })
-//       },
-//       { status: 500 }
-//     )
-//   } finally {
-//     await prisma.$disconnect()
-//   }
-// }
 
 const tag = (step: string) => `[PUT/BookingUpdate] ${step}`
 
@@ -639,7 +499,7 @@ export async function PUT(req: NextRequest) {
             name: customerName!
           }
         })
-        console.log(tag('TX_CUSTOMER_UPDATE_AFTER'), { customerId: customer.id })
+        // console.log(tag('TX_CUSTOMER_UPDATE_AFTER'), { customerId: customer.id })
       }
 
       // 5.c) Update booking core fields

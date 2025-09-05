@@ -16,6 +16,7 @@ type Booking = {
     payments?: {
         amount: string;
         method: number;
+        bankAccountId?: number;
         transactionid?: string;
     }[];
     arriveFrom?: string;
@@ -49,6 +50,8 @@ export const EditBookingModal = ({ booking, onClose }: EditBookingModalProps) =>
     const [showSuggestions, setShowSuggestions] = useState(false);
     const [hasSelected, setHasSelected] = useState(false);
     const [phoneInputTouched, setPhoneInputTouched] = useState(false);
+    const [paymentMethod, setPaymentMethods] = useState([])
+    const [selectedMethod, setSelectedMethod] = useState('')
     function toISTLocalDatetime(dateString: string) {
         const date = new Date(dateString);
         const istOffset = 5.5 * 60; // minutes
@@ -65,6 +68,7 @@ export const EditBookingModal = ({ booking, onClose }: EditBookingModalProps) =>
             numberOfRooms: booking.rooms,
             amount: booking.payments?.[0]?.amount || '',
             method: booking.payments?.[0]?.method?.toString() || '0',
+            bank: booking.payments?.[0]?.bankAccountId?.toString() || '0',
             transaction: booking.payments?.[0]?.transactionid || '',
             arriveFrom: booking.arriveFrom || ''
         }
@@ -80,6 +84,17 @@ export const EditBookingModal = ({ booking, onClose }: EditBookingModalProps) =>
     }, [])
     useEffect(() => {
         // Reset form with booking data when booking changes
+        const fetchdata = async () => {
+            try {
+                const resp1 = await fetch(`/api/payments/banklist`)
+                const data1 = await resp1.json()
+                setPaymentMethods(data1.data)
+            } catch (error) {
+                console.log('Error fetching bank list', error);
+            }
+        }
+        fetchdata()
+        console.log('Resetting form with booking data:', booking);
         reset({
             customerName: booking.customerName,
             customerPhone: booking.customerPhone,
@@ -124,7 +139,8 @@ export const EditBookingModal = ({ booking, onClose }: EditBookingModalProps) =>
                     amount: data.amount,
                     method: Number(data.method),
                     transaction: data.transaction,
-                    arriveFrom: data.arriveFrom
+                    arriveFrom: data.arriveFrom,
+                    bank: null // No bank selection in edit form
                 })
             });
 
@@ -345,7 +361,7 @@ export const EditBookingModal = ({ booking, onClose }: EditBookingModalProps) =>
                                 Payment Details
                                 {/* <span className="bg-green-100 text-green-800 text-xs px-2 py-1 rounded-full ml-2">Required</span> */}
                             </h3>
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-2">
                                         Amount *
@@ -370,7 +386,7 @@ export const EditBookingModal = ({ booking, onClose }: EditBookingModalProps) =>
                                         {...register('method', { required: false })}
                                         className="border border-gray-300 rounded-lg px-4 py-3 w-full focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-all duration-200 bg-white"
                                     >
-                                        {paymentMethods.map((method) => (
+                                        {paymentMethods.map((method: any) => (
                                             <option key={method.id} value={method.id}>
                                                 {method.icon} {method.name}
                                             </option>
@@ -389,6 +405,21 @@ export const EditBookingModal = ({ booking, onClose }: EditBookingModalProps) =>
                                         className="border border-gray-300 rounded-lg px-4 py-3 w-full focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-all duration-200 bg-white"
                                         placeholder="Enter transaction ID"
                                     />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                                        Bank account
+                                    </label>
+                                    <select
+                                        {...register('bank', { required: false })}
+                                        className="border border-gray-300 rounded-lg px-4 py-3 w-full focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-all duration-200 bg-white"
+                                    >
+                                        {paymentMethod.map((method: any) => (
+                                            <option key={method.id} value={method.id}>
+                                                {method.name}
+                                            </option>
+                                        ))}
+                                    </select>
                                 </div>
                             </div>
                         </div>

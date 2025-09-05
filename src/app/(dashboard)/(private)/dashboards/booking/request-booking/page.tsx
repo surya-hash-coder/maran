@@ -87,6 +87,8 @@ export default function RequestBookingPage() {
     const [refundmethod, setrefundmethod] = useState(0)
     const [refundtransaction, setrefundtransaction] = useState('')
     const [isProcessingRefund, setIsProcessingRefund] = useState(false);
+    const [paymentMethods, setPaymentMethods] = useState([])
+    const [selectedMethod, setSelectedMethod] = useState('')
     const [availableRooms, setavailableRooms] = useState<{
         occupancy: number;
         online_nonac: number;
@@ -249,6 +251,9 @@ export default function RequestBookingPage() {
                 }
             })
             const { data, pagination } = await res.json()
+            const resp1 = await fetch(`/api/payments/banklist`)
+            const data1 = await resp1.json()
+            setPaymentMethods(data1.data)
             console.log('data', data)
             setBookings(data)
             setTotalPages(pagination.totalPages)
@@ -339,7 +344,10 @@ export default function RequestBookingPage() {
             alert(`Please select exactly ${numberOfRooms} room(s).`);
             return;
         }
-
+        if (advancePaymentMethod !== '0' && !selectedMethod) {
+            alert('Please Select the bank account for advance payment')
+            return
+        }
         setSubmitting(true);
         try {
             const token = localStorage.getItem('token');
@@ -369,6 +377,7 @@ export default function RequestBookingPage() {
                     amount: advanceamount,
                     method: advancePaymentMethod,
                     transaction: advancePaymentReference,
+                    bank: advancePaymentMethod !== '0' ? selectedMethod : null
                 }),
             });
 
@@ -729,7 +738,7 @@ export default function RequestBookingPage() {
                                                     />
                                                 </div>
                                             </div>
-                                            {advancePaymentMethod && advancePaymentMethod !== "CASH" && (
+                                            {advancePaymentMethod && advancePaymentMethod !== "0" && (
                                                 <div>
                                                     <label className="block text-sm font-medium text-gray-700 mb-1">Transaction ID</label>
                                                     <input
@@ -741,6 +750,21 @@ export default function RequestBookingPage() {
                                                     />
                                                 </div>
                                             )}
+                                            {advancePaymentMethod && advancePaymentMethod !== "0" &&
+                                                <div>
+                                                    <label className="block text-sm font-medium text-gray-700 mb-1">Bank account</label>
+                                                    <select
+                                                        value={selectedMethod}
+                                                        onChange={(e) => setSelectedMethod(e.target.value)}
+                                                        className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                                                    >
+                                                        <option value="">Select Method</option>
+                                                        {paymentMethods.map((method: any) => (
+                                                            <option key={method.id} value={method.id}>{method.name}</option>
+                                                        ))}
+                                                    </select>
+                                                </div>
+                                            }
                                         </div>
                                     )}
                                 </section>

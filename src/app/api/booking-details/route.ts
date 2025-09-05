@@ -201,9 +201,9 @@ export async function GET(request: NextRequest) {
       const checkInDate = startOfDay(checkInIST)
       const checkOutDate = startOfDay(checkOutIST)
 
-      console.log(`Processing Room ${bookingRoom.room.roomNumber} (${bookingRoom.booking.bookingref}):`)
-      console.log(`  CheckIn: ${format(checkInDate, 'yyyy-MM-dd')}`)
-      console.log(`  CheckOut: ${format(checkOutDate, 'yyyy-MM-dd')}`)
+      // console.log(`Processing Room ${bookingRoom.room.roomNumber} (${bookingRoom.booking.bookingref}):`)
+      // console.log(`  CheckIn: ${format(checkInDate, 'yyyy-MM-dd')}`)
+      // console.log(`  CheckOut: ${format(checkOutDate, 'yyyy-MM-dd')}`)
 
       const bookingRef = bookingRoom.booking.bookingref
       const isCheckingInToday = format(checkInDate, 'yyyy-MM-dd') === format(requestedDateOnly, 'yyyy-MM-dd')
@@ -231,7 +231,7 @@ export async function GET(request: NextRequest) {
             bookedRooms: activeBookingRooms.filter(br => br.booking.bookingref === bookingRef)
           })
           processedBookings.set(`checkin_${bookingRef}`, true)
-          console.log(`  Added to check-in list`)
+          // console.log(`  Added to check-in list`)
         }
       }
 
@@ -242,7 +242,7 @@ export async function GET(request: NextRequest) {
             bookedRooms: activeBookingRooms.filter(br => br.booking.bookingref === bookingRef)
           })
           processedBookings.set(`overstay_${bookingRef}`, true)
-          console.log(`  Added to overstay list`)
+          // console.log(`  Added to overstay list`)
         }
       } else if (isOccupiedOnDate && !isCheckingInToday) {
         // Only add to staying if not already in check-in or overstay
@@ -256,7 +256,7 @@ export async function GET(request: NextRequest) {
             bookedRooms: activeBookingRooms.filter(br => br.booking.bookingref === bookingRef)
           })
           processedBookings.set(`staying_${bookingRef}`, true)
-          console.log(`  Added to staying list`)
+          // console.log(`  Added to staying list`)
         }
       }
     }

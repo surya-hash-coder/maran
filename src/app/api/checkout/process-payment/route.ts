@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/libs/prisma'
 import { z } from 'zod'
+import { sendSMS } from '@/utils/sendsms'
 
 // Updated validation schema to include checkout flag
 const paymentSchema = z.object({
@@ -10,12 +11,15 @@ const paymentSchema = z.object({
   note: z.string().optional(),
   totalAmount: z.number().positive().optional(),
   checkout: z.boolean().optional().default(false), // New field for checkout flag
-  checkoutDate: z.string().optional() // Optional checkout date
+  checkoutDate: z.string().optional(), // Optional checkout date
+  bank: z.number().optional(),
+  transact: z.string().optional()
 })
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
+    console.log('Request body:', body)
     const { transact } = body
     const validatedData = paymentSchema.parse(body)
     const { bookingId, amount, totalAmount, checkout, checkoutDate } = validatedData
@@ -27,7 +31,8 @@ export async function POST(request: NextRequest) {
         include: {
           bill: true,
           payments: true,
-          bookedRooms: true
+          bookedRooms: true,
+          customer: true
         }
       })
 
@@ -142,14 +147,24 @@ export async function POST(request: NextRequest) {
           amount,
           method: validatedData.method,
           note: validatedData.note,
-          transactionid: transact
+          transactionid: transact,
+          bankAccountId: validatedData.bank || null
         }
       })
 
       // Calculate payment summary
       const totalPaid = booking.payments.reduce((sum, p) => sum + Number(p.amount), 0) + Number(amount)
       const balance = Number(bill.totalAmount) - totalPaid
-
+      if (booking.customer?.phoneNumber) {
+        await sendSMS(booking.customer.phoneNumber, 'reviewRequest', {
+          name: booking.customer.name || 'Guest',
+          date: `on ${new Date().toLocaleDateString('en-IN', {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric'
+          })}`
+        })
+      }
       return NextResponse.json({
         success: true,
         data: {

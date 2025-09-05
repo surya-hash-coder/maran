@@ -21,6 +21,8 @@ export default function CheckoutPage() {
   const [originalCheckoutDate, setOriginalCheckoutDate] = useState('')
   const [originalCheckoutTime, setOriginalCheckoutTime] = useState('')
   const searchParams = useSearchParams()
+  const [paymentMethods, setPaymentMethods] = useState([])
+  const [selectedMethod, setSelectedMethod] = useState('')
   const id = searchParams.get('id')
   const [checkoutDate, setCheckoutDate] = useState('')
   const [checkoutTime, setCheckoutTime] = useState('')
@@ -45,6 +47,9 @@ export default function CheckoutPage() {
         console.log('this is fetchbilling checkout ', utcCheckout)
         const response = await fetch(`/api/checkout/billing?bookingId=${id}&checkout=${utcCheckout}`)
         const result = await response.json()
+        const resp1 = await fetch(`/api/payments/banklist`)
+        const data1 = await resp1.json()
+        setPaymentMethods(data1.data)
         console.log('booking checkout', result.data)
         if (result.success) {
           setBillingData(result.data)
@@ -91,7 +96,8 @@ export default function CheckoutPage() {
           paid: billingData.totalPayments,
           balance: billingData.balanceDue,
           checkout: true,
-          checkoutDate: billingData.checkOut
+          checkoutDate: billingData.checkOut,
+          bank: paymentMethod !== 0 ? parseInt(selectedMethod) : 0
         })
       })
 
@@ -554,66 +560,91 @@ export default function CheckoutPage() {
 
                     {/* Payment Notes */}
                     {billingData.balanceDue !== 0 && (
-                      <div className='space-y-2 mb-6'>
-                        <label className='block text-sm font-medium text-gray-700'>
-                          {billingData.balanceDue > 0 ? 'Payment Notes' : 'Refund Notes'}
-                        </label>
-                        <textarea
-                          className='w-full p-3 border rounded-xl focus:ring-2 focus:ring-blue-200'
-                          rows={2}
-                          value={paymentNote}
-                          onChange={e => setPaymentNote(e.target.value)}
-                          placeholder={
-                            billingData.balanceDue > 0 ? 'Add any payment notes...' : 'Add any refund notes...'
-                          }
-                        />
-                        <div>
-                          <label className='block text-sm font-medium text-gray-700 my-2'>
-                            {billingData.balanceDue > 0 ? 'Amount paid now' : 'Refund amount'}
-                          </label>
-                          <input
-                            className='w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-200'
-                            value={amount}
-                            onChange={e => {
-                              // Remove non-numeric characters except decimal point
-                              let value = e.target.value.replace(/[^0-9.]/g, '')
-
-                              // Ensure only one decimal point
-                              const decimalCount = (value.match(/\./g) || []).length
-                              if (decimalCount > 1) {
-                                value = value.slice(0, value.lastIndexOf('.'))
-                              }
-
-                              // Ensure maximum of 2 decimal places
-                              if (value.includes('.')) {
-                                const parts = value.split('.')
-                                if (parts[1].length > 2) {
-                                  value = parts[0] + '.' + parts[1].slice(0, 2)
+                      <div>
+                        <div className='space-y-2 mb-6'>
+                          <div className='grid grid-cols-1 md:grid-cols-2 gap-4 mb-4'>
+                            <div>
+                              <label className='block text-sm font-medium text-gray-700'>
+                                {billingData.balanceDue > 0 ? 'Payment Notes' : 'Refund Notes'}
+                              </label>
+                              <textarea
+                                className='w-full p-3 border rounded-xl focus:ring-2 focus:ring-blue-200'
+                                rows={2}
+                                value={paymentNote}
+                                onChange={e => setPaymentNote(e.target.value)}
+                                placeholder={
+                                  billingData.balanceDue > 0 ? 'Add any payment notes...' : 'Add any refund notes...'
                                 }
-                              }
+                              />
+                            </div>
+                            <div>
+                              {(paymentMethod === 2 || paymentMethod === 1) && (
+                                <>
+                                  <label className='block text-sm font-medium text-gray-700 mb-1'>Bank account</label>
+                                  <select
+                                    value={selectedMethod}
+                                    onChange={e => setSelectedMethod(e.target.value)}
+                                    className='w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-400'
+                                  >
+                                    <option value=''>Select Method</option>
+                                    {paymentMethods.map(method => (
+                                      <option key={method.id} value={method.id}>
+                                        {method.name}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                          <div>
+                            <label className='block text-sm font-medium text-gray-700 my-2'>
+                              {billingData.balanceDue > 0 ? 'Amount paid now' : 'Refund amount'}
+                            </label>
+                            <input
+                              className='w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-200'
+                              value={amount}
+                              onChange={e => {
+                                // Remove non-numeric characters except decimal point
+                                let value = e.target.value.replace(/[^0-9.]/g, '')
 
-                              // Convert to number and check against balance
-                              const numValue = parseFloat(value || 0)
-                              if (!isNaN(numValue)) {
-                                if (numValue > Math.abs(billingData.balanceDue)) {
-                                  setamount(Math.abs(billingData.balanceDue).toFixed(2))
-                                } else {
-                                  setamount(value)
+                                // Ensure only one decimal point
+                                const decimalCount = (value.match(/\./g) || []).length
+                                if (decimalCount > 1) {
+                                  value = value.slice(0, value.lastIndexOf('.'))
                                 }
-                              } else {
-                                setamount('')
-                              }
-                            }}
-                            onBlur={() => {
-                              // Format to 2 decimal places on blur
-                              if (amount) {
-                                const numValue = parseFloat(amount)
+
+                                // Ensure maximum of 2 decimal places
+                                if (value.includes('.')) {
+                                  const parts = value.split('.')
+                                  if (parts[1].length > 2) {
+                                    value = parts[0] + '.' + parts[1].slice(0, 2)
+                                  }
+                                }
+
+                                // Convert to number and check against balance
+                                const numValue = parseFloat(value || 0)
                                 if (!isNaN(numValue)) {
-                                  setamount(numValue.toFixed(2))
+                                  if (numValue > Math.abs(billingData.balanceDue)) {
+                                    setamount(Math.abs(billingData.balanceDue).toFixed(2))
+                                  } else {
+                                    setamount(value)
+                                  }
+                                } else {
+                                  setamount('')
                                 }
-                              }
-                            }}
-                          />
+                              }}
+                              onBlur={() => {
+                                // Format to 2 decimal places on blur
+                                if (amount) {
+                                  const numValue = parseFloat(amount)
+                                  if (!isNaN(numValue)) {
+                                    setamount(numValue.toFixed(2))
+                                  }
+                                }
+                              }}
+                            />
+                          </div>
                         </div>
                       </div>
                     )}
@@ -678,27 +709,6 @@ export default function CheckoutPage() {
                           </>
                         )}
                       </button>
-                      {/* 
-                      <button
-                        onClick={handleCheckout}
-                        className={`px-6 py-2.5 rounded-xl flex items-center gap-2 transition-colors ${
-                          isCheckingOut
-                            ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
-                            : 'bg-green-600 text-white hover:bg-green-700'
-                        }`}
-                      >
-                        {isCheckingOut ? (
-                          <>
-                            <div className='h-5 w-5 border-2 border-white border-t-transparent rounded-full animate-spin' />
-                            Processing...
-                          </>
-                        ) : (
-                          <>
-                            <span>Checkout without payment</span>
-                            <span>✓</span>
-                          </>
-                        )}
-                      </button> */}
                     </div>
                   </div>
                 </div>

@@ -8,22 +8,25 @@ datasource db {
 }
 
 model payment {
-  id            Int      @id @default(autoincrement())
+  id            Int          @id @default(autoincrement())
   bookingId     Int
-  amount        Decimal  @db.Decimal(10, 2)
-  method        Int //0- cash    1 -card  2- online
-  date          DateTime @default(now())
-  isadvance     Boolean  @default(true)
+  amount        Decimal      @db.Decimal(10, 2)
+  method        Int // 0- cash, 1 - card, 2- online
+  date          DateTime     @default(now())
+  isadvance     Boolean      @default(true)
   transactionid String?
   note          String?
-  createdAt     DateTime @default(now())
-  booking       booking  @relation(fields: [bookingId], references: [id])
+  createdAt     DateTime     @default(now())
+  booking       booking      @relation(fields: [bookingId], references: [id])
   billId        Int? // Make this optional if payments can exist without a bill
-  bill          bill?    @relation(fields: [billId], references: [id])
-  status        Boolean  @default(true)
+  bill          bill?        @relation(fields: [billId], references: [id])
+  bankAccountId Int? // Reference to bank account for online/card payments
+  bankAccount   bankaccount? @relation(fields: [bankAccountId], references: [id])
+  status        Boolean      @default(true)
 
   @@index([bookingId], name: "payment_bookingId_index")
   @@index([billId], name: "payment_billId_index")
+  @@index([bankAccountId], name: "payment_bankAccountId_index")
 }
 
 model booking {
@@ -321,4 +324,14 @@ model vendor {
   phonenumber String    @unique
   address     String?
   expenses    expense[]
+}
+
+model bankaccount {
+  id             Int       @id @default(autoincrement())
+  name           String    @unique
+  account_number String    @unique
+  status         Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  payments       payment[]
 }
