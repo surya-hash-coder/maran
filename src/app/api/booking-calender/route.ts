@@ -105,10 +105,10 @@ export async function GET(request: NextRequest) {
       const checkInDate = startOfDay(checkInIST)
       const checkOutDate = startOfDay(checkOutIST)
 
-      console.log(`Room ${bookingRoom.room.roomNumber} (ID: ${bookingRoom.roomId}):`)
-      console.log(`CheckIn: ${format(checkInDate, 'yyyy-MM-dd')}`)
-      console.log(`CheckOut: ${format(checkOutDate, 'yyyy-MM-dd')}`)
-      console.log(`IsCheckedOut: ${bookingRoom.isCheckedOut}`)
+      // console.log(`Room ${bookingRoom.room.roomNumber} (ID: ${bookingRoom.roomId}):`)
+      // console.log(`CheckIn: ${format(checkInDate, 'yyyy-MM-dd')}`)
+      // console.log(`CheckOut: ${format(checkOutDate, 'yyyy-MM-dd')}`)
+      // console.log(`IsCheckedOut: ${bookingRoom.isCheckedOut}`)
 
       // Determine effective end date for occupancy
       let effectiveEndDate = checkOutDate
@@ -129,13 +129,13 @@ export async function GET(request: NextRequest) {
           end: occupancyEnd
         })
 
-        console.log(`  Occupied days: ${occupiedDays.map(d => format(d, 'yyyy-MM-dd')).join(', ')}`)
+        // console.log(`  Occupied days: ${occupiedDays.map(d => format(d, 'yyyy-MM-dd')).join(', ')}`)
 
         for (const day of occupiedDays) {
           const dateStr = format(day, 'yyyy-MM-dd')
           if (days[dateStr]) {
             days[dateStr].booked += 1
-            console.log(`  Marked ${dateStr} as booked`)
+            // console.log(`  Marked ${dateStr} as booked`)
           }
         }
       }
@@ -148,7 +148,7 @@ export async function GET(request: NextRequest) {
 
       if (days[dateStr]) {
         days[dateStr].requested += booking.rooms
-        console.log(`Added ${booking.rooms} requested rooms for ${dateStr}`)
+        // console.log(`Added ${booking.rooms} requested rooms for ${dateStr}`)
       }
     }
 
