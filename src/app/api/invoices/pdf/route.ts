@@ -6,7 +6,6 @@ import path from 'path'
 import fs from 'fs'
 const prisma = new PrismaClient()
 import { parseISO } from 'date-fns'
-import { check } from 'valibot'
 let puppeteer: any
 let chromium: any
 const isVercel = !!process.env.VERCEL
@@ -367,14 +366,14 @@ function generateHTML(invoice: InvoiceData): string {
   <tr>
     <td class="bold_text" style="padding: 10px 0 0 0;" align="center"></td>
     <td class="bold_text" align="center" style="padding: 10px 0 0 0;"></td>
-    <td align="center" style="padding: 10px 0 0 0;">CGST (6%) </td>
-    <td class="bold_text" align="right" style="padding: 10px 2px 0 0;">₹${cgstAmount}</td>
+    <td align="center" style="padding: 10px 0 0 0;">${parseInt(invoice.charges.tax) > 0 ? `CGST (${parseInt(invoice.charges.tax_percentage) / 2}%)` : ''}</td>
+    <td class="bold_text" align="right" style="padding: 10px 2px 0 0;">${parseInt(invoice.charges.tax) > 0 ? `₹${cgstAmount}` : ''}</td>
   </tr>
   <tr>
     <td class="bold_text" style="padding: 10px 0 0 0;" align="center"></td>
     <td class="bold_text" align="center" style="padding: 10px 0 0 0;"></td>
-    <td align="center" style="padding: 10px 0 0 0;">SGST (6%) </td>
-    <td class="bold_text" align="right" style="padding: 10px 2px 0 0;">₹${sgstAmount}</td>
+    <td align="center" style="padding: 10px 0 0 0;">${parseInt(invoice.charges.tax) > 0 ? `SGST (${parseInt(invoice.charges.tax_percentage) / 2}%)` : ''}</td>
+    <td class="bold_text" align="right" style="padding: 10px 2px 0 0;">${parseInt(invoice.charges.tax) > 0 ? `₹${sgstAmount}` : ''}</td>
   </tr>
 `
   return `

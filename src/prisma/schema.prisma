@@ -335,3 +335,14 @@ model bankaccount {
   updatedAt      DateTime  @updatedAt
   payments       payment[]
 }
+
+model sms_template {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  template_id String   @map("template_id") // Map camelCase to snake_case
+  message     String   @db.Text
+  created_at  DateTime @default(now()) @map("created_at")
+  updated_at  DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@map("sms_template")
+}

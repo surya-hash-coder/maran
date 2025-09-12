@@ -25,7 +25,6 @@ export async function POST(request: NextRequest) {
     const { bookingId, amount, totalAmount, checkout, checkoutDate } = validatedData
 
     return await prisma.$transaction(async tx => {
-      // Fetch booking with all related data including bookedRooms for tax calculation
       const booking = await tx.booking.findUnique({
         where: { id: bookingId },
         include: {
@@ -35,7 +34,7 @@ export async function POST(request: NextRequest) {
           customer: true
         }
       })
-
+      console.log('booking found')
       if (!booking) {
         return NextResponse.json({ success: false, error: 'Booking not found' }, { status: 404 })
       }
@@ -53,7 +52,7 @@ export async function POST(request: NextRequest) {
           where: { id: bookingId },
           data: { bookingstatus: 0 }
         })
-
+        console.log('Booking status updated to closed')
         // Update room statuses
         await Promise.all(
           booking.bookedRooms.map(room =>
@@ -63,7 +62,7 @@ export async function POST(request: NextRequest) {
             })
           )
         )
-
+        console.log('Room statuses updated to available')
         // Update booking rooms with checkout info
         await Promise.all(
           booking.bookedRooms.map(room => {
@@ -81,6 +80,7 @@ export async function POST(request: NextRequest) {
             })
           })
         )
+        console.log('Booking rooms updated with checkout info')
       }
 
       // Handle bill creation/update
@@ -110,7 +110,7 @@ export async function POST(request: NextRequest) {
             status: true
           }
         })
-
+        console.log('Invoice prefix fetched:', invoicePrefix)
         if (!invoicePrefix) {
           return NextResponse.json(
             {
@@ -137,6 +137,7 @@ export async function POST(request: NextRequest) {
             istax: isTaxBill // Set istax based on whether there's tax
           }
         })
+        console.log('New bill created:', bill)
       }
 
       // Create payment
@@ -151,7 +152,7 @@ export async function POST(request: NextRequest) {
           bankAccountId: validatedData.bank || null
         }
       })
-
+      console.log('Payment recorded:', payment)
       // Calculate payment summary
       const totalPaid = booking.payments.reduce((sum, p) => sum + Number(p.amount), 0) + Number(amount)
       const balance = Number(bill.totalAmount) - totalPaid

@@ -263,9 +263,20 @@ export default function AddCustomerModal({ isOpen, onClose, initialPhone, onSave
             }, 300); // Small delay to allow animation
         }
     }, [isOpen, initialName, initialPhone]);
+
     const handleSubmit = async (e: React.FormEvent) => {
         try {
             e.preventDefault();
+            if (gstno && gstno.trim() !== '') {
+                if (!isValidGSTNumber(gstno)) {
+                    setMessage({
+                        text: 'Please enter a valid GST number',
+                        type: 'error'
+                    });
+                    return;
+                }
+            }
+
             const formData = new FormData();
             Object.entries(form).forEach(([key, value]) => formData.append(key, value));
             if (adhaar) formData.append('adhaarPicture', adhaar);
@@ -325,7 +336,15 @@ export default function AddCustomerModal({ isOpen, onClose, initialPhone, onSave
             setLoading(false);
         }
     };
+    const isValidGSTNumber = (gstno: string): boolean => {
+        const cleanedGST = gstno.trim().toUpperCase();
+        const gstRegex = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}[Z]{1}[0-9A-Z]{1}$/;
 
+        if (!gstRegex.test(cleanedGST)) {
+            return false;
+        }
+        return true;
+    };
     if (!mounted || !isOpen) return null
 
     return createPortal(
