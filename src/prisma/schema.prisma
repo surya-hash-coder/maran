@@ -78,27 +78,28 @@ model bill {
 }
 
 model bookingRoom {
-  id            Int         @id @default(autoincrement())
-  bookingId     Int
-  roomId        Int
-  stayedById    Int?
-  checkIn       DateTime
-  checkOut      DateTime
-  bookedPrice   Decimal     @db.Decimal(10, 2)
-  tax           Decimal?    @db.Decimal(10, 2)
-  stayed        Int?
-  adults        Int?
-  children      Int?
-  extraBeds     Int         @default(0)
-  extraBedPrice Decimal?    @db.Decimal(10, 2)
-  occupancies   occupancy[]
-  booking       booking     @relation(fields: [bookingId], references: [id])
-  room          room        @relation(fields: [roomId], references: [id])
-  isAc          Boolean     @default(false)
-  ExtraBed      extraBed[]
-  isCheckedOut  Boolean     @default(false)
-  stayedBy      user?       @relation("BookingStayedBy", fields: [stayedById], references: [id])
-  status        Boolean     @default(true)
+  id             Int         @id @default(autoincrement())
+  bookingId      Int
+  roomId         Int
+  stayedById     Int?
+  checkIn        DateTime
+  checkOut       DateTime
+  bookedPrice    Decimal     @db.Decimal(10, 2)
+  tax            Decimal?    @db.Decimal(10, 2)
+  tax_percentage Decimal?    @db.Decimal(10, 2)
+  stayed         Int?
+  adults         Int?
+  children       Int?
+  extraBeds      Int         @default(0)
+  extraBedPrice  Decimal?    @db.Decimal(10, 2)
+  occupancies    occupancy[]
+  booking        booking     @relation(fields: [bookingId], references: [id])
+  room           room        @relation(fields: [roomId], references: [id])
+  isAc           Boolean     @default(false)
+  ExtraBed       extraBed[]
+  isCheckedOut   Boolean     @default(false)
+  stayedBy       user?       @relation("BookingStayedBy", fields: [stayedById], references: [id])
+  status         Boolean     @default(true)
 
   @@unique([bookingId, roomId])
   @@index([stayedById], map: "Booking_stayedById_fkey")

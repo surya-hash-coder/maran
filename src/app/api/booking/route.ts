@@ -213,6 +213,7 @@ export async function POST(req: NextRequest) {
               type: type,
               arriveFrom,
               date: checkInDate,
+
               rooms: rooms.length,
               isonline: isonline || false,
               ...(purposeOfVisitId && { purposeOfVisitId: Number(purposeOfVisitId) }),
@@ -264,7 +265,8 @@ export async function POST(req: NextRequest) {
             extraBeds: sanitizedExtraBeds[index],
             extraBedPrice: parsedExtraBedPrice.toFixed(2),
             isAc: isAcs[index],
-            tax: totalTaxAmount.toFixed(2)
+            tax: totalTaxAmount.toFixed(2),
+            tax_percentage: roomTaxPercentage
           })
 
           if (type !== false || isUpdatingExisting) {
@@ -346,9 +348,9 @@ export async function POST(req: NextRequest) {
         : 'Booking successful'
 
     // Send SMS asynchronously (don't wait for it)
-    sendBookingConfirmationSMS(Number(customerId), result.booking, totalAmount, Number(advance || 0)).catch(error =>
-      console.error('SMS sending failed:', error)
-    )
+    // sendBookingConfirmationSMS(Number(customerId), result.booking, totalAmount, Number(advance || 0)).catch(error =>
+    //   console.error('SMS sending failed:', error)
+    // )
 
     return NextResponse.json(
       {

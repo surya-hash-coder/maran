@@ -72,7 +72,7 @@ const fetchInvoiceData = async (bookingId: string): Promise<InvoiceData | null> 
     const parsedBookingId = parseInt(bookingId)
     const timeZone = 'Asia/Kolkata'
 
-    const [booking, hotelInfo, taxes] = await Promise.all([
+    const [booking, hotelInfo] = await Promise.all([
       prisma.booking.findUnique({
         where: { id: parsedBookingId },
         include: {
@@ -97,8 +97,7 @@ const fetchInvoiceData = async (bookingId: string): Promise<InvoiceData | null> 
           }
         }
       }),
-      prisma.hotel_info.findFirst(),
-      prisma.tax.findFirst()
+      prisma.hotel_info.findFirst()
     ])
 
     if (!booking || !hotelInfo) {
@@ -118,6 +117,7 @@ const fetchInvoiceData = async (bookingId: string): Promise<InvoiceData | null> 
     let roomCharge = 0
     let totalTax = 0
     let extraBedCharge = 0
+    let taxPercentageUsed = 0 // Track tax percentage from booking data
 
     const roomDetails = booking.bookedRooms.map(bookedRoom => {
       const roomPrice = parseFloat(bookedRoom.bookedPrice.toString())
@@ -125,6 +125,11 @@ const fetchInvoiceData = async (bookingId: string): Promise<InvoiceData | null> 
       const roomNights = Math.ceil(
         (new Date(bookedRoom.checkOut).getTime() - new Date(bookedRoom.checkIn).getTime()) / (1000 * 3600 * 24)
       )
+
+      // Store the tax percentage from the booking (historical data)
+      if (bookedRoom.tax_percentage) {
+        taxPercentageUsed = parseFloat(bookedRoom.tax_percentage.toString())
+      }
 
       const roomTotal = roomPrice * roomNights
       const extraBedsTotal =
@@ -185,13 +190,13 @@ const fetchInvoiceData = async (bookingId: string): Promise<InvoiceData | null> 
         services: serviceDetails,
         extraBeds: extraBedCharge.toFixed(2),
         tax: totalTax.toFixed(2),
-        tax_percentage: taxes?.percentage?.toString() || '12',
+        tax_percentage: taxPercentageUsed?.toString() || '0', // Use historical tax percentage from booking
         total: totalAmount.toFixed(2),
         totalPaid: totalPaid,
         balance: (totalAmount - totalPaid).toFixed(2)
       }
     }
-
+    console.log('Fetched Invoice Data:', invoiceData) // Debug log
     return invoiceData
   } catch (error) {
     console.error('Error fetching invoice data:', error)
@@ -379,7 +384,6 @@ function generateHTML(invoice: InvoiceData): string {
   return `
 <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
 <html xmlns="http://www.w3.org/1999/xhtml">
-
 <head>
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
     <title>Intelixent Invoice</title>
