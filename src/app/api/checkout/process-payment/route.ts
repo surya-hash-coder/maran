@@ -361,16 +361,16 @@ export async function POST(request: NextRequest) {
       const totalPaid = booking.payments.reduce((sum, p) => sum + Number(p.amount), 0) + Number(amount)
       const balance = Number(bill.totalAmount) - totalPaid
 
-      // if (booking.customer?.phoneNumber) {
-      //   await sendSMS(booking.customer.phoneNumber, 'reviewRequest', {
-      //     name: booking.customer.name || 'Guest',
-      //     date: `on ${new Date().toLocaleDateString('en-IN', {
-      //       day: 'numeric',
-      //       month: 'short',
-      //       year: 'numeric'
-      //     })}`
-      //   })
-      // }
+      if (booking.customer?.phoneNumber) {
+        await sendSMS(booking.customer.phoneNumber, 'reviewRequest', {
+          name: booking.customer.name || 'Guest',
+          date: `on ${new Date().toLocaleDateString('en-IN', {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric'
+          })}`
+        })
+      }
 
       return NextResponse.json({
         success: true,

@@ -7,6 +7,7 @@ import { existsSync } from 'fs'
 import { parseISTDate } from '@/utils/formatdate'
 import { DateTime } from 'luxon'
 import { sendSMS } from '@/utils/sendsms'
+
 const prisma = new PrismaClient({
   log: [
     { emit: 'event', level: 'query' },
@@ -348,9 +349,9 @@ export async function POST(req: NextRequest) {
         : 'Booking successful'
 
     // Send SMS asynchronously (don't wait for it)
-    // sendBookingConfirmationSMS(Number(customerId), result.booking, totalAmount, Number(advance || 0)).catch(error =>
-    //   console.error('SMS sending failed:', error)
-    // )
+    sendBookingConfirmationSMS(Number(customerId), result.booking, totalAmount, Number(advance || 0)).catch(error =>
+      console.error('SMS sending failed:', error)
+    )
 
     return NextResponse.json(
       {
