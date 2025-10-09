@@ -25,15 +25,15 @@ export async function GET(req: NextRequest) {
         companyName: true
       }
     })
-
     // Filter with case-insensitive matching
     const filteredCustomers = allCustomers
       .filter(
         customer =>
-          customer.phoneNumber.toLowerCase().includes(normalizedSearchTerm) ||
+          customer.phoneNumber?.toLowerCase().includes(normalizedSearchTerm) ||
+          false ||
           customer.name.toLowerCase().includes(normalizedSearchTerm)
       )
-      .slice(0, 10) // Limit to 5 results
+      .slice(0, 10) // Limit to 10 results
 
     return NextResponse.json(filteredCustomers, { status: 200 })
   } catch (error) {

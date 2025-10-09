@@ -117,7 +117,7 @@ export async function GET(request: NextRequest) {
         bookingref: string
         customer: {
           name: string
-          phoneNumber: string
+          phoneNumber: string | null
           idNumber: string | null
           address: string | null
           companyName: string | null

@@ -176,7 +176,7 @@ const fetchInvoiceData = async (bookingId: string): Promise<InvoiceData | null> 
       customer: {
         name: booking.customer.name,
         company: booking.customer.companyName || '',
-        phone: booking.customer.phoneNumber,
+        phone: booking.customer.phoneNumber || '',
         gst: booking.customer.gst_no || '',
         address: booking.customer.address || ''
       },
