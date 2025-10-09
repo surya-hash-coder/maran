@@ -2,6 +2,7 @@
 import React, { useState, useEffect, Suspense } from 'react'
 import { Save, Edit3, Plus, X } from 'lucide-react'
 export const dynamic = 'force-dynamic'
+import { toast } from 'react-toastify'
 const HotelSettingsPage = () => {
   const [data, setData] = useState({
     purposes: [],
@@ -10,7 +11,8 @@ const HotelSettingsPage = () => {
     taxes: [],
     hotelInfo: null,
     bookingPrefixes: [],
-    invoicePrefixes: []
+    invoicePrefixes: [],
+    bankAccounts: []
   })
 
   const [loading, setLoading] = useState(false)
@@ -48,7 +50,7 @@ const HotelSettingsPage = () => {
 
       if (response.ok) {
         setEditingSections({})
-        // Optionally show success message
+        toast.success('Settings changed successfully')
       }
     } catch (error) {
       console.error('Error saving settings:', error)
@@ -274,11 +276,101 @@ const HotelSettingsPage = () => {
                 onUpdate={(index, field, value) => updateArrayItem('invoicePrefixes', index, field, value)}
                 onAdd={() => addArrayItem('invoicePrefixes', { prefix: '', number: 1, status: true })}
               />
+              {/* Bank Accounts */}
+              <BankAccountSection
+                title='Bank Accounts'
+                data={data.bankAccounts}
+                editing={editingSections.bankAccounts}
+                onToggleEdit={() => toggleEditing('bankAccounts')}
+                onUpdate={(index, field, value) => updateArrayItem('bankAccounts', index, field, value)}
+                onAdd={() => addArrayItem('bankAccounts', { name: '', account_number: '', status: true })}
+              />
             </div>
           </div>
         </div>
       </div>
     </Suspense>
+  )
+}
+
+// Bank Account Section Component
+const BankAccountSection = ({ title, data, editing, onToggleEdit, onUpdate, onAdd }) => {
+  return (
+    <div className='bg-white rounded-lg shadow-sm border'>
+      <div className='p-4 border-b'>
+        <div className='flex justify-between items-center'>
+          <h3 className='text-lg font-semibold text-gray-900'>{title}</h3>
+          <div className='flex space-x-2'>
+            {editing && (
+              <button onClick={onAdd} className='text-green-600 hover:text-green-700 flex items-center space-x-1'>
+                <Plus size={16} />
+                <span>Add</span>
+              </button>
+            )}
+            <button onClick={onToggleEdit} className='text-blue-600 hover:text-blue-700 flex items-center space-x-1'>
+              <Edit3 size={16} />
+              <span>{editing ? 'Cancel' : 'Edit'}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+      <div className='p-4'>
+        <div className='space-y-3'>
+          {data.map((item, index) => (
+            <div key={index} className='grid grid-cols-3 gap-3 items-end'>
+              <div>
+                <label className='block text-xs text-gray-500 mb-1'>Bank Name</label>
+                {editing ? (
+                  <input
+                    type='text'
+                    value={item.name || ''}
+                    onChange={e => onUpdate(index, 'name', e.target.value)}
+                    className='w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500'
+                  />
+                ) : (
+                  <p className='text-gray-900 py-2 text-sm'>{item.name || 'Not set'}</p>
+                )}
+              </div>
+              <div>
+                <label className='block text-xs text-gray-500 mb-1'>Account Number</label>
+                {editing ? (
+                  <input
+                    type='text'
+                    value={item.account_number || ''}
+                    onChange={e => onUpdate(index, 'account_number', e.target.value)}
+                    className='w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500'
+                  />
+                ) : (
+                  <p className='text-gray-900 py-2 text-sm'>{item.account_number || 'Not set'}</p>
+                )}
+              </div>
+              <div>
+                <label className='block text-xs text-gray-500 mb-1'>Status</label>
+                {editing ? (
+                  <select
+                    value={item.status ? 'active' : 'inactive'}
+                    onChange={e => onUpdate(index, 'status', e.target.value === 'active')}
+                    className='w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500'
+                  >
+                    <option value='active'>Active</option>
+                    <option value='inactive'>Inactive</option>
+                  </select>
+                ) : (
+                  <span
+                    className={`inline-flex px-2 py-1 text-xs rounded-full ${
+                      item.status ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                    }`}
+                  >
+                    {item.status ? 'Active' : 'Inactive'}
+                  </span>
+                )}
+              </div>
+            </div>
+          ))}
+          {data.length === 0 && <p className='text-gray-500 text-center py-4'>No bank accounts configured</p>}
+        </div>
+      </div>
+    </div>
   )
 }
 

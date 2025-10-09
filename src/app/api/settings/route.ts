@@ -6,15 +6,17 @@ const prisma = new PrismaClient()
 // GET all settings
 export async function GET() {
   try {
-    const [purposes, bookingTypes, extraBeds, taxes, hotelInfo, bookingPrefixes, invoicePrefixes] = await Promise.all([
-      prisma.purposeOfVisit.findMany(),
-      prisma.bookingType.findMany(),
-      prisma.extraBed.findMany(),
-      prisma.tax.findMany(),
-      prisma.hotel_info.findFirst(),
-      prisma.bookingprefix.findMany(),
-      prisma.invoiceprefix.findMany()
-    ])
+    const [purposes, bookingTypes, extraBeds, taxes, hotelInfo, bookingPrefixes, invoicePrefixes, bankAccounts] =
+      await Promise.all([
+        prisma.purposeOfVisit.findMany(),
+        prisma.bookingType.findMany(),
+        prisma.extraBed.findMany(),
+        prisma.tax.findMany(),
+        prisma.hotel_info.findFirst(),
+        prisma.bookingprefix.findMany(),
+        prisma.invoiceprefix.findMany(),
+        prisma.bankaccount.findMany()
+      ])
 
     return NextResponse.json({
       purposes,
@@ -23,9 +25,11 @@ export async function GET() {
       taxes,
       hotelInfo,
       bookingPrefixes,
-      invoicePrefixes
+      invoicePrefixes,
+      bankAccounts
     })
   } catch (error) {
+    console.error('Error fetching settings:', error)
     return NextResponse.json({ error: 'Failed to fetch settings' }, { status: 500 })
   }
 }
@@ -34,7 +38,7 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
-    const { purposes, bookingTypes, extraBeds, taxes, hotelInfo, bookingPrefixes, invoicePrefixes } = body
+    const { purposes, bookingTypes, extraBeds, taxes, hotelInfo, bookingPrefixes, invoicePrefixes, bankAccounts } = body
 
     // Update all settings in a transaction
     const results = await prisma.$transaction([
@@ -102,6 +106,14 @@ export async function POST(request: NextRequest) {
           where: { id: prefix.id || -1 },
           update: { prefix: prefix.prefix, number: prefix.number, status: prefix.status },
           create: { prefix: prefix.prefix, number: prefix.number, status: prefix.status, name: prefix.name }
+        })
+      ),
+      // Bank accounts
+      ...bankAccounts.map((bank: { id: any; name: any; account_number: any; status: any }) =>
+        prisma.bankaccount.upsert({
+          where: { id: bank.id || -1 },
+          update: { name: bank.name, account_number: bank.account_number, status: bank.status },
+          create: { name: bank.name, account_number: bank.account_number, status: bank.status }
         })
       )
     ])
