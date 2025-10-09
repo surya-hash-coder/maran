@@ -209,7 +209,7 @@ model service {
 model customer {
   id          Int       @id @default(autoincrement())
   name        String
-  phoneNumber String    @unique
+  phoneNumber String?   @unique
   picture     String?
   idNumber    String?
   idPicture   String?

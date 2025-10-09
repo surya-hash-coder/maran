@@ -55,6 +55,7 @@ export default function RequestBookingPage() {
     const [numberOfRooms, setNumberOfRooms] = useState(1);
     const [bookings, setBookings] = useState<Booking[]>([]);
     const [loading, setLoading] = useState(false);
+    const [isMakeMyTrip, setIsMakeMyTrip] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [customerSuggestions, setCustomerSuggestions] = useState<Customer[]>([]);
     const [showSuggestions, setShowSuggestions] = useState(false);
@@ -334,7 +335,11 @@ export default function RequestBookingPage() {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!phoneNumber || !customerName || !date || !numberOfRooms || selectedRooms.length === 0) {
+        if (!isMakeMyTrip && !phoneNumber) {
+            alert('Please fill the phone number');
+            return;
+        }
+        if (!customerName || !date || !numberOfRooms || selectedRooms.length === 0) {
             alert('Please fill in all required fields and select rooms.');
             return;
         }
@@ -344,9 +349,11 @@ export default function RequestBookingPage() {
             alert(`Please select exactly ${numberOfRooms} room(s).`);
             return;
         }
-        if (advancePaymentMethod !== '0' && !selectedMethod) {
-            alert('Please Select the bank account for advance payment')
-            return
+        if (isadvance) {
+            if (advancePaymentMethod !== '0' && !selectedMethod) {
+                alert('Please Select the bank account for advance payment')
+                return
+            }
         }
         setSubmitting(true);
         try {
@@ -498,16 +505,33 @@ export default function RequestBookingPage() {
                                 {/* Step 1: Customer Information */}
                                 <section className="p-4 bg-gray-50 rounded-lg border">
                                     <h3 className="text-lg font-semibold mb-4 text-gray-800">1️⃣ Customer Information</h3>
+
+                                    {/* MakeMyTrip Checkbox */}
+                                    <div className="flex items-center gap-2 mb-4">
+                                        <input
+                                            type="checkbox"
+                                            id="makemytrip"
+                                            className="form-checkbox h-4 w-4 text-indigo-600"
+                                            checked={isMakeMyTrip}
+                                            onChange={(e) => setIsMakeMyTrip(e.target.checked)}
+                                        />
+                                        <label htmlFor="makemytrip" className="text-sm font-medium text-gray-700">
+                                            Booking from MakeMyTrip
+                                        </label>
+                                    </div>
+
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         {/* Phone */}
                                         <div className="relative">
-                                            <label className="block text-sm font-medium text-gray-700 mb-1">Phone Number</label>
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                                                Phone Number {!isMakeMyTrip && <span className="text-red-500">*</span>}
+                                            </label>
                                             <input
                                                 type="text"
                                                 value={phoneNumber}
                                                 onChange={handlePhoneChange}
                                                 className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-400"
-                                                required
+                                                required={!isMakeMyTrip}
                                             />
                                             {showSuggestions && (
                                                 <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-md shadow-lg max-h-60 overflow-auto">
@@ -618,7 +642,7 @@ export default function RequestBookingPage() {
                                                         key={room.id}
                                                         onClick={() => (isAvailable || isBlocked) && toggleRoomSelection(room.id)}
                                                         className={`relative rounded-lg p-4 border cursor-pointer transition-all h-full flex flex-col
-        ${selected
+    ${selected
                                                                 ? 'border-indigo-500 bg-indigo-50 shadow-md'
                                                                 : isBlocked
                                                                     ? 'border-yellow-400 bg-yellow-50 hover:border-yellow-500'
@@ -629,7 +653,7 @@ export default function RequestBookingPage() {
                                                     >
                                                         {/* Availability Label - Top Right */}
                                                         <span className={`absolute -top-2 right-2 px-2 py-1 rounded-full text-xs font-medium
-        ${isAvailable
+    ${isAvailable
                                                                 ? 'bg-green-100 text-green-800'
                                                                 : isBlocked
                                                                     ? 'bg-yellow-100 text-yellow-800'

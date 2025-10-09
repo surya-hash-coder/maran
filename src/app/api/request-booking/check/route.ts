@@ -73,7 +73,7 @@ export async function GET(request: NextRequest) {
     })
 
     const totalRooms = bookings.reduce((sum, booking) => sum + booking.rooms, 0)
-
+    console.log('data', bookings, totalRooms)
     return NextResponse.json({
       date: date.toISOString().split('T')[0],
       totalRooms,

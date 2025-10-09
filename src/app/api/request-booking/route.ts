@@ -171,6 +171,7 @@ export async function POST(req: NextRequest) {
     if (!user) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 403 })
     }
+
     const body = await req.json()
     const {
       phoneNumber,
@@ -185,12 +186,11 @@ export async function POST(req: NextRequest) {
       transaction
     } = body
 
-    // Validate required fields
-    if (!phoneNumber || !customerName || !checkIn || !numberOfRooms || !selectedRooms) {
+    // ✅ Validate required fields
+    if (!customerName || !checkIn || !numberOfRooms || !selectedRooms) {
       return NextResponse.json({ message: 'Missing required fields' }, { status: 400 })
     }
 
-    // Validate number of selected rooms matches requested number
     if (selectedRooms.length !== numberOfRooms) {
       return NextResponse.json(
         {
@@ -200,64 +200,73 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    // Parse dates
+    // ✅ Validate and parse date
     const checkInDate = new Date(checkIn)
     if (isNaN(checkInDate.getTime())) {
       return NextResponse.json({ message: 'Invalid date format' }, { status: 400 })
     }
 
     const result = await prisma.$transaction(async tx => {
-      // Find or create customer
-      let customer = await tx.customer.findUnique({
-        where: { phoneNumber }
-      })
+      let customer
 
-      if (!customer) {
+      // ✅ Case 1: phoneNumber provided
+      if (phoneNumber && phoneNumber.trim() !== '') {
+        customer = await tx.customer.findUnique({
+          where: { phoneNumber }
+        })
+
+        if (!customer) {
+          customer = await tx.customer.create({
+            data: {
+              phoneNumber,
+              name: customerName
+            }
+          })
+        }
+      } else {
+        // ✅ Case 2: No phone number, create new customer using only name
         customer = await tx.customer.create({
           data: {
-            phoneNumber,
             name: customerName
           }
         })
       }
 
-      // Create booking data object
+      // ✅ Booking data
       const bookingData: any = {
         userId: user.id,
         customerId: customer.id,
         bookedById: user.id,
         bookingTypeId: 1,
         type: false,
-        bookingstatus: 2, // Assuming 2 is for pending/advance bookings
-        bookingref: '', // You might want to generate a reference here
+        bookingstatus: 2, // Pending / advance
+        bookingref: '',
         date: checkInDate,
         rooms: numberOfRooms,
-        isadvance: isadvance
+        isadvance
       }
 
-      // Create the booking
-      const booking = await tx.booking.create({
-        data: bookingData
-      })
+      // ✅ Create booking
+      const booking = await tx.booking.create({ data: bookingData })
 
-      // Create booking rooms for each selected room
+      // ✅ Create booking rooms
       const bookingRooms = await Promise.all(
-        selectedRooms.map(async (room: any) => {
-          return await tx.bookingRoom.create({
+        selectedRooms.map((room: any) =>
+          tx.bookingRoom.create({
             data: {
               bookingId: booking.id,
               roomId: room.roomId,
               checkIn: checkInDate,
-              checkOut: new Date(checkInDate.getTime() + 24 * 60 * 60 * 1000), // Example: +1 day
+              checkOut: new Date(checkInDate.getTime() + 24 * 60 * 60 * 1000), // +1 day
               bookedPrice: new Prisma.Decimal(room.price),
               isAc: room.isAc,
               status: true
             }
           })
-        })
+        )
       )
 
-      // Handle advance payment if provided
+      // ✅ Handle advance payment
       if (isadvance && amount && method) {
         await tx.payment.create({
           data: {
@@ -275,20 +284,7 @@ export async function POST(req: NextRequest) {
 
       return { booking, customer, bookingRooms }
     })
-    // const customer = await prisma.customer.findUnique({
-    //     where: { id: Number(result.booking.customerId) },
-    //     select: { name: true, phoneNumber: true }
-    //   })
 
-    //   if (customer?.phoneNumber) {
-    //     await sendSMS(customer.phoneNumber, 'bookingConfirmation', {
-    //       name: customer.name || 'Guest',
-    //       details: `for ${result.booking.rooms} room(s)`,
-    //       total: totalAmount,
-    //       paid: Number(amount || 0),
-    //       balance: totalAmount - Number(amount || 0)
-    //     })
-    //   }
     return NextResponse.json(
       {
         message: 'Booking created successfully',
