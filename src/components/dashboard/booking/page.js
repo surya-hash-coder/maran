@@ -269,14 +269,14 @@ export default function BookingPage() {
     const [hours, minutes] = newTime.split(':').map(Number)
 
     // Validate time for today
-    if (isToday) {
-      const selectedTime = new Date(checkInDate)
-      selectedTime.setHours(hours, minutes)
-      if (selectedTime < new Date()) {
-        alert('Cannot select past times for today')
-        return
-      }
-    }
+    // if (isToday) {
+    //   const selectedTime = new Date(checkInDate)
+    //   selectedTime.setHours(hours, minutes)
+    //   if (selectedTime < new Date()) {
+    //     alert('Cannot select past times for today')
+    //     return
+    //   }
+    // }
 
     setCheckInTime(newTime)
     updateCheckInAndCheckOut()
@@ -543,6 +543,7 @@ export default function BookingPage() {
                     onChange={handleManualTimeChange}
                     className='w-full px-3 py-2 border rounded-lg'
                     // min={isToday ? currentTime : undefined}
+                    max={new Date()}
                   />
                 </div>
                 <div>

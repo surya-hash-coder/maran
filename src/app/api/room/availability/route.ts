@@ -12,13 +12,8 @@ export async function GET(req: Request) {
     if (roomId) {
       // Single room detailed view
       const room = await prisma.room.findUnique({
-        where: {
-          id: Number(roomId)
-        },
-        include: {
-          type: true,
-          floor: true
-        }
+        where: { id: Number(roomId) },
+        include: { type: true, floor: true }
       })
 
       if (!room) {
@@ -29,20 +24,15 @@ export async function GET(req: Request) {
       const futureBookings = await prisma.bookingRoom.findMany({
         where: {
           roomId: Number(roomId),
-          checkOut: {
-            gte: now
-          }
+          checkOut: { gte: now },
+          booking: { status: true } // ✅ ensures booking exists and active
         },
         include: {
           booking: {
-            include: {
-              customer: true
-            }
+            include: { customer: true }
           }
         },
-        orderBy: {
-          checkIn: 'asc'
-        }
+        orderBy: { checkIn: 'asc' }
       })
 
       const getTimeOnly = (date: Date) =>
@@ -53,7 +43,7 @@ export async function GET(req: Request) {
         })
 
       // Build availability periods
-      let availabilityPeriods = []
+      let availabilityPeriods: any[] = []
       let lastDate = now
 
       for (const bookingRoom of futureBookings) {
@@ -65,13 +55,14 @@ export async function GET(req: Request) {
           })
         }
 
+        // ✅ safely access booking and customer
         availabilityPeriods.push({
           from: bookingRoom.checkIn,
           to: bookingRoom.checkOut,
           status: 'BOOKED',
           bookingDetails: {
-            id: bookingRoom.booking.id,
-            customerName: bookingRoom.booking.customer.name,
+            id: bookingRoom.booking?.id ?? null,
+            customerName: bookingRoom.booking?.customer?.name ?? 'Unknown',
             adults: bookingRoom.adults,
             children: bookingRoom.children,
             checkInTime: getTimeOnly(bookingRoom.checkIn),
@@ -85,7 +76,7 @@ export async function GET(req: Request) {
       // Find current customer (if room is occupied)
       const currentBooking = futureBookings.find(br => now >= br.checkIn && now < br.checkOut)
 
-      const currentCustomerName = currentBooking?.booking.customer.name || null
+      const currentCustomerName = currentBooking?.booking?.customer?.name ?? null
 
       const formattedRoom = {
         ...room,
@@ -97,12 +88,12 @@ export async function GET(req: Request) {
         availability: {
           periods: availabilityPeriods,
           futureBookings: futureBookings.map(bookingRoom => ({
-            id: bookingRoom.booking.id,
+            id: bookingRoom.booking?.id ?? null,
             checkInDate: bookingRoom.checkIn,
             checkInTime: getTimeOnly(bookingRoom.checkIn),
             checkOutDate: bookingRoom.checkOut,
             checkOutTime: getTimeOnly(bookingRoom.checkOut),
-            customerName: bookingRoom.booking.customer.name,
+            customerName: bookingRoom.booking?.customer?.name ?? 'Unknown',
             adults: bookingRoom.adults,
             children: bookingRoom.children
           }))
@@ -111,46 +102,37 @@ export async function GET(req: Request) {
 
       return NextResponse.json(formattedRoom, { status: 200 })
     } else {
-      // If no roomId provided, return availability for all rooms
+      // All rooms availability
       const rooms = await prisma.room.findMany({
-        include: {
-          type: true,
-          floor: true
-        }
+        include: { type: true, floor: true }
       })
 
-      // Get all future bookings
+      // Get all future bookings safely
       const bookingRooms = await prisma.bookingRoom.findMany({
         where: {
-          checkOut: {
-            gte: now
-          }
+          checkOut: { gte: now },
+          booking: { status: true } // ✅ filter only valid bookings
         },
         include: {
-          booking: {
-            include: {
-              customer: true
-            }
-          },
+          booking: { include: { customer: true } },
           room: true
         },
-        orderBy: {
-          checkIn: 'asc'
-        }
+        orderBy: { checkIn: 'asc' }
       })
 
       // Group bookings by room
       const bookingsByRoom = bookingRooms.reduce(
         (acc, bookingRoom) => {
+          if (!bookingRoom.roomId) return acc
           if (!acc[bookingRoom.roomId]) acc[bookingRoom.roomId] = []
           acc[bookingRoom.roomId].push({
-            id: bookingRoom.booking.id,
+            id: bookingRoom.booking?.id ?? null,
             roomId: bookingRoom.roomId,
             checkIn: bookingRoom.checkIn,
             checkOut: bookingRoom.checkOut,
             adults: bookingRoom.adults,
             children: bookingRoom.children,
-            customer: bookingRoom.booking.customer
+            customer: bookingRoom.booking?.customer ?? null
           })
           return acc
         },
@@ -162,9 +144,8 @@ export async function GET(req: Request) {
         const isBookedNow = roomBookings.some(b => now >= b.checkIn && now < b.checkOut)
         const nextAvailableDate = roomBookings.find(b => now < b.checkOut)?.checkOut ?? now
 
-        // Find current customer for the room
         const currentBooking = roomBookings.find(b => now >= b.checkIn && now < b.checkOut)
-        const currentCustomer = currentBooking?.customer.name || null
+        const currentCustomer = currentBooking?.customer?.name ?? null
 
         return {
           id: room.id,
@@ -182,7 +163,7 @@ export async function GET(req: Request) {
             id: booking.id,
             checkInDate: booking.checkIn,
             checkOutDate: booking.checkOut,
-            customerName: booking.customer.name,
+            customerName: booking.customer?.name ?? 'Unknown',
             adults: booking.adults,
             children: booking.children
           }))

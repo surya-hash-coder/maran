@@ -25,15 +25,9 @@ export async function GET() {
     })
     const relevantBookingRooms = await prisma.bookingRoom.findMany({
       where: {
-        OR: [
-          {
-            checkIn: { gt: now }
-          },
-          {
-            AND: [{ checkIn: { lte: now } }, { isCheckedOut: false }]
-          }
-        ],
-        room: { status: true }
+        OR: [{ checkIn: { gt: now } }, { AND: [{ checkIn: { lte: now } }, { isCheckedOut: false }] }],
+        room: { status: true },
+        booking: { status: true } // ✅ ensures only valid linked bookings
       },
       include: {
         booking: {
