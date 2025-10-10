@@ -260,6 +260,8 @@ export async function POST(req: NextRequest) {
               checkOut: new Date(checkInDate.getTime() + 24 * 60 * 60 * 1000), // +1 day
               bookedPrice: new Prisma.Decimal(room.price),
               isAc: room.isAc,
+              adults: 1,
+              children: 0,
               status: true
             }
           })

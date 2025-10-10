@@ -1,4 +1,4 @@
-// api/bookingcalender/detail/route.ts
+// api/booking-detail/route.ts
 import { PrismaClient } from '@prisma/client'
 import { NextRequest, NextResponse } from 'next/server'
 import { format, parseISO, startOfDay } from 'date-fns'

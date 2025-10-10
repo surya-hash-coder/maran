@@ -445,13 +445,36 @@ export default function RequestBookingPage() {
     };
 
     const resetForm = () => {
+        // Customer info
         setPhoneNumber('');
         setCustomerName('');
         setDate('');
         setNumberOfRooms(1);
         setShowSuggestions(false);
         setCustomerSuggestions([]);
+        setIsMakeMyTrip(false);
+
+        // Room selection
+        setSelectedRooms([]);
+        setavailableRooms([]);
+        setroomloading(false);
+        setroom({
+            totalRooms: 0,
+            booked: 0,
+            available: 0
+        });
+
+        // Payment
+        setIsadvance(false);
+        setAdvancePaymentMethod('');
+        setAdvanceAmount('');
+        setAdvancePaymentReference('');
+        setSelectedMethod('');
+
+        // Form control
+        setSubmitting(false);
     };
+
 
     const selectCustomer = (customer: Customer) => {
         setPhoneNumber(customer.phoneNumber);
@@ -606,7 +629,7 @@ export default function RequestBookingPage() {
                                 </section>
 
                                 {/* Step 2: Room Selection */}
-                                {date && room.available > 0 && (<>
+                                {availableRooms.length > 0 && (<>
                                     {roomloading ? (
                                         <div className="flex justify-center items-center p-4 space-x-2">
                                             <div className="w-3 h-3 bg-blue-600 rounded-full animate-pulse"></div>
