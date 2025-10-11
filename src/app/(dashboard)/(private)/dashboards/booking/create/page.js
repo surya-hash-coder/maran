@@ -9,7 +9,7 @@ import { useSearchParams } from 'next/navigation'
 import AddCustomerModal from '@/components/dashboard/booking/customermodal'
 import CameraModal from '@/components/camero'
 import { Users, ChevronUp, ChevronDown, Camera, X } from 'lucide-react'
-import { ClipboardList, CalendarCheck, RefreshCw } from 'lucide-react'
+import { ClipboardList, CalendarCheck, RefreshCw, Lock, BedDouble, Clock, AlertTriangle } from 'lucide-react'
 import { format } from 'date-fns-tz'
 import { isSameDay, parseISO } from 'date-fns'
 const INDIA_TIMEZONE = 'Asia/Kolkata'
@@ -698,7 +698,6 @@ export default function BookingPage() {
                   />
                 </div>
               </div>
-
               <div className='flex flex-col md:flex-row gap-4'>
                 {/* Number of days input */}
                 <div className='flex flex-col'>
@@ -780,179 +779,125 @@ export default function BookingPage() {
                   )}
                 </div>
               </div>
-              {/* Number of Rooms */}
-              <div className='flex flex-col sm:flex-row items-center justify-between gap-4 w-full'>
-                <div className='flex items-center gap-4'>
-                  <label className='text-sm font-medium'>Number of Rooms:</label>
-                  <select
-                    value={numberOfRooms}
-                    onChange={e => {
-                      const value = Number(e.target.value)
-                      const totalAvailableRooms = rooms.filter(
-                        r =>
-                          r.status !== 'BOOKED' &&
-                          !requestDetail.some(
-                            reservation =>
-                              reservation.rooms && reservation.rooms.some(reservedRoom => reservedRoom.id === r.id)
-                          )
-                      ).length
 
-                      const selectableRooms = totalAvailableRooms - request
+              <div className='flex flex-col w-full'>
+                {/* Available Rooms */}
+                <div className='grid grid-cols-2 md:grid-cols-4 gap-4 mt-4'>
+                  {rooms.map(room => {
+                    const isSelected = selectedRooms.find(r => r.id === room.id)
+                    const isBooked = room.status === 'BOOKED'
+                    const isRequest = room.status === 'REQUEST'
+                    const isBlocked = room.status === 'BLOCKED'
+                    const isAvailable = room.status === 'AVAILABLE'
 
-                      if (value > selectableRooms) {
-                        alert(
-                          `Only ${selectableRooms} rooms are available for selection. ${request} room(s) are reserved.`
-                        )
-                        return
+                    const handleSelect = () => {
+                      if (isSelected) {
+                        setSelectedRooms(selectedRooms.filter(r => r.id !== room.id))
+                      } else {
+                        setSelectedRooms([
+                          ...selectedRooms,
+                          {
+                            ...room,
+                            acSelected: true,
+                            adults: 1,
+                            children: 0,
+                            extraBed: false
+                          }
+                        ])
                       }
+                    }
 
-                      setNumberOfRooms(value)
-                      setSelectedRooms(selectedRooms.slice(0, value))
-                    }}
-                    className='px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500'
-                  >
-                    {(() => {
-                      const availableRoomsCount = rooms.filter(
-                        r =>
-                          r.status !== 'BOOKED' &&
-                          !requestDetail.some(
-                            reservation =>
-                              reservation.rooms && reservation.rooms.some(reservedRoom => reservedRoom.id === r.id)
-                          )
-                      ).length
+                    const icon = isBooked ? (
+                      <BedDouble className='text-yellow-50' size={20} />
+                    ) : isRequest ? (
+                      <Clock className='text-purple-50' size={20} />
+                    ) : isBlocked ? (
+                      <Lock className='text-pink-50' size={20} />
+                    ) : (
+                      <BedDouble className='text-green-50' size={20} />
+                    )
 
-                      const selectableRooms = availableRoomsCount - request
-                      return Array.from({ length: Math.max(1, selectableRooms) }, (_, i) => i + 1).map(num => (
-                        <option key={num} value={num}>
-                          {num}
-                        </option>
-                      ))
-                    })()}
-                  </select>
+                    return (
+                      <div key={room.id} className='relative'>
+                        <button
+                          onClick={handleSelect}
+                          disabled={isBooked || isRequest}
+                          className={`flex items-center h-14 p-0 rounded-lg overflow-hidden border-2 transition-all w-full shadow-sm
+              ${
+                isBooked
+                  ? 'bg-yellow-100 border-yellow-300 cursor-not-allowed'
+                  : isRequest
+                    ? 'bg-purple-100 border-purple-300 cursor-not-allowed'
+                    : isBlocked
+                      ? isSelected
+                        ? 'bg-gradient-to-r from-pink-500 to-rose-300 border-pink-700 shadow-[0_0_10px_rgba(236,72,153,0.6)]'
+                        : 'bg-gradient-to-r from-gray-100 to-pink-100 border-pink-300 hover:border-pink-500'
+                      : isSelected
+                        ? 'bg-blue-100 border-blue-500 shadow-lg'
+                        : 'bg-white border-gray-200 hover:border-green-500'
+              }`}
+                        >
+                          {/* Left color + icon */}
+                          <div
+                            className={`w-10 h-full flex items-center justify-center ${
+                              isBooked
+                                ? 'bg-yellow-500'
+                                : isRequest
+                                  ? 'bg-purple-500'
+                                  : isBlocked
+                                    ? 'bg-gradient-to-b from-gray-600 to-pink-600'
+                                    : 'bg-green-500'
+                            }`}
+                          >
+                            {icon}
+                          </div>
 
-                  {/* Show available vs total rooms info */}
-                  <span className='text-sm text-gray-600'>
-                    (
-                    {
-                      rooms.filter(
-                        r =>
-                          r.status !== 'BOOKED' &&
-                          !requestDetail.some(
-                            reservation =>
-                              reservation.rooms && reservation.rooms.some(reservedRoom => reservedRoom.id === r.id)
-                          )
-                      ).length
-                    }{' '}
-                    available of {rooms.length} total)
-                  </span>
+                          {/* Room number */}
+                          <span
+                            className={`flex-1 text-xl font-bold ${
+                              isSelected
+                                ? isBlocked
+                                  ? 'text-pink-900' // special color for selected blocked
+                                  : 'text-blue-800'
+                                : isBooked
+                                  ? 'text-yellow-900'
+                                  : isRequest
+                                    ? 'text-purple-900'
+                                    : isBlocked
+                                      ? 'text-pink-800'
+                                      : 'text-green-800'
+                            }`}
+                          >
+                            {room.roomNumber}
+                          </span>
+                        </button>
+
+                        {/* Blocked info display */}
+                        {isBlocked && room.expectedCheckIn && room.expectedCheckout && (
+                          <div className='text-[10px] text-pink-700 font-medium mt-1 text-center leading-tight'>
+                            {isSameDay(parseISO(room.expectedCheckIn), parseISO(room.expectedCheckout)) ? (
+                              <div>
+                                {format(parseISO(room.expectedCheckIn), 'dd-MM-yyyy')}
+                                <div className='text-[8px]'>
+                                  {format(parseISO(room.expectedCheckIn), 'hh:mm a')} -{' '}
+                                  {format(parseISO(room.expectedCheckout), 'hh:mm a')}
+                                </div>
+                              </div>
+                            ) : (
+                              <>
+                                <div>{format(parseISO(room.expectedCheckIn), 'dd-MM-yyyy hh:mm a')}</div>
+                                <div className='text-[8px]'>to</div>
+                                <div>{format(parseISO(room.expectedCheckout), 'dd-MM-yyyy hh:mm a')}</div>
+                              </>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
                 </div>
               </div>
 
-              {/* Available Rooms */}
-              <div className='grid grid-cols-2 md:grid-cols-4 gap-4 mt-4'>
-                {rooms.map(room => {
-                  const isSelected = selectedRooms.find(r => r.id === room.id)
-                  const isBooked = room.status === 'BOOKED'
-                  const isRequest = room.status === 'REQUEST'
-                  const isBlocked = room.status === 'BLOCKED'
-                  const isAvailable = room.status === 'AVAILABLE'
-
-                  return (
-                    <div key={room.id} className='relative'>
-                      <button
-                        onClick={() => {
-                          if (isSelected) {
-                            setSelectedRooms(selectedRooms.filter(r => r.id !== room.id))
-                          } else if (isAvailable) {
-                            const maxSelectable = numberOfRooms
-                            if (selectedRooms.length >= maxSelectable) {
-                              alert(`You can only select ${maxSelectable} room(s).`)
-                              return
-                            }
-                            setSelectedRooms([
-                              ...selectedRooms,
-                              {
-                                ...room,
-                                acSelected: true,
-                                adults: 1,
-                                children: 0,
-                                extraBed: false
-                              }
-                            ])
-                          }
-                        }}
-                        className={`flex items-center h-14 p-0 rounded-lg overflow-hidden border-2 transition-all w-full ${
-                          isBooked
-                            ? 'bg-yellow-100 border-yellow-300 cursor-not-allowed'
-                            : isRequest
-                              ? 'bg-purple-100 border-purple-300 cursor-not-allowed'
-                              : isBlocked
-                                ? 'bg-red-100 border-red-300 cursor-not-allowed'
-                                : isSelected
-                                  ? 'bg-blue-100 border-blue-500 shadow-lg'
-                                  : 'bg-white border-gray-200 hover:border-green-500'
-                        }`}
-                        disabled={isBooked || isRequest || isBlocked}
-                      >
-                        {/* Vertical status indicator */}
-                        <div
-                          className={`w-10 h-full flex items-center justify-center text-white font-bold ${
-                            isBooked
-                              ? 'bg-yellow-500'
-                              : isRequest
-                                ? 'bg-purple-500'
-                                : isBlocked
-                                  ? 'bg-red-500'
-                                  : 'bg-green-500'
-                          }`}
-                        >
-                          {isBooked ? 'B' : isRequest ? 'R' : isBlocked ? 'X' : 'A'}
-                        </div>
-
-                        {/* Room number */}
-                        <span
-                          className={`flex-1 text-xl font-bold ${
-                            isSelected
-                              ? 'text-blue-800'
-                              : isBooked
-                                ? 'text-yellow-900'
-                                : isRequest
-                                  ? 'text-purple-900'
-                                  : isBlocked
-                                    ? 'text-red-900'
-                                    : 'text-green-800'
-                          }`}
-                        >
-                          {room.roomNumber}
-                        </span>
-                      </button>
-
-                      {/* Show dates below the button for blocked rooms */}
-                      {isBlocked && room.expectedCheckIn && room.expectedCheckout && (
-                        <div className='text-[10px] text-red-600 font-medium mt-1 text-center leading-tight'>
-                          {isSameDay(parseISO(room.expectedCheckIn), parseISO(room.expectedCheckout)) ? (
-                            // Same day - show only time range
-                            <div>
-                              {format(parseISO(room.expectedCheckIn), 'dd-MM-yyyy')}
-                              <div className='text-[8px]'>
-                                {format(parseISO(room.expectedCheckIn), 'hh:mm a')} -{' '}
-                                {format(parseISO(room.expectedCheckout), 'hh:mm a')}
-                              </div>
-                            </div>
-                          ) : (
-                            // Different days - show full date-time range
-                            <>
-                              <div>{format(parseISO(room.expectedCheckIn), 'dd-MM-yyyy hh:mm a')}</div>
-                              <div className='text-[8px]'>to</div>
-                              <div>{format(parseISO(room.expectedCheckout), 'dd-MM-yyyy hh:mm a')}</div>
-                            </>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
               <div className='col-span-2 flex items-center gap-2 mt-2'>
                 <input
                   type='checkbox'
@@ -965,7 +910,6 @@ export default function BookingPage() {
                   Online Booking
                 </label>
               </div>
-
               {/* Selected Rooms Details Accordion */}
               {selectedRooms.map((room, index) => {
                 const basePrice = isonline
@@ -1192,7 +1136,6 @@ export default function BookingPage() {
                   </div>
                 )
               })}
-
               {/* Billing Summary Section */}
               {selectedRooms.length > 0 && (
                 <div className='mt-8 border-t pt-6 bg-white shadow-lg rounded-xl p-6'>
