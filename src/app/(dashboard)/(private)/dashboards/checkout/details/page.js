@@ -702,67 +702,45 @@ export default function CheckoutPage() {
 
                     {/* Action Buttons */}
                     <div className='flex justify-end gap-4 mt-6'>
+                      {/* Close Button */}
                       <button
-                        onClick={() => {}}
+                        onClick={() => router.back()}
                         className='px-6 py-2.5 border rounded-xl hover:bg-gray-50 transition-colors'
                       >
                         Close
                       </button>
 
-                      {/* Show Checkout Only button if balance is 0 or customer hasn't paid anything */}
-
+                      {/* Unified Checkout Button */}
                       <button
-                        onClick={handleCheckoutOnly}
-                        disabled={isCheckingOut}
+                        onClick={() => {
+                          if (amount > 0 && billingData.balanceDue > 0) {
+                            handlePayment()
+                          } else {
+                            handleCheckoutOnly()
+                          }
+                        }}
+                        disabled={isPaying || isCheckingOut}
                         className={`px-6 py-2.5 rounded-xl flex items-center gap-2 transition-colors ${
-                          isCheckingOut
+                          isPaying || isCheckingOut
                             ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
-                            : 'bg-green-600 text-white hover:bg-green-700'
+                            : amount > 0 && billingData.balanceDue > 0
+                              ? 'bg-blue-600 text-white hover:bg-blue-700'
+                              : 'bg-green-600 text-white hover:bg-green-700'
                         }`}
                       >
-                        {isCheckingOut ? (
+                        {isPaying || isCheckingOut ? (
                           <>
                             <div className='h-5 w-5 border-2 border-white border-t-transparent rounded-full animate-spin' />
                             Processing...
+                          </>
+                        ) : amount > 0 && billingData.balanceDue > 0 ? (
+                          <>
+                            <span>Confirm Payment & Checkout</span>
+                            <span>→</span>
                           </>
                         ) : (
                           <>
                             <span>Checkout Only</span>
-                            <span>→</span>
-                          </>
-                        )}
-                      </button>
-
-                      {/* Show Confirm Payment button only if there's a balance due */}
-
-                      <button
-                        onClick={handlePayment}
-                        disabled={
-                          isPaying ||
-                          billingData.balanceDue <= 0 || // disable if no balance or refund case
-                          (['ONLINE', 'CARD'].includes(paymentMethod) && !referenceNumber)
-                        }
-                        className={`px-6 py-2.5 rounded-xl flex items-center gap-2 transition-colors ${
-                          isPaying
-                            ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
-                            : billingData.balanceDue > 0
-                              ? 'bg-blue-600 text-white hover:bg-blue-700'
-                              : 'bg-gray-300 text-gray-500 cursor-not-allowed'
-                        }`}
-                      >
-                        {isPaying ? (
-                          <>
-                            <div className='h-5 w-5 border-2 border-white border-t-transparent rounded-full animate-spin' />
-                            Processing...
-                          </>
-                        ) : billingData.balanceDue > 0 ? (
-                          <>
-                            <span>Confirm Payment and Checkout</span>
-                            <span>→</span>
-                          </>
-                        ) : (
-                          <>
-                            <span>Confirm payment and checkout</span>
                             <span>→</span>
                           </>
                         )}
