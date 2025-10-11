@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/libs/prisma'
+import { sendSMS } from '@/utils/sendsms'
 
 export async function POST(request: NextRequest) {
   try {
@@ -17,7 +18,8 @@ export async function POST(request: NextRequest) {
       include: {
         bookedRooms: true,
         bill: true,
-        payments: true
+        payments: true,
+        customer: true
       }
     })
 
@@ -123,7 +125,16 @@ export async function POST(request: NextRequest) {
       })
       billCreated = true
     }
-
+    if (booking.customer?.phoneNumber) {
+      await sendSMS(booking.customer.phoneNumber, 'reviewRequest', {
+        name: booking.customer.name || 'Guest',
+        date: `on ${new Date().toLocaleDateString('en-IN', {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric'
+        })}`
+      })
+    }
     return NextResponse.json({
       success: true,
       message: `Booking #${bookingId} checked out successfully.`,

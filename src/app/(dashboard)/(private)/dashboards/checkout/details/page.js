@@ -118,6 +118,41 @@ export default function CheckoutPage() {
       setIsPaying(false)
     }
   }
+
+  const handleCheckoutOnly = async () => {
+    try {
+      setIsCheckingOut(true)
+
+      const response = await fetch('/api/checkout-only', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          bookingId: billingData.bookingId,
+          totalamount: billingData.grandTotal,
+          date: new Date().toISOString()
+        })
+      })
+
+      const result = await response.json()
+
+      if (result.success) {
+        // Show success message
+        toast.success(result.message || 'Checkout completed successfully')
+
+        // Refresh the page or redirect
+        router.back()
+      } else {
+        toast.error(result.error || 'Checkout failed')
+      }
+    } catch (error) {
+      console.error('Checkout error:', error)
+      toast.error('An error occurred during checkout')
+    } finally {
+      setIsCheckingOut(false)
+    }
+  }
   useEffect(() => {
     const updateCurrentTime = () => {
       const now = new Date()
@@ -674,20 +709,45 @@ export default function CheckoutPage() {
                         Close
                       </button>
 
+                      {/* Show Checkout Only button if balance is 0 or customer hasn't paid anything */}
+
+                      <button
+                        onClick={handleCheckoutOnly}
+                        disabled={isCheckingOut}
+                        className={`px-6 py-2.5 rounded-xl flex items-center gap-2 transition-colors ${
+                          isCheckingOut
+                            ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                            : 'bg-green-600 text-white hover:bg-green-700'
+                        }`}
+                      >
+                        {isCheckingOut ? (
+                          <>
+                            <div className='h-5 w-5 border-2 border-white border-t-transparent rounded-full animate-spin' />
+                            Processing...
+                          </>
+                        ) : (
+                          <>
+                            <span>Checkout Only</span>
+                            <span>→</span>
+                          </>
+                        )}
+                      </button>
+
+                      {/* Show Confirm Payment button only if there's a balance due */}
+
                       <button
                         onClick={handlePayment}
                         disabled={
                           isPaying ||
-                          (billingData.balanceDue !== 0 &&
-                            ['ONLINE', 'CARD'].includes(paymentMethod) &&
-                            !referenceNumber)
+                          billingData.balanceDue <= 0 || // disable if no balance or refund case
+                          (['ONLINE', 'CARD'].includes(paymentMethod) && !referenceNumber)
                         }
                         className={`px-6 py-2.5 rounded-xl flex items-center gap-2 transition-colors ${
-                          isPaying || billingData.balanceDue === 0
+                          isPaying
                             ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
                             : billingData.balanceDue > 0
                               ? 'bg-blue-600 text-white hover:bg-blue-700'
-                              : 'bg-red-600 text-white hover:bg-red-700'
+                              : 'bg-gray-300 text-gray-500 cursor-not-allowed'
                         }`}
                       >
                         {isPaying ? (
@@ -695,16 +755,14 @@ export default function CheckoutPage() {
                             <div className='h-5 w-5 border-2 border-white border-t-transparent rounded-full animate-spin' />
                             Processing...
                           </>
-                        ) : billingData.balanceDue === 0 ? (
-                          'Completed'
                         ) : billingData.balanceDue > 0 ? (
                           <>
-                            <span>Confirm Payment and checkout</span>
+                            <span>Confirm Payment and Checkout</span>
                             <span>→</span>
                           </>
                         ) : (
                           <>
-                            <span>Process Refund</span>
+                            <span>Confirm payment and checkout</span>
                             <span>→</span>
                           </>
                         )}
