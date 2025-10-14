@@ -2,13 +2,16 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { TransparentLoader } from '@/components/transparent'
+import CheckoutModal from '@/components/checkoutmodal'
 //export const dynamic = 'force-dynamic'
 export default function CheckoutPage() {
   const [activeBookings, setActiveBookings] = useState([])
   const [selectedBookingId, setSelectedBookingId] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-
+  const [showModal, setShowModal] = useState(false)
+  const [modalBookingId, setModalBookingId] = useState(null)
+  const [modalRoomCount, setModalRoomCount] = useState(0)
   const router = useRouter()
   useEffect(() => {
     async function fetchActiveBookings() {
@@ -99,7 +102,6 @@ export default function CheckoutPage() {
   }
 
   return (
-    // <Suspense fallback={<p>Loading search params...</p>}>
     <div className='container mx-auto p-4'>
       <h1 className='text-2xl font-bold mb-6'>Active Rooms</h1>
 
@@ -112,9 +114,18 @@ export default function CheckoutPage() {
               key={booking.id}
               className='bg-white border border-gray-200 rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 cursor-pointer p-5 relative'
               onClick={() => {
-                setLoading(true)
-                router.push(`/dashboards/checkout/details?id=${booking.id}`)
-                setSelectedBookingId(booking.id)
+                // setLoading(true)
+                // router.push(`/dashboards/checkout/details?id=${booking.id}`)
+                // setSelectedBookingId(booking.id)
+                if (booking.bookedRooms.length > 1) {
+                  setModalBookingId(booking.id)
+                  setModalRoomCount(booking.bookedRooms.length)
+                  setShowModal(true)
+                } else {
+                  setLoading(true)
+                  router.push(`/dashboards/checkout/details?id=${booking.id}`)
+                  setSelectedBookingId(booking.id)
+                }
               }}
             >
               {/* Header */}
@@ -159,7 +170,15 @@ export default function CheckoutPage() {
           ))}
         </div>
       )}
+      {showModal && (
+        <CheckoutModal
+          isOpen={showModal}
+          onClose={() => setShowModal(false)}
+          bookingId={modalBookingId}
+          roomCount={modalRoomCount}
+          router={router}
+        />
+      )}
     </div>
-    //</Suspense>
   )
 }

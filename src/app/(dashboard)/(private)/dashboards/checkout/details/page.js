@@ -247,37 +247,6 @@ export default function CheckoutPage() {
       setLoading(false)
     }
   }
-  const handleCheckout = async () => {
-    try {
-      setIsCheckingOut(true)
-      const token = localStorage.getItem('token')
-      const response = await fetch(`/api/checkout-only`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          bookingId: parseInt(id),
-          totalamount: billingData.grandTotal,
-          date: billingData.checkOut
-        })
-      })
-
-      if (response.ok) {
-        toast.success('Guest checked out successfully!', 'success')
-        router.back()
-      } else {
-        const errorData = await response.json()
-        toast.error(errorData.message || 'Failed to checkout guest', 'error')
-      }
-    } catch (error) {
-      console.error('Checkout error:', error)
-      toast.error('Error during checkout process', 'error')
-    } finally {
-      setIsCheckingOut(false)
-    }
-  }
   const toLocalDateTimeString = (date, timeZone = 'Asia/Kolkata') => {
     const zonedDate = toZonedTime(new Date(date), timeZone)
     return formatInTimeZone(zonedDate, timeZone, "yyyy-MM-dd'T'HH:mm")

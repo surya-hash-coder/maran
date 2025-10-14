@@ -63,7 +63,7 @@
     "src/app/(dashboard)/(private)/dashboards/booking/details/page.js",
     "src/app/(dashboard)/(private)/dashboards/service/page.js",
     "src/app/(dashboard)/(private)/dashboards/invoices/print/page.js",
-    "src/app/(dashboard)/(private)/dashboards/checkout/page.js",
+    "src/app/(dashboard)/(private)/dashboards/checkout/page.tsx",
     "src/app/(dashboard)/(private)/dashboards/checkin/page.tsx",
     "src/components/dashboard/check-in/page.js",
     "src/components/dashboard/check-in/occupancyform.js",
@@ -80,7 +80,8 @@
     "src/components/layout/vertical/user.js",
     "src/app/(dashboard)/(private)/dashboards/report/page.tsx",
     "src/components/advancebookingmodal.js",
-    "src/app/(dashboard)/(private)/dashboards/booking/create/page.js"
+    "src/app/(dashboard)/(private)/dashboards/booking/create/page.js",
+    "src/app/(dashboard)/(private)/dashboards/checkout/individual/page.js"
   ],
   "exclude": [
     "node_modules"

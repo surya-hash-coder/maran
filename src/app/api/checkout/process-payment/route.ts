@@ -1,17 +1,18 @@
+// api/checkout/process-payment/route.ts
+
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/libs/prisma'
 import { z } from 'zod'
 import { sendSMS } from '@/utils/sendsms'
 
-// Updated validation schema to include checkout flag
 const paymentSchema = z.object({
   bookingId: z.number().int().positive(),
   amount: z.number().positive(),
   method: z.number(),
   note: z.string().optional(),
   totalAmount: z.number().positive().optional(),
-  checkout: z.boolean().optional().default(false), // New field for checkout flag
-  checkoutDate: z.string().optional(), // Optional checkout date
+  checkout: z.boolean().optional().default(false),
+  checkoutDate: z.string().optional(),
   bank: z.number().optional(),
   transact: z.string().optional()
 })
@@ -35,6 +36,7 @@ export async function POST(request: NextRequest) {
         }
       })
       console.log('booking found')
+
       if (!booking) {
         return NextResponse.json({ success: false, error: 'Booking not found' }, { status: 404 })
       }
@@ -43,6 +45,13 @@ export async function POST(request: NextRequest) {
       if (checkout) {
         if (booking.bookingstatus === 0) {
           return NextResponse.json({ success: false, error: 'Booking already closed' }, { status: 400 })
+        }
+
+        // FILTER: Only get rooms that are NOT yet checked out
+        const activeRooms = booking.bookedRooms.filter(room => !room.isCheckedOut)
+
+        if (activeRooms.length === 0) {
+          return NextResponse.json({ success: false, error: 'All rooms are already checked out' }, { status: 400 })
         }
 
         const currentDate = checkoutDate ? new Date(checkoutDate) : new Date()
@@ -57,39 +66,38 @@ export async function POST(request: NextRequest) {
           return NextResponse.json({ success: false, error: 'Room tax configuration not found' }, { status: 400 })
         }
 
-        // Update booking status and rooms
+        // Update booking status
         await tx.booking.update({
           where: { id: bookingId },
           data: { bookingstatus: 0 }
         })
         console.log('Booking status updated to closed')
 
-        // Update room statuses
+        // FIXED: Update ONLY active room statuses
         await Promise.all(
-          booking.bookedRooms.map(room =>
+          activeRooms.map(room =>
             tx.room.update({
               where: { id: room.roomId },
               data: { roomStatus: 0, updatedAt: currentDate }
             })
           )
         )
-        console.log('Room statuses updated to available')
+        console.log('Active room statuses updated to available')
 
-        // Update booking rooms with checkout info and recalculate tax
+        // FIXED: Update ONLY active booking rooms with checkout info and recalculate tax
         await Promise.all(
-          booking.bookedRooms.map(room => {
+          activeRooms.map(room => {
             const checkInDate = new Date(room.checkIn)
             const durationInMs = currentDate.getTime() - checkInDate.getTime()
             const stayedDays = Math.max(1, Math.ceil(durationInMs / (1000 * 60 * 60 * 24)))
 
             const bookedPrice = Number(room.bookedPrice) || 0
             const extraBedPrice = Number(room.extraBedPrice) || 0
-            const extraBeds = Number(room.extraBeds) || 0 // make sure you have this field
+            const extraBeds = Number(room.extraBeds) || 0
 
-            // only count extra beds if > 0
             const totalRoomPrice = (bookedPrice + (extraBeds > 0 ? extraBedPrice * extraBeds : 0)) * stayedDays
-
             const newTaxAmount = (totalRoomPrice * roomTax.percentage) / 100
+
             console.log(`Recalculated tax for room ${room.id}:`, newTaxAmount, roomTax.percentage, totalRoomPrice)
 
             return tx.bookingRoom.update({
@@ -105,7 +113,7 @@ export async function POST(request: NextRequest) {
           })
         )
 
-        console.log('Booking rooms updated with checkout info and recalculated tax')
+        console.log('Active booking rooms updated with checkout info and recalculated tax')
       }
 
       // Handle bill creation/update
@@ -119,16 +127,14 @@ export async function POST(request: NextRequest) {
           }
         })
       } else {
-        // Calculate total tax from all booking rooms
+        // Calculate total tax from ALL booking rooms (including already checked out)
         const totalTax = booking.bookedRooms.reduce((sum, room) => {
           return sum + (Number(room.tax) || 0)
         }, 0)
 
-        // Determine if this is a tax bill or non-tax bill
         const isTaxBill = totalTax > 0
         const prefixName = isTaxBill ? 'tax' : 'non_tax'
 
-        // Create new bill with invoice number based on tax status
         const invoicePrefix = await tx.invoiceprefix.findFirst({
           where: {
             name: prefixName,
@@ -136,6 +142,7 @@ export async function POST(request: NextRequest) {
           }
         })
         console.log('Invoice prefix fetched:', invoicePrefix)
+
         if (!invoicePrefix) {
           return NextResponse.json(
             {
@@ -159,7 +166,7 @@ export async function POST(request: NextRequest) {
             bookingId: booking.id,
             invoiceId,
             totalAmount: totalAmount || 0,
-            istax: isTaxBill // Set istax based on whether there's tax
+            istax: isTaxBill
           }
         })
         console.log('New bill created:', bill)

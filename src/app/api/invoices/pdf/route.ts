@@ -55,11 +55,17 @@ interface InvoiceData {
     checkOut: string
     totalNights: number
     rooms: RoomCharge[]
+    roomsSummary?: {
+      total: number
+      checkedOut: number
+      active: number
+    }
   }
   charges: {
     services: ServiceCharge[]
     extraBeds: string
     tax: string
+    roomCharge?: string
     tax_percentage: string
     total: string
     totalPaid: number
@@ -104,29 +110,49 @@ const fetchInvoiceData = async (bookingId: string): Promise<InvoiceData | null> 
       return null
     }
 
+    // Separate checked-out and active rooms
+    const checkedOutRooms = booking.bookedRooms.filter(room => room.isCheckedOut)
+    const activeRooms = booking.bookedRooms.filter(room => !room.isCheckedOut)
+
+    // Calculate earliest check-in and latest check-out from ALL rooms
     let earliestCheckIn = new Date()
     let latestCheckOut = new Date()
 
     if (booking.bookedRooms.length > 0) {
       earliestCheckIn = new Date(Math.min(...booking.bookedRooms.map(r => new Date(r.checkIn).getTime())))
-      latestCheckOut = new Date(Math.max(...booking.bookedRooms.map(r => new Date(r.checkOut).getTime())))
-    }
 
-    const nights = Math.ceil((latestCheckOut.getTime() - earliestCheckIn.getTime()) / (1000 * 3600 * 24))
+      // For latest checkout, use actual checkout for checked-out rooms, planned checkout for active rooms
+      const allCheckouts = booking.bookedRooms.map(r => {
+        if (r.isCheckedOut && r.checkOut) {
+          return new Date(r.checkOut).getTime()
+        }
+        return new Date(r.checkOut).getTime()
+      })
+      latestCheckOut = new Date(Math.max(...allCheckouts))
+    }
 
     let roomCharge = 0
     let totalTax = 0
     let extraBedCharge = 0
-    let taxPercentageUsed = 0 // Track tax percentage from booking data
+    let taxPercentageUsed = 0
 
-    const roomDetails = booking.bookedRooms.map(bookedRoom => {
+    const roomDetails: Array<{
+      roomNumber: string
+      type: string
+      nights: number
+      price: number
+      isCheckedOut?: boolean
+      checkInDate?: string
+      checkOutDate?: string
+    }> = []
+
+    // Process CHECKED-OUT rooms first (use their actual stayed days and stored values)
+    checkedOutRooms.forEach(bookedRoom => {
       const roomPrice = parseFloat(bookedRoom.bookedPrice.toString())
-      const roomTaxPerNight = parseFloat(bookedRoom.tax?.toString() || '0')
-      const roomNights = Math.ceil(
-        (new Date(bookedRoom.checkOut).getTime() - new Date(bookedRoom.checkIn).getTime()) / (1000 * 3600 * 24)
-      )
+      const roomTaxAmount = parseFloat(bookedRoom.tax?.toString() || '0')
+      const roomNights = bookedRoom.stayed || 1 // Use actual stayed days
 
-      // Store the tax percentage from the booking (historical data)
+      // Store the tax percentage from the booking
       if (bookedRoom.tax_percentage) {
         taxPercentageUsed = parseFloat(bookedRoom.tax_percentage.toString())
       }
@@ -134,21 +160,68 @@ const fetchInvoiceData = async (bookingId: string): Promise<InvoiceData | null> 
       const roomTotal = roomPrice * roomNights
       const extraBedsTotal =
         (bookedRoom.extraBeds || 0) * parseFloat((bookedRoom.extraBedPrice || 0).toString()) * roomNights
-      const roomTotalTax = roomTaxPerNight * roomNights
 
-      // Accumulate for entire invoice
+      // Use stored tax amount (already calculated during checkout)
+      const roomTotalTax = roomTaxAmount
+
+      // Accumulate totals
       roomCharge += roomTotal
       totalTax += roomTotalTax
       extraBedCharge += extraBedsTotal
 
-      return {
+      roomDetails.push({
         roomNumber: bookedRoom.room.roomNumber,
         type: bookedRoom.room.type.name,
         nights: roomNights,
-        price: roomTotal // Total price for this room (price * nights)
-      }
+        price: roomTotal,
+        isCheckedOut: true,
+        checkInDate: format(toZonedTime(new Date(bookedRoom.checkIn), timeZone), 'dd MMM yyyy'),
+        checkOutDate: format(toZonedTime(new Date(bookedRoom.checkOut), timeZone), 'dd MMM yyyy')
+      })
     })
 
+    // Process ACTIVE rooms (calculate projected charges)
+    activeRooms.forEach(bookedRoom => {
+      const roomPrice = parseFloat(bookedRoom.bookedPrice.toString())
+
+      // Calculate nights from check-in to planned checkout
+      const checkInDate = new Date(bookedRoom.checkIn)
+      const plannedCheckOut = new Date(bookedRoom.checkOut)
+      const roomNights = Math.max(
+        1,
+        Math.ceil((plannedCheckOut.getTime() - checkInDate.getTime()) / (1000 * 3600 * 24))
+      )
+
+      // Store the tax percentage from the booking
+      if (bookedRoom.tax_percentage) {
+        taxPercentageUsed = parseFloat(bookedRoom.tax_percentage.toString())
+      }
+
+      const roomTotal = roomPrice * roomNights
+      const extraBedsTotal =
+        (bookedRoom.extraBeds || 0) * parseFloat((bookedRoom.extraBedPrice || 0).toString()) * roomNights
+
+      // Calculate tax for active rooms
+      const roomTaxPerNight = parseFloat(bookedRoom.tax?.toString() || '0')
+      const roomTotalTax = roomTaxPerNight * roomNights
+
+      // Accumulate totals
+      roomCharge += roomTotal
+      totalTax += roomTotalTax
+      extraBedCharge += extraBedsTotal
+
+      roomDetails.push({
+        roomNumber: bookedRoom.room.roomNumber,
+        type: bookedRoom.room.type.name,
+        nights: roomNights,
+        price: roomTotal,
+        isCheckedOut: false,
+        checkInDate: format(toZonedTime(checkInDate, timeZone), 'dd MMM yyyy'),
+        checkOutDate: format(toZonedTime(plannedCheckOut, timeZone), 'dd MMM yyyy')
+      })
+    })
+
+    // Service charges remain the same
     const serviceDetails = booking.services.map(service => ({
       name: service.name,
       price: parseFloat(service.price.toString())
@@ -158,10 +231,13 @@ const fetchInvoiceData = async (bookingId: string): Promise<InvoiceData | null> 
     const subtotal = roomCharge + serviceCharges + extraBedCharge
     const totalAmount = subtotal + totalTax
 
-    // Calculate total paid from payments
+    // Calculate total paid from all payments
     const totalPaid = booking.payments.reduce((sum, payment) => {
       return sum + parseFloat(payment.amount.toString())
     }, 0)
+
+    // Calculate total nights for display (earliest check-in to latest check-out)
+    const totalNights = Math.ceil((latestCheckOut.getTime() - earliestCheckIn.getTime()) / (1000 * 3600 * 24))
 
     const invoiceData: InvoiceData = {
       invoiceid: booking.bill?.invoiceId || `INV-${booking.id}`,
@@ -184,25 +260,36 @@ const fetchInvoiceData = async (bookingId: string): Promise<InvoiceData | null> 
         checkIn: format(toZonedTime(earliestCheckIn, timeZone), 'yyyy-MM-dd HH:mm a'),
         checkOut: format(toZonedTime(latestCheckOut, timeZone), 'yyyy-MM-dd HH:mm a'),
         rooms: roomDetails,
-        totalNights: nights
+        totalNights: totalNights,
+        roomsSummary: {
+          total: booking.bookedRooms.length,
+          checkedOut: checkedOutRooms.length,
+          active: activeRooms.length
+        }
       },
       charges: {
         services: serviceDetails,
         extraBeds: extraBedCharge.toFixed(2),
         tax: totalTax.toFixed(2),
-        tax_percentage: taxPercentageUsed?.toString() || '0', // Use historical tax percentage from booking
+        tax_percentage: taxPercentageUsed?.toString() || '0',
+        roomCharge: roomCharge.toFixed(2), // Add room charge separately
         total: totalAmount.toFixed(2),
         totalPaid: totalPaid,
         balance: (totalAmount - totalPaid).toFixed(2)
       }
     }
-    console.log('Fetched Invoice Data:', invoiceData) // Debug log
+
+    console.log('Fetched Invoice Data:', invoiceData)
+    console.log('Checked out rooms:', checkedOutRooms.length)
+    console.log('Active rooms:', activeRooms.length)
+
     return invoiceData
   } catch (error) {
     console.error('Error fetching invoice data:', error)
     return null
   }
 }
+
 function amountToWords(amount: any): string {
   if (isNaN(amount)) return 'Zero Rupees Only'
   if (amount === 0) return 'Zero Rupees Only'
@@ -895,6 +982,7 @@ export async function POST(req: NextRequest) {
     if (!invoice) {
       return NextResponse.json({ error: 'Invoice data not found' }, { status: 404 })
     }
+    // return NextResponse.json({ data: invoice }, { status: 200 })
     const htmlContent = generateHTML(invoice)
     let browser
     if (isVercel) {

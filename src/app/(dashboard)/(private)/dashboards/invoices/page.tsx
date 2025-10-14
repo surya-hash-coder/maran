@@ -486,6 +486,8 @@ export default function BillingTable() {
             cleanup();
         }
     };
+
+
     useEffect(() => {
         fetchBookings();
     }, [currentPage, bookingDate]);
