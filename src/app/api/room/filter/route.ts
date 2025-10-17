@@ -25,7 +25,6 @@ export async function GET(request: Request) {
       log('ERROR: Invalid datetime format', checkInDateTimeStr)
       return NextResponse.json({ message: 'Invalid datetime format' }, { status: 400 })
     }
-
     const requestedMoment = new Date(
       Date.UTC(
         checkInDateTime.getUTCFullYear(),
@@ -45,6 +44,20 @@ export async function GET(request: Request) {
       include: { type: true, floor: true }
     })
     log(`Fetched ${allRooms.length} active rooms`)
+
+    // ----------------------------
+    // SAFEGUARD 1: Get valid booking IDs (must exist in booking table)
+    // ----------------------------
+    log('Fetching valid booking IDs from database...')
+    const validBookings = await prisma.booking.findMany({
+      where: {
+        bookingstatus: { in: [1, 2] },
+        status: true
+      },
+      select: { id: true }
+    })
+    const validBookingIds = new Set(validBookings.map(b => b.id))
+    log(`Found ${validBookingIds.size} valid bookings`)
 
     // ----------------------------
     // FETCH ACTIVE + OVERSTAYING BOOKINGS
@@ -102,9 +115,6 @@ export async function GET(request: Request) {
 
     log(`Fetched ${overlappingBookings.length} overlapping/overstaying bookings`)
 
-    // ----------------------------
-    // FETCH FUTURE BOOKINGS (within 24h)
-    // ----------------------------
     const futureLimit = new Date(requestedMoment.getTime() + 24 * 60 * 60 * 1000)
     log('Fetching future bookings within 24h window', { start: requestedMoment, end: futureLimit })
 
@@ -150,7 +160,7 @@ export async function GET(request: Request) {
     log(`Fetched ${futureBookingsSoon.length} upcoming bookings`)
 
     // ----------------------------
-    // BUILD OCCUPIED MAP
+    // BUILD OCCUPIED MAP WITH SAFEGUARDS
     // ----------------------------
     const occupiedMap = new Map<
       number,
@@ -177,33 +187,66 @@ export async function GET(request: Request) {
       log('No active, overstaying, or future bookings found for this date')
     }
 
+    // SAFEGUARD 2: Filter and validate each booking
     for (const booking of overlappingBookings) {
+      // Skip if booking ID is not in valid bookings (orphaned booking)
+      if (!validBookingIds.has(booking.id)) {
+        log(`SKIPPED: Orphaned booking ID ${booking.id} (not found in booking table)`)
+        continue
+      }
+
+      // Skip if booking status is canceled
+      if (booking.bookingstatus === 3) {
+        log(`SKIPPED: Canceled booking ${booking.id}`)
+        continue
+      }
+
       for (const br of booking.bookedRooms) {
-        if (!br.isCheckedOut) {
-          occupiedMap.set(br.roomId, {
-            checkIn: br.checkIn,
-            checkOut: br.checkOut,
-            bookingRef: booking.bookingref,
-            customerName: booking.customer.name,
-            phoneNumber: booking.customer.phoneNumber,
-            idNumber: booking.customer.idNumber,
-            address: booking.customer.address,
-            companyName: booking.customer.companyName,
-            bookingStatus: booking.bookingstatus,
-            adults: br.adults,
-            children: br.children,
-            extraBeds: br.extraBeds,
-            bookedPrice: br.bookedPrice,
-            isAc: br.isAc,
-            isCheckedOut: br.isCheckedOut
-          })
+        // SAFEGUARD 3: Skip if already checked out
+        if (br.isCheckedOut) {
+          log(`SKIPPED: Room ${br.roomId} already checked out for booking ${booking.id}`)
+          continue
         }
+
+        occupiedMap.set(br.roomId, {
+          checkIn: br.checkIn,
+          checkOut: br.checkOut,
+          bookingRef: booking.bookingref,
+          customerName: booking.customer.name,
+          phoneNumber: booking.customer.phoneNumber,
+          idNumber: booking.customer.idNumber,
+          address: booking.customer.address,
+          companyName: booking.customer.companyName,
+          bookingStatus: booking.bookingstatus,
+          adults: br.adults,
+          children: br.children,
+          extraBeds: br.extraBeds,
+          bookedPrice: br.bookedPrice,
+          isAc: br.isAc,
+          isCheckedOut: br.isCheckedOut
+        })
       }
     }
 
     for (const booking of futureBookingsSoon) {
+      // SAFEGUARD 2: Filter and validate each booking
+      if (!validBookingIds.has(booking.id)) {
+        log(`SKIPPED: Orphaned booking ID ${booking.id} (not found in booking table)`)
+        continue
+      }
+
+      if (booking.bookingstatus === 3) {
+        log(`SKIPPED: Canceled booking ${booking.id}`)
+        continue
+      }
+
       for (const br of booking.bookedRooms) {
-        if (!br.isCheckedOut && !occupiedMap.has(br.roomId)) {
+        if (br.isCheckedOut) {
+          log(`SKIPPED: Room ${br.roomId} already checked out for booking ${booking.id}`)
+          continue
+        }
+
+        if (!occupiedMap.has(br.roomId)) {
           occupiedMap.set(br.roomId, {
             checkIn: br.checkIn,
             checkOut: br.checkOut,

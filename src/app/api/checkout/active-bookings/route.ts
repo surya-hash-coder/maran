@@ -10,6 +10,7 @@ export async function GET(request: NextRequest) {
     const activeBookings = await prisma.booking.findMany({
       where: {
         bookingstatus: 1,
+        status: true,
         bookedRooms: {
           some: {
             checkIn: {

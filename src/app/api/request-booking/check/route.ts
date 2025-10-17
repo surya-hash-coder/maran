@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ message: 'Invalid date format' }, { status: 400 })
     }
 
-    const istOffsetMinutes = 330 // IST is UTC+5:30
+    const istOffsetMinutes = 330
     const startOfDay = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), 0, 0, 0))
     startOfDay.setUTCMinutes(startOfDay.getUTCMinutes() - istOffsetMinutes)
     const endOfDay = new Date(startOfDay)
