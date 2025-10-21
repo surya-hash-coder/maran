@@ -168,7 +168,7 @@ const fetchInvoiceData = async (bookingId: string): Promise<InvoiceData | null> 
       roomCharge += roomTotal
       totalTax += roomTotalTax
       extraBedCharge += extraBedsTotal
-
+      console.log('room check', bookedRoom.checkIn, bookedRoom.checkOut)
       roomDetails.push({
         roomNumber: bookedRoom.room.roomNumber,
         type: bookedRoom.room.type.name,
