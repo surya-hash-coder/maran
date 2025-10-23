@@ -537,7 +537,7 @@ export default function BillingTable() {
                 <TransparentLoader />
             )}
             <div className="px-6 pt-1 pb-6 bg-gray-50 min-h-screen">
-                <div className="container mx-auto max-w-7xl">
+                <div className="container mx-auto max-w-[80vw]">
                     {/* Header */}
                     <div className="flex justify-between items-center mb-2">
                         <div>

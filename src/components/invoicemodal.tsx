@@ -175,21 +175,34 @@ const EditInvoiceModal: React.FC<EditInvoiceModalProps> = ({ isOpen, onClose, bo
         }));
     };
 
+    // const handleRoomChange = (roomIndex: number, field: keyof BookedRoom, value: any) => {
+    //     setFormData(prev => ({
+    //         ...prev,
+    //         bookedRooms: prev.bookedRooms.map((room, index) => {
+    //             if (index === roomIndex) {
+    //                 return { ...room, [field]: value };
+    //             }
+    //             // If changing check-in or check-out, apply to all rooms
+    //             if (field === 'checkIn' || field === 'checkOut') {
+    //                 return { ...room, [field]: value };
+    //             }
+    //             return room;
+    //         })
+    //     }));
+    // };
     const handleRoomChange = (roomIndex: number, field: keyof BookedRoom, value: any) => {
         setFormData(prev => ({
             ...prev,
             bookedRooms: prev.bookedRooms.map((room, index) => {
                 if (index === roomIndex) {
+                    // ✅ Update only the selected room
                     return { ...room, [field]: value };
                 }
-                // If changing check-in or check-out, apply to all rooms
-                if (field === 'checkIn' || field === 'checkOut') {
-                    return { ...room, [field]: value };
-                }
-                return room;
+                return room; // keep others unchanged
             })
         }));
     };
+
 
     const handlePaymentChange = (paymentIndex: number, field: keyof Payment, value: any) => {
         setFormData(prev => ({

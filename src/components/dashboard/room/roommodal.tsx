@@ -355,21 +355,7 @@ export default function RoomModal({ roomId, isOpen, onClose, onBookRoom, floorId
                     >
                         Close
                     </button>
-                    {/* {roomDetails && (
-                        <button
-                            onClick={() => {
-                                onClose();
-                                sessionStorage.setItem('roomid', roomDetails.id.toString());
-                                onBookRoom(roomDetails.id, floorId || 0);
-                            }}
-                            className={`px-6 py-2 rounded-lg ${selectedDate
-                                ? 'bg-purple-600 text-white hover:bg-purple-700'
-                                : 'bg-gray-300 text-gray-500 cursor-not-allowed'}`}
-                            disabled={!selectedDate}
-                        >
-                            Book This Room
-                        </button>
-                    )} */}
+
                 </div>
             </div>
         </div>

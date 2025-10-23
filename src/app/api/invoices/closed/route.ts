@@ -240,7 +240,7 @@ export async function GET(req: Request) {
       prisma.booking.findMany({
         skip,
         take: pageSize,
-        orderBy: { createdAt: 'desc' },
+        orderBy: { bill: { createdAt: 'desc' } },
         where,
         select: {
           id: true,

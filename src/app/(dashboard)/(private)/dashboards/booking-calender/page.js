@@ -272,116 +272,6 @@ export default function BookingCalendar() {
       }
     }
 
-    const getStatusBadge = (tabType, booking) => {
-      switch (tabType) {
-        case 'checkin':
-          return <span className='bg-blue-200 text-blue-800 px-2 py-1 rounded text-xs'>Check-in Today</span>
-        case 'overstay':
-          return <span className='bg-red-200 text-red-800 px-2 py-1 rounded text-xs'>Overstayed</span>
-        case 'checkout':
-          return <span className='bg-green-200 text-green-800 px-2 py-1 rounded text-xs'>Checked Out</span>
-        default:
-          return null
-      }
-    }
-    const isOverstayed = booking => {
-      const today = new Date()
-      today.setHours(0, 0, 0, 0)
-      return booking.bookedRooms?.some(room => {
-        // Apply the same timezone correction as the API
-        const checkOutUTC = new Date(room.checkOut)
-        const checkOutIST = new Date(checkOutUTC.getTime() + 5.5 * 60 * 60 * 1000)
-        checkOutIST.setHours(0, 0, 0, 0)
-        return !room.isCheckedOut && checkOutIST < today
-      })
-    }
-    const renderBookingTable = (bookings, tabType) => {
-      if (bookings.length === 0) {
-        const emptyMessages = {
-          checkin: 'No check-ins for this day.',
-          staying: 'No guests currently staying.',
-          checkout: 'No checkouts for this day.'
-        }
-        return <p className='text-gray-500'>{emptyMessages[tabType]}</p>
-      }
-
-      return (
-        <div className='overflow-x-auto'>
-          <table className='min-w-full divide-y divide-gray-200'>
-            <thead className='bg-gray-50'>
-              <tr>
-                <th className='px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase'>Guest</th>
-                <th className='px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase'>Room(s)</th>
-                <th className='px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase'>
-                  {tabType === 'checkin'
-                    ? 'Check-in Date'
-                    : tabType === 'staying'
-                      ? 'Expected Checkout'
-                      : 'Checkout Date'}
-                </th>
-                <th className='px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase'>Status</th>
-              </tr>
-            </thead>
-            <tbody className='bg-white divide-y divide-gray-200'>
-              {bookings.map((booking, index) => {
-                // For staying tab, determine if it's overstayed or normally staying
-                const isTrueOverstay = tabType === 'staying' && isOverstayed(booking)
-
-                return (
-                  <tr key={booking.bookingref || index}>
-                    <td className='px-6 py-4 whitespace-nowrap'>
-                      <div className='font-medium text-gray-900'>{booking.customer.name}</div>
-                      <div className='text-sm text-gray-500'>{booking.customer.phoneNumber}</div>
-                    </td>
-                    <td className='px-6 py-4 whitespace-nowrap'>
-                      {booking.bookedRooms?.map((room, roomIndex) => (
-                        <span key={roomIndex} className='inline-block bg-gray-100 px-2 py-1 rounded mr-1 mb-1'>
-                          {room.room.roomNumber}
-                        </span>
-                      )) || booking.rooms}
-                    </td>
-                    <td className='px-6 py-4 whitespace-nowrap'>
-                      {tabType === 'checkin' && booking.bookedRooms?.[0]?.checkIn && (
-                        <div>
-                          {format(
-                            new Date(new Date(booking.bookedRooms[0].checkIn).getTime() + 5.5 * 60 * 60 * 1000),
-                            'MMM d, yyyy'
-                          )}
-                        </div>
-                      )}
-                      {(tabType === 'staying' || tabType === 'checkout') && booking.bookedRooms?.[0]?.checkOut && (
-                        <div>
-                          {format(
-                            new Date(new Date(booking.bookedRooms[0].checkOut).getTime() + 5.5 * 60 * 60 * 1000),
-                            'MMM d, yyyy'
-                          )}
-                        </div>
-                      )}
-                    </td>
-                    <td className='px-6 py-4 whitespace-nowrap'>
-                      {tabType === 'staying' ? (
-                        isTrueOverstay ? (
-                          <span className='inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800'>
-                            🚨 Overstay
-                          </span>
-                        ) : (
-                          <span className='inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800'>
-                            🏠 Staying
-                          </span>
-                        )
-                      ) : (
-                        getStatusBadge(tabType, booking)
-                      )}
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
-      )
-    }
-
     const combinedStayingGuests = [...staying, ...overstay]
     const totalStayingCount = (stats?.staying || 0) + (stats?.overstay || 0)
     const tabs = [
@@ -438,7 +328,7 @@ export default function BookingCalendar() {
       const dayHeaders = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 
       return (
-        <div className='bg-white rounded-xl shadow-lg overflow-hidden'>
+        <div className='bg-white rounded-xl shadow-lg overflow-hidden border border-gray-200'>
           {/* Header */}
           <div className='flex items-center justify-between p-4 bg-gradient-to-r from-blue-600 to-indigo-600 text-white'>
             <button
@@ -558,16 +448,15 @@ export default function BookingCalendar() {
       const dateString = format(selectedDate, 'yyyy-MM-dd')
       const dayData = calendarData?.days[dateString]
       if (!dayData) return null
+
       return (
-        <div className='fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-2 sm:p-4'>
+        <div className='fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-40 p-2 sm:p-4'>
           <div className='bg-white rounded-lg shadow-lg w-full max-w-6xl max-h-[90vh] overflow-y-auto'>
             {/* Header */}
             <div className='sticky top-0 bg-white z-10 p-4 sm:p-6 border-b flex justify-between items-center'>
               <h2 className='text-lg sm:text-xl font-bold'>Bookings for {format(selectedDate, 'MMMM d, yyyy')}</h2>
               <button
-                onClick={() => {
-                  setShowDateDetails(false)
-                }}
+                onClick={() => setShowDateDetails(false)}
                 className='text-gray-600 hover:text-gray-900 text-2xl font-bold'
               >
                 ×
@@ -582,38 +471,35 @@ export default function BookingCalendar() {
               <div className='bg-red-100 text-red-700 p-4 rounded m-4'>Error: {error}</div>
             ) : (
               <div className='p-2 sm:p-4 space-y-4'>
-                {/* Mobile-optimized tabs */}
-                <div className='border-b border-gray-200/80 bg-gradient-to-b from-white to-gray-50/50 rounded-t-lg overflow-x-auto'>
-                  <nav className='flex space-x-1 px-1 w-max min-w-full'>
+                {/* Multi-line tabs for better mobile experience */}
+                <div className='border-b border-gray-200/80 bg-gradient-to-b from-white to-gray-50/50 rounded-t-lg'>
+                  <nav className='flex flex-wrap gap-1 px-1'>
                     {tabs.map(tab => (
                       <button
                         key={tab.id}
                         onClick={() => setActiveTab(tab.id)}
                         className={`
-                  relative py-2 px-3 sm:py-3 sm:px-4 font-medium text-xs sm:text-sm transition-all duration-200
-                  ${activeTab === tab.id ? 'text-blue-600' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-100/50'}
-                `}
+                      relative py-2 px-3 font-medium text-xs sm:text-sm transition-all duration-200 rounded-lg
+                      ${
+                        activeTab === tab.id
+                          ? 'text-blue-600 bg-blue-50 border border-blue-200'
+                          : 'text-gray-500 hover:text-gray-700 hover:bg-gray-100/50 border border-transparent'
+                      }
+                    `}
                       >
                         <span className='relative z-10 flex items-center'>
                           {tab.label}
                           {tab.count > 0 && (
                             <span
                               className={`
-                        ml-1 sm:ml-2 px-1.5 sm:px-2 py-0.5 sm:py-1 text-[10px] sm:text-xs rounded-full transition-all duration-200
-                        ${activeTab === tab.id ? 'bg-blue-600/10 text-blue-600' : 'bg-gray-100 text-gray-600'}
-                      `}
+                            ml-1 sm:ml-2 px-1.5 sm:px-2 py-0.5 sm:py-1 text-[10px] sm:text-xs rounded-full transition-all duration-200
+                            ${activeTab === tab.id ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-600'}
+                          `}
                             >
                               {tab.count}
                             </span>
                           )}
                         </span>
-
-                        {/* Animated underline - smaller on mobile */}
-                        {activeTab === tab.id && (
-                          <div className='absolute bottom-0 left-0 right-0 h-0.5 bg-blue-500 rounded-full'>
-                            <div className='absolute top-0 left-1/2 w-3 sm:w-4 h-3 sm:h-4 bg-blue-500 rounded-full transform -translate-x-1/2 -translate-y-1/2'></div>
-                          </div>
-                        )}
                       </button>
                     ))}
                   </nav>
@@ -623,14 +509,22 @@ export default function BookingCalendar() {
                 <div className='mt-4 sm:mt-6'>
                   {activeTab === 'checkin' && (
                     <div>
-                      <h3 className='text-lg font-semibold mb-3'>Today Check-in</h3>
-                      {renderBookingTable(todayCheckin, 'checkin')}
+                      <h3 className='text-lg font-semibold mb-3'>Today Check-in ({todayCheckin.length})</h3>
+                      {todayCheckin.length === 0 ? (
+                        <p className='text-gray-500 text-center py-8'>No check-ins for this day.</p>
+                      ) : (
+                        <div className='space-y-3'>
+                          {todayCheckin.map((booking, index) => (
+                            <BookingCard key={booking.bookingref || index} booking={booking} type='checkin' />
+                          ))}
+                        </div>
+                      )}
                     </div>
                   )}
 
                   {activeTab === 'staying' && (
                     <div>
-                      <div className='flex items-center justify-between mb-4'>
+                      <div className='flex flex-col sm:flex-row sm:items-center sm:justify-between mb-4 gap-2'>
                         <h3 className='text-lg font-semibold'>Currently Staying Guests</h3>
                         <div className='flex space-x-4 text-sm'>
                           <div className='flex items-center'>
@@ -643,31 +537,52 @@ export default function BookingCalendar() {
                           </div>
                         </div>
                       </div>
-                      {renderBookingTable(combinedStayingGuests, 'staying')}
+                      {combinedStayingGuests.length === 0 ? (
+                        <p className='text-gray-500 text-center py-8'>No guests currently staying.</p>
+                      ) : (
+                        <div className='space-y-3'>
+                          {combinedStayingGuests.map((booking, index) => (
+                            <BookingCard
+                              key={booking.bookingref || index}
+                              booking={booking}
+                              type='staying'
+                              isOverstay={overstay.some(ov => ov.bookingref === booking.bookingref)}
+                            />
+                          ))}
+                        </div>
+                      )}
                     </div>
                   )}
 
                   {activeTab === 'checkout' && (
                     <div>
-                      <h3 className='text-lg font-semibold mb-3'>Checked Out Today</h3>
-                      {renderBookingTable(checkout, 'checkout')}
+                      <h3 className='text-lg font-semibold mb-3'>Checked Out Today ({checkout.length})</h3>
+                      {checkout.length === 0 ? (
+                        <p className='text-gray-500 text-center py-8'>No check-outs for this day.</p>
+                      ) : (
+                        <div className='space-y-3'>
+                          {checkout.map((booking, index) => (
+                            <BookingCard key={booking.bookingref || index} booking={booking} type='checkout' />
+                          ))}
+                        </div>
+                      )}
                     </div>
                   )}
 
                   {activeTab === 'pending' && (
                     <div>
-                      <h3 className='text-lg font-semibold mb-3'>Reserved</h3>
+                      <h3 className='text-lg font-semibold mb-3'>Reserved ({pendingRequests.length})</h3>
                       {pendingRequests.length === 0 ? (
-                        <p className='text-gray-500'>No pending reservations for this day.</p>
+                        <p className='text-gray-500 text-center py-8'>No pending reservations for this day.</p>
                       ) : (
                         <div className='space-y-3'>
                           {pendingRequests.map((request, index) => (
                             <div
                               key={request.bookingref || index}
-                              className='p-4 bg-gray-50 rounded-lg border border-gray-200'
+                              className='p-4 bg-yellow-50 rounded-lg border border-yellow-200'
                             >
                               <div className='flex justify-between items-start'>
-                                <div>
+                                <div className='flex-1'>
                                   <div className='font-medium text-gray-800'>{request.customer.name}</div>
                                   <div className='text-sm text-gray-600 mt-1'>
                                     <span className='font-medium'>Phone:</span> {request.customer.phoneNumber}
@@ -762,60 +677,385 @@ export default function BookingCalendar() {
       )
     }
 
-    return (
-      <div className='min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 '>
-        <div className='w-80  space-y-2'>
-          {/* Header */}
-          <div className='text-center'>
-            <h1 className='text-2xl font-bold text-gray-900 mb-2'>Booking Calendar</h1>
-            <p className='text-sm text-gray-600'>Tap any date to view details</p>
+    // New Booking Card Component for mobile-friendly display
+    const BookingCard = ({ booking, type, isOverstay = false }) => {
+      const [showDetails, setShowDetails] = useState(false)
+
+      // Helper function to get the correct date based on tab type
+      const getDisplayDate = () => {
+        if (booking.bookedRooms?.[0]) {
+          const room = booking.bookedRooms[0]
+          if (type === 'checkin' && room.checkIn) {
+            return format(new Date(new Date(room.checkIn).getTime() + 5.5 * 60 * 60 * 1000), 'MMM d, yyyy')
+          } else if ((type === 'staying' || type === 'checkout') && room.checkOut) {
+            return format(new Date(new Date(room.checkOut).getTime() + 5.5 * 60 * 60 * 1000), 'MMM d, yyyy')
+          }
+        }
+
+        // Fallback to direct date properties if bookedRooms is not available
+        if (type === 'checkin' && booking.checkInDate) {
+          return format(new Date(booking.checkInDate), 'MMM d, yyyy')
+        } else if ((type === 'staying' || type === 'checkout') && booking.checkOutDate) {
+          return format(new Date(booking.checkOutDate), 'MMM d, yyyy')
+        }
+
+        return 'N/A'
+      }
+
+      // Helper function to get room numbers
+      const getRoomNumbers = () => {
+        if (booking.bookedRooms?.length > 0) {
+          return booking.bookedRooms
+            .map(room => room.room?.roomNumber)
+            .filter(Boolean)
+            .join(', ')
+        }
+        return booking.rooms || 'N/A'
+      }
+
+      // Helper function to get customer name
+      const getCustomerName = () => {
+        return booking.customer?.name || 'N/A'
+      }
+
+      // Helper function to get customer phone
+      const getCustomerPhone = () => {
+        return booking.customer?.phoneNumber || 'N/A'
+      }
+
+      const displayDate = getDisplayDate()
+      const roomNumbers = getRoomNumbers()
+      const customerName = getCustomerName()
+      const customerPhone = getCustomerPhone()
+
+      return (
+        <>
+          <div
+            className={`p-4 rounded-lg border cursor-pointer transition-all duration-200 hover:shadow-md ${
+              isOverstay
+                ? 'bg-red-50 border-red-200'
+                : type === 'checkin'
+                  ? 'bg-green-50 border-green-200'
+                  : type === 'checkout'
+                    ? 'bg-blue-50 border-blue-200'
+                    : 'bg-gray-50 border-gray-200'
+            }`}
+            onClick={() => setShowDetails(true)}
+          >
+            <div className='flex justify-between items-start'>
+              <div className='flex-1'>
+                <div className='flex items-center gap-2 mb-2'>
+                  <h4 className='font-semibold text-gray-800'>{customerName}</h4>
+                  {isOverstay && (
+                    <span className='inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-red-100 text-red-800'>
+                      Overstay
+                    </span>
+                  )}
+                </div>
+
+                <div className='grid grid-cols-2 gap-2 text-sm'>
+                  <div>
+                    <span className='text-gray-600'>Phone:</span>
+                    <div className='font-medium'>{customerPhone}</div>
+                  </div>
+                  <div>
+                    <span className='text-gray-600'>Room:</span>
+                    <div className='font-medium'>{roomNumbers}</div>
+                  </div>
+                  <div>
+                    <span className='text-gray-600'>
+                      {type === 'checkin' ? 'Check-in:' : type === 'staying' ? 'Expected Checkout:' : 'Checkout:'}
+                    </span>
+                    <div className='font-medium'>{displayDate}</div>
+                  </div>
+                  <div>
+                    <span className='text-gray-600'>Booking Ref:</span>
+                    <div className='font-medium text-xs'>{booking.bookingref || 'N/A'}</div>
+                  </div>
+                </div>
+
+                {booking.totalAmount && (
+                  <div className='mt-2'>
+                    <span className='text-gray-600 text-sm'>Amount: </span>
+                    <span className='font-semibold text-green-600'>₹{booking.totalAmount}</span>
+                  </div>
+                )}
+              </div>
+
+              <div className='flex flex-col items-end gap-1'>
+                <span
+                  className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                    type === 'checkin'
+                      ? 'bg-green-100 text-green-800'
+                      : type === 'checkout'
+                        ? 'bg-blue-100 text-blue-800'
+                        : 'bg-gray-100 text-gray-800'
+                  }`}
+                >
+                  {type === 'checkin' ? '✅ Check-in' : type === 'checkout' ? '🚪 Check-out' : '🏨 Staying'}
+                </span>
+                <ChevronRightIcon className='h-4 w-4 text-gray-400' />
+              </div>
+            </div>
           </div>
 
-          {/* Error Display */}
-          {error && (
-            <div className='p-4 bg-red-50 border border-red-100 text-red-700 rounded-xl text-sm'>Error: {error}</div>
+          {/* Booking Details Modal */}
+          {showDetails && (
+            <BookingDetailsModal
+              booking={booking}
+              type={type}
+              isOverstay={isOverstay}
+              displayDate={displayDate}
+              roomNumbers={roomNumbers}
+              onClose={() => setShowDetails(false)}
+            />
           )}
+        </>
+      )
+    }
 
-          {/* Calendar */}
-          {renderCalendar()}
-          {loading && <TransparentLoader />}
-          {showDateDetails && renderDateDetails()}
+    // Updated Booking Details Modal Component
+    const BookingDetailsModal = ({ booking, type, isOverstay, displayDate, roomNumbers, onClose }) => {
+      // Helper function to get detailed room information
+      const getRoomDetails = () => {
+        if (booking.bookedRooms?.length > 0) {
+          return booking.bookedRooms.map((room, index) => (
+            <div key={index} className='flex justify-between py-1'>
+              <span>Room {index + 1}:</span>
+              <span className='font-medium'>{room.room?.roomNumber || 'N/A'}</span>
+            </div>
+          ))
+        }
+        return (
+          <div className='flex justify-between py-1'>
+            <span>Room:</span>
+            <span className='font-medium'>{roomNumbers}</span>
+          </div>
+        )
+      }
+
+      // Helper function to get check-in date
+      const getCheckInDate = () => {
+        if (booking.bookedRooms?.[0]?.checkIn) {
+          return format(
+            new Date(new Date(booking.bookedRooms[0].checkIn).getTime() + 5.5 * 60 * 60 * 1000),
+            'MMM d, yyyy'
+          )
+        }
+        return booking.checkInDate ? format(new Date(booking.checkInDate), 'MMM d, yyyy') : 'N/A'
+      }
+
+      // Helper function to get check-out date
+      const getCheckOutDate = () => {
+        if (booking.bookedRooms?.[0]?.checkOut) {
+          return format(
+            new Date(new Date(booking.bookedRooms[0].checkOut).getTime() + 5.5 * 60 * 60 * 1000),
+            'MMM d, yyyy'
+          )
+        }
+        return booking.checkOutDate ? format(new Date(booking.checkOutDate), 'MMM d, yyyy') : 'N/A'
+      }
+
+      const checkInDate = getCheckInDate()
+      const checkOutDate = getCheckOutDate()
+
+      return (
+        <div className='fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4'>
+          <div className='bg-white rounded-lg w-full max-w-md max-h-[90vh] overflow-y-auto'>
+            <div className='sticky top-0 bg-white border-b p-4 flex justify-between items-center'>
+              <h3 className='text-lg font-semibold'>Booking Details</h3>
+              <button onClick={onClose} className='text-gray-600 hover:text-gray-900 text-2xl font-bold'>
+                ×
+              </button>
+            </div>
+
+            <div className='p-4 space-y-4'>
+              {/* Customer Info */}
+              <div className='bg-gray-50 rounded-lg p-4'>
+                <h4 className='font-semibold text-gray-800 mb-2'>Customer Information</h4>
+                <div className='space-y-2 text-sm'>
+                  <div className='flex justify-between'>
+                    <span className='text-gray-600'>Name:</span>
+                    <span className='font-medium'>{booking.customer?.name || 'N/A'}</span>
+                  </div>
+                  <div className='flex justify-between'>
+                    <span className='text-gray-600'>Phone:</span>
+                    <span className='font-medium'>{booking.customer?.phoneNumber || 'N/A'}</span>
+                  </div>
+                  <div className='flex justify-between'>
+                    <span className='text-gray-600'>Email:</span>
+                    <span className='font-medium'>{booking.customer?.email || 'N/A'}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Booking Info */}
+              <div className='bg-gray-50 rounded-lg p-4'>
+                <h4 className='font-semibold text-gray-800 mb-2'>Booking Information</h4>
+                <div className='space-y-2 text-sm'>
+                  <div className='flex justify-between'>
+                    <span className='text-gray-600'>Booking Ref:</span>
+                    <span className='font-medium'>{booking.bookingref || 'N/A'}</span>
+                  </div>
+
+                  {/* Room Information */}
+                  <div className='border-t pt-2 mt-2'>
+                    <div className='font-medium text-gray-700 mb-1'>Room Information:</div>
+                    {getRoomDetails()}
+                  </div>
+
+                  <div className='flex justify-between'>
+                    <span className='text-gray-600'>Check-in:</span>
+                    <span className='font-medium'>{checkInDate}</span>
+                  </div>
+                  <div className='flex justify-between'>
+                    <span className='text-gray-600'>Check-out:</span>
+                    <span className='font-medium'>{checkOutDate}</span>
+                  </div>
+
+                  {booking.totalAmount && (
+                    <div className='flex justify-between border-t pt-2 mt-2'>
+                      <span className='text-gray-600 font-medium'>Total Amount:</span>
+                      <span className='font-semibold text-green-600'>₹{booking.totalAmount}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Status */}
+              <div className='flex justify-between items-center p-4 bg-blue-50 rounded-lg'>
+                <span className='text-gray-700 font-medium'>Status:</span>
+                <span
+                  className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${
+                    isOverstay
+                      ? 'bg-red-100 text-red-800'
+                      : type === 'checkin'
+                        ? 'bg-green-100 text-green-800'
+                        : type === 'checkout'
+                          ? 'bg-blue-100 text-blue-800'
+                          : 'bg-gray-100 text-gray-800'
+                  }`}
+                >
+                  {isOverstay
+                    ? '🚨 Overstay'
+                    : type === 'checkin'
+                      ? '✅ Today Check-in'
+                      : type === 'checkout'
+                        ? '🚪 Checked Out'
+                        : '🏨 Currently Staying'}
+                </span>
+              </div>
+
+              {/* Additional booking details if available */}
+              {(booking.paymentStatus || booking.bookingSource) && (
+                <div className='bg-gray-50 rounded-lg p-4'>
+                  <h4 className='font-semibold text-gray-800 mb-2'>Additional Information</h4>
+                  <div className='space-y-2 text-sm'>
+                    {booking.paymentStatus && (
+                      <div className='flex justify-between'>
+                        <span className='text-gray-600'>Payment Status:</span>
+                        <span
+                          className={`font-medium ${
+                            booking.paymentStatus === 'paid'
+                              ? 'text-green-600'
+                              : booking.paymentStatus === 'pending'
+                                ? 'text-yellow-600'
+                                : 'text-red-600'
+                          }`}
+                        >
+                          {booking.paymentStatus}
+                        </span>
+                      </div>
+                    )}
+                    {booking.bookingSource && (
+                      <div className='flex justify-between'>
+                        <span className='text-gray-600'>Booking Source:</span>
+                        <span className='font-medium'>{booking.bookingSource}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className='sticky bottom-0 bg-white border-t p-4'>
+              <button
+                onClick={onClose}
+                className='w-full bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 transition-colors'
+              >
+                Close
+              </button>
+            </div>
+          </div>
         </div>
-      </div>
+      )
+    }
+
+    // Simple Chevron Right Icon component
+    const ChevronRightIcon = ({ className }) => (
+      <svg className={className} fill='none' stroke='currentColor' viewBox='0 0 24 24'>
+        <path strokeLinecap='round' strokeLinejoin='round' strokeWidth={2} d='M9 5l7 7-7 7' />
+      </svg>
+    )
+
+    return (
+      <>
+        {renderCalendar()}
+        {loading && <TransparentLoader />}
+        {showDateDetails && renderDateDetails()}
+      </>
     )
   }
   return (
-    <div className='min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 p-8'>
-      <div className='max-w-7xl space-y-6'>
-        <div className='flex items-center justify-between'>
-          <h1 className='text-3xl font-bold text-gray-900'>Booking Calendar</h1>
-          <div className='flex items-center gap-3'>
-            <div className='flex items-center gap-2'>
-              <div className='w-3 h-3 bg-red-500 rounded-full' />
-              <span className='text-sm text-gray-600'>Booked</span>
-            </div>
-            <div className='flex items-center gap-2'>
-              <div className='w-3 h-3 bg-green-500 rounded-full' />
-              <span className='text-sm text-gray-600'>Available</span>
+    <div className='min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 p-4 sm:p-8'>
+      <div className='max-w-full mx-auto space-y-6'>
+        {/* Header - Show different headers based on screen size */}
+        {screenSize === 'mobile' ? (
+          <div className='text-center'>
+            <h1 className='text-2xl font-bold text-gray-900 mb-2'>Booking Calendar</h1>
+            <p className='text-sm text-gray-600'>Tap any date to view details</p>
+            <div className='flex items-center justify-center gap-4 mt-3'>
+              <div className='flex items-center gap-2'>
+                <div className='w-3 h-3 bg-red-500 rounded-full' />
+                <span className='text-sm text-gray-600'>Booked</span>
+              </div>
+              <div className='flex items-center gap-2'>
+                <div className='w-3 h-3 bg-green-500 rounded-full' />
+                <span className='text-sm text-gray-600'>Available</span>
+              </div>
             </div>
           </div>
-        </div>
-
-        {error && <div className='p-4 bg-red-50 border border-red-100 text-red-700 rounded-xl'>Error: {error}</div>}
-        {screenSize === 'mobile' ? (
-          <MobileBookingCalendar />
         ) : (
-          <div className='bg-white rounded-2xl shadow-lg p-6'>{renderCalendar()}</div>
+          <div className='flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4'>
+            <h1 className='text-2xl sm:text-3xl font-bold text-gray-900 text-center sm:text-left'>Booking Calendar</h1>
+            <div className='flex items-center justify-center gap-4'>
+              <div className='flex items-center gap-2'>
+                <div className='w-3 h-3 bg-red-500 rounded-full' />
+                <span className='text-sm text-gray-600'>Booked</span>
+              </div>
+              <div className='flex items-center gap-2'>
+                <div className='w-3 h-3 bg-green-500 rounded-full' />
+                <span className='text-sm text-gray-600'>Available</span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {error && (
+          <div className='p-4 bg-red-50 border border-red-100 text-red-700 rounded-xl text-center'>Error: {error}</div>
+        )}
+
+        {screenSize === 'mobile' ? (
+          <div className='w-full'>
+            {/* Simplified MobileBookingCalendar without duplicate containers */}
+            <MobileBookingCalendar />
+          </div>
+        ) : (
+          <div className='bg-white rounded-2xl shadow-lg p-4 sm:p-6 w-full'>{renderCalendar()}</div>
         )}
       </div>
-      {showmodal && (
-        <DailyBookingDetails
-          date={selectedDate}
-          onClose={() => {
-            setShowmodal(false)
-          }}
-        />
-      )}
+
+      {showmodal && <DailyBookingDetails date={selectedDate} onClose={() => setShowmodal(false)} />}
     </div>
   )
 }

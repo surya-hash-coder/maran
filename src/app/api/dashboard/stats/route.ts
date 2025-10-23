@@ -14,26 +14,34 @@ export async function GET(req: Request) {
     const nextDay = new Date(requestedDate)
     nextDay.setDate(nextDay.getDate() + 1)
 
-    // Fetch only confirmed bookings (status: true AND bookingstatus not equal to 2 for advance requests)
+    // Fetch only ACTIVE and CONFIRMED bookings
     const bookings = await prisma.booking.findMany({
       include: {
         bookedRooms: {
           include: {
             room: true
+          },
+          where: {
+            status: true // Only include active booked rooms
           }
         }
       },
       where: {
-        status: true,
+        status: true, // Only active bookings (not soft deleted)
         bookingstatus: {
           not: 2 // Exclude advance booking requests
-        }
+        },
+        // Additional filter to ensure we only get confirmed bookings
+        OR: [
+          { bookingstatus: 0 }, // Confirmed
+          { bookingstatus: 1 } // Checked-in
+        ]
       }
     })
 
     const allRooms = await prisma.room.findMany({
       where: {
-        status: true
+        status: true // Only active rooms
       }
     })
     const totalRooms = allRooms.length
@@ -54,9 +62,9 @@ export async function GET(req: Request) {
         checkOut.setHours(0, 0, 0, 0)
 
         // OCCUPIED: Checked in and not checked out yet
-        // Changed condition: checkIn <= requestedDate && checkOut >= requestedDate
-        // to: checkIn <= requestedDate && (checkOut > requestedDate || !bookedRoom.isCheckedOut)
-        if (checkIn <= requestedDate && (checkOut > requestedDate || !bookedRoom.isCheckedOut)) {
+        // FIXED: Only consider rooms that are NOT checked out
+        if (checkIn <= requestedDate && checkOut > requestedDate && !bookedRoom.isCheckedOut) {
+          // CRITICAL: Exclude checked out rooms
           if (!occupiedRoomIds.has(bookedRoom.roomId)) {
             occupiedRoomIds.add(bookedRoom.roomId)
             const isOverstayed = checkOut < requestedDate
@@ -69,18 +77,20 @@ export async function GET(req: Request) {
               isExtended: checkOut > new Date(booking.date),
               isOverstayed: isOverstayed,
               isCheckedOut: bookedRoom.isCheckedOut,
-              bookingId: booking.id
+              bookingId: booking.id,
+              bookingStatus: booking.bookingstatus
             })
 
             // OVERDUE: Checkout date has passed but guest hasn't checked out
-            if (isOverstayed) {
+            if (isOverstayed && !bookedRoom.isCheckedOut) {
               overdueRooms++
             }
           }
         }
 
-        // RESERVED: Future check-in (tomorrow or later)
-        if (checkIn >= nextDay && !bookedRoom.isCheckedOut) {
+        // RESERVED: Future check-in (tomorrow or later) - only for confirmed bookings
+        // FIXED: Also exclude checked out rooms from reserved
+        if (checkIn >= nextDay && !bookedRoom.isCheckedOut && booking.bookingstatus === 0) {
           if (!reservedRoomIds.has(bookedRoom.roomId) && !occupiedRoomIds.has(bookedRoom.roomId)) {
             reservedRoomIds.add(bookedRoom.roomId)
             reservedRooms.push({
@@ -88,7 +98,8 @@ export async function GET(req: Request) {
               roomNumber: bookedRoom.room.roomNumber,
               checkIn: bookedRoom.checkIn,
               checkOut: bookedRoom.checkOut,
-              bookingId: booking.id
+              bookingId: booking.id,
+              isCheckedOut: bookedRoom.isCheckedOut // Added for debugging
             })
           }
         }
@@ -96,6 +107,22 @@ export async function GET(req: Request) {
     })
 
     const availableRooms = totalRooms - (occupiedRooms.length + reservedRooms.length)
+
+    console.log('Availability Summary:', {
+      date: requestedDate.toISOString().split('T')[0],
+      totalRooms,
+      occupiedRooms: occupiedRooms.length,
+      reservedRooms: reservedRooms.length,
+      availableRooms,
+      overdueRooms,
+      detailedOccupiedRooms: occupiedRooms.map(room => ({
+        roomNumber: room.roomNumber,
+        checkIn: room.checkIn,
+        checkOut: room.checkOut,
+        isCheckedOut: room.isCheckedOut,
+        isOverstayed: room.isOverstayed
+      }))
+    })
 
     return NextResponse.json({
       totalBookings: bookings.length,
