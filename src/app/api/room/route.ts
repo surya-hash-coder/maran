@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server'
 import { Prisma, PrismaClient } from '@prisma/client'
+import { toZonedTime } from 'date-fns-tz'
+import { startOfDay } from 'date-fns'
 const prisma = new PrismaClient({
   log: [
     { emit: 'event', level: 'query' },
@@ -9,9 +11,13 @@ const prisma = new PrismaClient({
   ]
 })
 
+const TIMEZONE = 'Asia/Kolkata'
+
 export async function GET() {
   try {
-    const now = new Date()
+    // Get current date in IST timezone
+    const todayIST = toZonedTime(new Date(), TIMEZONE)
+    const todayDateOnly = startOfDay(todayIST)
 
     // Fetch only active rooms
     const rooms = await prisma.room.findMany({
@@ -23,11 +29,16 @@ export async function GET() {
         floor: true
       }
     })
-    const relevantBookingRooms = await prisma.bookingRoom.findMany({
+
+    // ✅ Get all active booking rooms (same logic as booking-detail API)
+    const activeBookingRooms = await prisma.bookingRoom.findMany({
       where: {
-        OR: [{ checkIn: { gt: now } }, { AND: [{ checkIn: { lte: now } }, { isCheckedOut: false }] }],
-        room: { status: true },
-        booking: { status: true } // ✅ ensures only valid linked bookings
+        status: true,
+        isCheckedOut: false,
+        booking: {
+          bookingstatus: 1, // Only confirmed bookings
+          status: true
+        }
       },
       include: {
         booking: {
@@ -39,41 +50,81 @@ export async function GET() {
     })
 
     // Group by roomId
-    const bookingsByRoom = relevantBookingRooms.reduce(
+    const bookingsByRoom = activeBookingRooms.reduce(
       (acc, bookingRoom) => {
         const roomId = bookingRoom.roomId
         if (!acc[roomId]) acc[roomId] = []
         acc[roomId].push(bookingRoom)
         return acc
       },
-      {} as Record<number, typeof relevantBookingRooms>
+      {} as Record<number, typeof activeBookingRooms>
     )
 
     const formattedRooms = await Promise.all(
       rooms.map(async room => {
         const roomBookings = bookingsByRoom[room.id] || []
 
-        let actualStatus = 0
-        let nextAvailableDate: Date | null = now
+        let actualStatus = 0 // 0 = Available, 1 = Occupied
+        let nextAvailableDate: Date | null = todayDateOnly
         let currentBooking = null
-        const occupiedBooking = roomBookings.find(br => br.checkIn <= now && br.isCheckedOut === false)
+        let isExtendedStay = false
 
-        if (occupiedBooking) {
-          actualStatus = 1
-          currentBooking = occupiedBooking
-          if (occupiedBooking.checkOut > now) {
-            nextAvailableDate = occupiedBooking.checkOut
-          } else {
-            nextAvailableDate = null
+        // ✅ Process each booking room for this room (same logic as booking-detail API)
+        for (const bookingRoom of roomBookings) {
+          // Convert times to IST
+          const checkInUTC = new Date(bookingRoom.checkIn)
+          const checkOutUTC = new Date(bookingRoom.checkOut)
+
+          const checkInIST = toZonedTime(checkInUTC, TIMEZONE)
+          const checkOutIST = toZonedTime(checkOutUTC, TIMEZONE)
+
+          const checkInDate = startOfDay(checkInIST)
+          const checkOutDate = startOfDay(checkOutIST)
+
+          // Check if this booking is overstaying
+          const isOverstaying = checkOutDate < todayDateOnly
+
+          // Determine effective end date for overstay
+          let effectiveEndDate = checkOutDate
+          if (isOverstaying) {
+            effectiveEndDate = todayDateOnly // Extend until today for overstay
           }
-        } else {
-          const futureBookings = roomBookings.filter(br => br.checkIn > now)
-          if (futureBookings.length > 0) {
-            nextAvailableDate = futureBookings[futureBookings.length - 1].checkOut
+
+          // Check if room is occupied today
+          const isOccupiedToday = checkInDate <= todayDateOnly && effectiveEndDate >= todayDateOnly
+
+          if (isOccupiedToday) {
+            actualStatus = 1
+            currentBooking = bookingRoom
+            isExtendedStay = isOverstaying
+
+            if (isOverstaying) {
+              nextAvailableDate = null // Unknown until they check out
+            } else {
+              nextAvailableDate = checkOutDate
+            }
+            break // Found current occupancy, no need to check further
           }
         }
 
-        // Update DB if status mismatch
+        // If not occupied, find next future booking
+        if (actualStatus === 0) {
+          const futureBookings = roomBookings.filter(br => {
+            const checkInIST = toZonedTime(new Date(br.checkIn), TIMEZONE)
+            const checkInDate = startOfDay(checkInIST)
+            return checkInDate > todayDateOnly
+          })
+
+          if (futureBookings.length > 0) {
+            const nextBooking = futureBookings[0]
+            const nextCheckInIST = toZonedTime(new Date(nextBooking.checkIn), TIMEZONE)
+            nextAvailableDate = startOfDay(nextCheckInIST)
+          } else {
+            nextAvailableDate = null // Available indefinitely
+          }
+        }
+
+        // ✅ Update DB if status mismatch
         if (room.roomStatus !== actualStatus) {
           await prisma.room.update({
             where: { id: room.id },
@@ -89,10 +140,19 @@ export async function GET() {
           price: Number(room.isAc ? room.acPrice : room.nonAcPrice).toFixed(2),
           actualStatus,
           nextAvailableDate,
-          isExtendedStay: currentBooking && currentBooking.checkOut < now ? true : false,
+          isExtendedStay,
           upcomingBookings: roomBookings.map(br => {
-            const isCurrentlyOccupying = br.checkIn <= now && br.isCheckedOut === false
-            const isExtended = br.checkOut < now && br.isCheckedOut === false
+            const checkInUTC = new Date(br.checkIn)
+            const checkOutUTC = new Date(br.checkOut)
+            const checkInIST = toZonedTime(checkInUTC, TIMEZONE)
+            const checkOutIST = toZonedTime(checkOutUTC, TIMEZONE)
+            const checkInDate = startOfDay(checkInIST)
+            const checkOutDate = startOfDay(checkOutIST)
+
+            const isCurrentlyOccupying =
+              checkInDate <= todayDateOnly &&
+              (checkOutDate >= todayDateOnly || (checkOutDate < todayDateOnly && !br.isCheckedOut))
+            const isExtended = checkOutDate < todayDateOnly && !br.isCheckedOut
 
             return {
               id: br.booking.id,
