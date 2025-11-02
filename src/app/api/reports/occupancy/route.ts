@@ -13,7 +13,7 @@ const prisma2 = new PrismaClient({
   ]
 })
 
-export async function GET_OCCUPANCY(request: NextRequest) {
+export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)
     const startDate = searchParams.get('startDate')
