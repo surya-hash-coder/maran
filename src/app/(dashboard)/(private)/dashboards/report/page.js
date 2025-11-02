@@ -1,5 +1,5 @@
 'use client'
-import { useState, useEffect, Suspense } from 'react'
+import React, { useState, useEffect, Suspense } from 'react'
 import RevenueExport from '@/components/revenurexport'
 import {
   BarChart3,
