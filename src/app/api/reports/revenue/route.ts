@@ -1,6 +1,9 @@
-// app/api/reports/revenue/route.ts
+// =================================================================
+// FILE 1: app/api/reports/revenue/route.ts
+// =================================================================
 import { PrismaClient } from '@prisma/client'
 import { NextRequest, NextResponse } from 'next/server'
+
 const prisma = new PrismaClient({
   log: [
     { emit: 'event', level: 'query' },
@@ -9,6 +12,16 @@ const prisma = new PrismaClient({
     { emit: 'stdout', level: 'error' }
   ]
 })
+
+// Safe error logging
+function safeLogError(context: string, error: any) {
+  console.error(`✗ ${context}`)
+  console.error('Error details:', {
+    name: error?.name,
+    message: error?.message,
+    code: error?.code
+  })
+}
 
 export async function GET(request: NextRequest) {
   try {
@@ -53,25 +66,71 @@ export async function GET(request: NextRequest) {
 
     // If we have booking-related filters, we need to filter payments by bookings
     if (customerId || roomId || bookedById) {
-      // First get the relevant bookings
-      const relevantBookings = await prisma.booking.findMany({
-        where: {
-          ...bookingWhere,
-          // Also apply date filter to bookings if provided
-          ...(startDate &&
-            endDate && {
-              date: {
-                gte: new Date(startDate),
-                lte: new Date(endDate)
+      try {
+        // First get the relevant bookings
+        const relevantBookings = await prisma.booking.findMany({
+          where: {
+            ...bookingWhere,
+            // Also apply date filter to bookings if provided
+            ...(startDate &&
+              endDate && {
+                date: {
+                  gte: new Date(startDate),
+                  lte: new Date(endDate)
+                }
+              })
+          },
+          select: { id: true }
+        })
+
+        const bookingIds = relevantBookings.map(b => b.id)
+
+        // If no matching bookings, return empty results
+        if (bookingIds.length === 0) {
+          return NextResponse.json({
+            revenueData: [],
+            summary: {
+              totalRevenue: 0,
+              totalPayments: 0,
+              averagePayment: 0,
+              paymentMethods: {
+                cash: 0,
+                card: 0,
+                online: 0
               }
-            })
-        },
-        select: { id: true }
+            },
+            filters: {
+              startDate,
+              endDate,
+              groupBy,
+              customerId: customerId ? parseInt(customerId) : null,
+              roomId: roomId ? parseInt(roomId) : null,
+              bookedById: bookedById ? parseInt(bookedById) : null
+            }
+          })
+        }
+
+        // Filter payments by booking IDs
+        whereClause.bookingId = {
+          in: bookingIds
+        }
+      } catch (bookingFilterError: any) {
+        safeLogError('Error filtering bookings for revenue report', bookingFilterError)
+        throw bookingFilterError
+      }
+    }
+
+    // Check for orphaned data before the main query
+    try {
+      // Get all payment booking IDs
+      const paymentBookingIds = await prisma.payment.findMany({
+        where: whereClause,
+        select: { bookingId: true },
+        distinct: ['bookingId']
       })
 
-      const bookingIds = relevantBookings.map(b => b.id)
+      const bookingIds = paymentBookingIds.map(p => p.bookingId)
 
-      // If no matching bookings, return empty results
       if (bookingIds.length === 0) {
         return NextResponse.json({
           revenueData: [],
@@ -96,39 +155,110 @@ export async function GET(request: NextRequest) {
         })
       }
 
-      // Filter payments by booking IDs
-      whereClause.bookingId = {
-        in: bookingIds
+      // Check for valid bookings with all required relations
+      const validBookings = await prisma.booking.findMany({
+        where: {
+          id: { in: bookingIds }
+        },
+        select: {
+          id: true,
+          bookingTypeId: true,
+          customerId: true
+        }
+      })
+
+      // Check which bookingTypes exist
+      const bookingTypeIds = [...new Set(validBookings.map(b => b.bookingTypeId))]
+      const existingBookingTypes = await prisma.bookingType.findMany({
+        where: { id: { in: bookingTypeIds } },
+        select: { id: true }
+      })
+      const validBookingTypeIds = new Set(existingBookingTypes.map(bt => bt.id))
+
+      // Check which customers exist
+      const customerIds = [...new Set(validBookings.map(b => b.customerId))]
+      const existingCustomers = await prisma.customer.findMany({
+        where: { id: { in: customerIds } },
+        select: { id: true }
+      })
+      const validCustomerIds = new Set(existingCustomers.map(c => c.id))
+
+      // Filter out bookings with missing relations
+      const validBookingIds = validBookings
+        .filter(b => validBookingTypeIds.has(b.bookingTypeId) && validCustomerIds.has(b.customerId))
+        .map(b => b.id)
+
+      const orphanedCount = bookingIds.length - validBookingIds.length
+      if (orphanedCount > 0) {
+        console.warn(`⚠️ Excluding ${orphanedCount} payments with orphaned booking relations`)
       }
+
+      // Update where clause to only include valid bookings
+      whereClause.bookingId = {
+        in: validBookingIds
+      }
+
+      if (validBookingIds.length === 0) {
+        return NextResponse.json({
+          revenueData: [],
+          summary: {
+            totalRevenue: 0,
+            totalPayments: 0,
+            averagePayment: 0,
+            paymentMethods: {
+              cash: 0,
+              card: 0,
+              online: 0
+            }
+          },
+          filters: {
+            startDate,
+            endDate,
+            groupBy,
+            customerId: customerId ? parseInt(customerId) : null,
+            roomId: roomId ? parseInt(roomId) : null,
+            bookedById: bookedById ? parseInt(bookedById) : null
+          }
+        })
+      }
+    } catch (validationError: any) {
+      safeLogError('Error validating booking relations', validationError)
+      throw validationError
     }
 
     // Get payments data with enhanced booking information
-    const payments = await prisma.payment.findMany({
-      where: whereClause,
-      include: {
-        booking: {
-          include: {
-            customer: { select: { id: true, name: true, phoneNumber: true } },
-            bookedBy: { select: { id: true, name: true } },
-            bookingType: { select: { name: true } },
-            bookedRooms: {
-              select: {
-                room: {
-                  select: {
-                    id: true,
-                    roomNumber: true,
-                    type: { select: { name: true } }
+    let payments
+    try {
+      payments = await prisma.payment.findMany({
+        where: whereClause,
+        include: {
+          booking: {
+            include: {
+              customer: { select: { id: true, name: true, phoneNumber: true } },
+              bookedBy: { select: { id: true, name: true } },
+              bookingType: { select: { name: true } },
+              bookedRooms: {
+                select: {
+                  room: {
+                    select: {
+                      id: true,
+                      roomNumber: true,
+                      type: { select: { name: true } }
+                    }
                   }
                 }
               }
             }
           }
+        },
+        orderBy: {
+          date: 'asc'
         }
-      },
-      orderBy: {
-        date: 'asc'
-      }
-    })
+      })
+    } catch (paymentError: any) {
+      safeLogError('Error fetching payments', paymentError)
+      throw paymentError
+    }
 
     // Enhanced payments data
     const enhancedPayments = payments.map(payment => ({
@@ -142,17 +272,17 @@ export async function GET(request: NextRequest) {
       bookingInfo: {
         bookingId: payment.booking.id,
         bookingRef: payment.booking.bookingref,
-        customerId: payment.booking.customer.id,
-        customerName: payment.booking.customer.name,
-        customerPhone: payment.booking.customer.phoneNumber,
-        bookedById: payment.booking.bookedById,
+        customerId: payment.booking.customer?.id || null,
+        customerName: payment.booking.customer?.name || 'N/A',
+        customerPhone: payment.booking.customer?.phoneNumber || 'N/A',
+        bookedById: payment.booking.bookedById || null,
         bookedByName: payment.booking.bookedBy?.name || 'N/A',
         bookingType: payment.booking.bookingType?.name || 'N/A',
         bookingDate: payment.booking.date,
-        rooms: payment.booking.bookedRooms.map(br => ({
-          roomId: br.room.id,
-          roomNumber: br.room.roomNumber,
-          roomType: br.room.type?.name || 'N/A'
+        rooms: (payment.booking.bookedRooms || []).map(br => ({
+          roomId: br.room?.id || null,
+          roomNumber: br.room?.roomNumber || 'N/A',
+          roomType: br.room?.type?.name || 'N/A'
         }))
       }
     }))
@@ -199,7 +329,9 @@ export async function GET(request: NextRequest) {
 
       // Add rooms
       payment.booking.bookedRooms.forEach(br => {
-        acc[key].rooms.add(br.room.id)
+        if (br.room?.id) {
+          acc[key].rooms.add(br.room.id)
+        }
       })
 
       // Payment method breakdown
@@ -257,8 +389,14 @@ export async function GET(request: NextRequest) {
       revenueData,
       summary
     })
-  } catch (error) {
-    console.error('Error fetching revenue reports:', error)
-    return NextResponse.json({ error: 'Failed to fetch revenue reports' }, { status: 500 })
+  } catch (error: any) {
+    safeLogError('Error fetching revenue reports', error)
+    return NextResponse.json(
+      {
+        error: 'Failed to fetch revenue reports',
+        details: error?.message
+      },
+      { status: 500 }
+    )
   }
 }
