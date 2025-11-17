@@ -37,6 +37,8 @@ interface CustomerInfo {
 interface RoomCharge {
   roomNumber: string
   type: string
+  extrabed: number
+  extrabedPrice: number
   nights: number
   price: number
 }
@@ -141,6 +143,8 @@ const fetchInvoiceData = async (bookingId: string): Promise<InvoiceData | null> 
       type: string
       nights: number
       price: number
+      extrabed: number
+      extrabedPrice: number
       isCheckedOut?: boolean
       checkInDate?: string
       checkOutDate?: string
@@ -168,10 +172,12 @@ const fetchInvoiceData = async (bookingId: string): Promise<InvoiceData | null> 
       roomCharge += roomTotal
       totalTax += roomTotalTax
       extraBedCharge += extraBedsTotal
-      console.log('room check', bookedRoom.checkIn, bookedRoom.checkOut)
+      console.log('room check', bookedRoom.extraBeds, bookedRoom.extraBedPrice)
       roomDetails.push({
         roomNumber: bookedRoom.room.roomNumber,
         type: bookedRoom.room.type.name,
+        extrabed: bookedRoom.extraBeds,
+        extrabedPrice: extraBedsTotal,
         nights: roomNights,
         price: roomTotal,
         isCheckedOut: true,
@@ -215,6 +221,8 @@ const fetchInvoiceData = async (bookingId: string): Promise<InvoiceData | null> 
         type: bookedRoom.room.type.name,
         nights: roomNights,
         price: roomTotal,
+        extrabed: bookedRoom.extraBeds,
+        extrabedPrice: extraBedsTotal,
         isCheckedOut: false,
         checkInDate: format(toZonedTime(checkInDate, timeZone), 'dd MMM yyyy'),
         checkOutDate: format(toZonedTime(plannedCheckOut, timeZone), 'dd MMM yyyy')
@@ -281,7 +289,7 @@ const fetchInvoiceData = async (bookingId: string): Promise<InvoiceData | null> 
 
     console.log('Fetched Invoice Data:', invoiceData)
     console.log('Checked out rooms:', checkedOutRooms.length)
-    console.log('Active rooms:', activeRooms.length)
+    console.log('rooms:', invoiceData.bookingDetails.rooms)
 
     return invoiceData
   } catch (error) {
@@ -426,16 +434,31 @@ function generateHTML(invoice: InvoiceData): string {
   console.log('Check-out Date:', checkOut.date, 'Time:', checkOut.time)
   // Generate room rows
   const roomRows = invoice.bookingDetails.rooms
-    .map(
-      (room, index) => `
-  <tr>
-    <td class="bold_text" style="padding: 10px 0 0 0;" align="center">${room.roomNumber}</td>
-    <td class="bold_text" align="center" style="padding: 10px 0 0 0;">996311</td>
-    <td align="center" style="padding: 10px 0 0 0;">${room.type} (${room.nights} night${room.nights > 1 ? 's' : ''})</td>
-    <td class="bold_text" align="right" style="padding: 10px 2px 0 0 ;">₹${room.price.toFixed(2)}</td>
-  </tr>
-`
-    )
+    .map(room => {
+      const baseRoomPrice = room.extrabed > 0 ? room.price - room.extrabedPrice : room.price
+
+      return `
+      <tr>
+        <td class="bold_text" style="padding: 10px 0 0 0;" align="center">
+          ${room.roomNumber}
+        </td>
+
+        <td class="bold_text" align="center" style="padding: 10px 0 0 0;">
+          996311
+        </td>
+
+        <td align="center" style="padding: 10px 0 0 0;">
+          ${room.type} (${room.nights} night${room.nights > 1 ? 's' : ''})
+          ${room.extrabed > 0 ? `<br/>Extra Bed (${room.extrabed})` : ''}
+        </td>
+
+        <td class="bold_text" align="right" style="padding: 10px 2px 0 0;">
+          ₹${baseRoomPrice.toFixed(2)}
+          ${room.extrabed > 0 ? `<br/>₹${room.extrabedPrice.toFixed(2)}` : ''}
+        </td>
+      </tr>
+    `
+    })
     .join('')
 
   // Get room numbers as comma-separated string
