@@ -435,8 +435,6 @@ function generateHTML(invoice: InvoiceData): string {
   // Generate room rows
   const roomRows = invoice.bookingDetails.rooms
     .map(room => {
-      const baseRoomPrice = room.extrabed > 0 ? room.price - room.extrabedPrice : room.price
-
       return `
       <tr>
         <td class="bold_text" style="padding: 10px 0 0 0;" align="center">
@@ -453,7 +451,7 @@ function generateHTML(invoice: InvoiceData): string {
         </td>
 
         <td class="bold_text" align="right" style="padding: 10px 2px 0 0;">
-          ₹${baseRoomPrice.toFixed(2)}
+          ₹${room.price.toFixed(2)}
           ${room.extrabed > 0 ? `<br/>₹${room.extrabedPrice.toFixed(2)}` : ''}
         </td>
       </tr>
@@ -475,7 +473,7 @@ function generateHTML(invoice: InvoiceData): string {
   const cgstAmount = (totalTax / 2).toFixed(2)
   const sgstAmount = (totalTax / 2).toFixed(2)
   // Calculate grand total (rooms + tax)
-  const grandTotal = totalRoomPrice + totalTax
+  const grandTotal = invoice.charges.total
   // Tax rows with same 5-column structure
   const taxRows = `
   <tr>
@@ -924,7 +922,7 @@ function generateHTML(invoice: InvoiceData): string {
                     <td colspan="1" align="right"></td>
                     <td colspan="1" align="right"></td>
                     <td colspan="1" align="right"><b>Total (Including Tax)</b>&nbsp;</td>
-                    <td align="right" class="bold_text" style="font-size:18px ; padding: 0 2px 0 0;">₹${grandTotal.toFixed(2)}&nbsp;</td>
+                    <td align="right" class="bold_text" style="font-size:18px ; padding: 0 2px 0 0;">₹${grandTotal}&nbsp;</td>
                 </tr>
                 <tfoot>
         </table>
@@ -946,11 +944,11 @@ function generateHTML(invoice: InvoiceData): string {
 <div style=" padding:1rem ;">
     <div style="display: flex; gap: 8px; padding: 2px 2px 0 0; ">
       <span style="font-weight: 500; font-size: 16px;">Amount Paid:</span>
-      <span style="font-size: 16px;">₹${Math.min(invoice.charges.totalPaid, grandTotal)}</span>
+      <span style="font-size: 16px;">₹${Math.min(invoice.charges.totalPaid, parseInt(grandTotal))}</span>
     </div>
     <div style="display: flex; gap: 8px;padding: 2px 2px 0 0;">
       <span style="font-weight: 700; font-size: 16px;">Balance Due:</span>
-      <span style="color: #ef4444; font-size: 16px;">₹${Math.max(0, grandTotal - invoice.charges.totalPaid)}</span>
+      <span style="color: #ef4444; font-size: 16px;">₹${Math.max(0, parseInt(grandTotal) - invoice.charges.totalPaid)}</span>
     </div>
 </div>
 <div style=" padding: 1rem; margin-bottom: 0.5rem; font-size: 14px;">
