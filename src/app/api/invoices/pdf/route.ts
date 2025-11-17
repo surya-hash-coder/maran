@@ -289,7 +289,7 @@ const fetchInvoiceData = async (bookingId: string): Promise<InvoiceData | null> 
 
     console.log('Fetched Invoice Data:', invoiceData)
     console.log('Checked out rooms:', checkedOutRooms.length)
-    console.log('rooms:', invoiceData.bookingDetails.rooms)
+    console.log('services:', invoiceData.charges.services)
 
     return invoiceData
   } catch (error) {
@@ -473,7 +473,11 @@ function generateHTML(invoice: InvoiceData): string {
   const cgstAmount = (totalTax / 2).toFixed(2)
   const sgstAmount = (totalTax / 2).toFixed(2)
   // Calculate grand total (rooms + tax)
-  const grandTotal = invoice.charges.total
+  const serviceTotal = invoice.charges.services.reduce((sum, service) => {
+    return sum + service.price
+  }, 0)
+
+  const grandTotal = parseFloat(invoice.charges.total) - serviceTotal
   // Tax rows with same 5-column structure
   const taxRows = `
   <tr>
@@ -944,11 +948,11 @@ function generateHTML(invoice: InvoiceData): string {
 <div style=" padding:1rem ;">
     <div style="display: flex; gap: 8px; padding: 2px 2px 0 0; ">
       <span style="font-weight: 500; font-size: 16px;">Amount Paid:</span>
-      <span style="font-size: 16px;">₹${Math.min(invoice.charges.totalPaid, parseInt(grandTotal))}</span>
+      <span style="font-size: 16px;">₹${Math.min(invoice.charges.totalPaid, grandTotal)}</span>
     </div>
     <div style="display: flex; gap: 8px;padding: 2px 2px 0 0;">
       <span style="font-weight: 700; font-size: 16px;">Balance Due:</span>
-      <span style="color: #ef4444; font-size: 16px;">₹${Math.max(0, parseInt(grandTotal) - invoice.charges.totalPaid)}</span>
+      <span style="color: #ef4444; font-size: 16px;">₹${Math.max(0, grandTotal - invoice.charges.totalPaid)}</span>
     </div>
 </div>
 <div style=" padding: 1rem; margin-bottom: 0.5rem; font-size: 14px;">
