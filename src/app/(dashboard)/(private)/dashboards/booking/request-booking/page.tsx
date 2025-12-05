@@ -484,6 +484,10 @@ export default function RequestBookingPage() {
         setHasSelected(true);
     };
 
+    const selectedTotalPrice = selectedRooms
+        .map(id => availableRooms.find(r => r.id === id))
+        .reduce((sum, room) => sum + Number(room?.acPrice || 0), 0);
+
     return (
         // <Suspense fallback={<p>Loading search params...</p>}>
         <div className=" px-8">
@@ -778,11 +782,24 @@ export default function RequestBookingPage() {
                                                     <input
                                                         type="number"
                                                         min={0}
+                                                        max={selectedTotalPrice}
                                                         value={advanceamount}
-                                                        onChange={(e) => setAdvanceAmount(e.target.value)}
+                                                        onChange={(e) => {
+                                                            const value = Number(e.target.value);
+                                                            console.log(value)
+                                                            if (value <= selectedTotalPrice) {
+                                                                setAdvanceAmount(e.target.value);
+                                                            } else {
+                                                                toast.error(`Advance cannot exceed ₹${selectedTotalPrice}`);
+                                                            }
+                                                        }}
                                                         className="w-full border border-gray-300 rounded-md px-8 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-400"
                                                         placeholder="Enter amount"
                                                     />
+                                                    <p className="text-xs mt-1 text-gray-500">
+                                                        Max Allowed Advance: <span className="text-indigo-600 font-semibold">₹{selectedTotalPrice}</span>
+                                                    </p>
+
                                                 </div>
                                             </div>
                                             {advancePaymentMethod && advancePaymentMethod !== "0" && (
