@@ -1,4 +1,3 @@
-import { PrismaClient } from '@prisma/client'
 import { NextRequest, NextResponse } from 'next/server'
 import { writeFile, mkdir } from 'fs/promises'
 import { join } from 'path'
@@ -7,15 +6,7 @@ import { existsSync } from 'fs'
 import { parseISTDate } from '@/utils/formatdate'
 import { DateTime } from 'luxon'
 import { sendSMS } from '@/utils/sendsms'
-
-const prisma = new PrismaClient({
-  log: [
-    { emit: 'event', level: 'query' },
-    { emit: 'stdout', level: 'info' },
-    { emit: 'stdout', level: 'warn' },
-    { emit: 'stdout', level: 'error' }
-  ]
-})
+import { prisma } from '@/libs/prisma'
 
 const JWT_SECRET = process.env.JWT_SECRET as string
 function verifyToken(req: NextRequest) {

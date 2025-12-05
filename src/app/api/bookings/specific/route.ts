@@ -1,15 +1,7 @@
 // app/api/bookings/specific/route.ts
+import { prisma } from '@/libs/prisma'
 import { NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
 
-const prisma = new PrismaClient({
-  log: [
-    { emit: 'event', level: 'query' },
-    { emit: 'stdout', level: 'info' },
-    { emit: 'stdout', level: 'warn' },
-    { emit: 'stdout', level: 'error' }
-  ]
-})
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url)
