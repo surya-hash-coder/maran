@@ -156,6 +156,7 @@ export async function PUT(req: Request) {
     const body = await req.json()
     const { customerName, customerPhone, customerEmail, bookedRooms, billTotalAmount, payments } = body
 
+    console.log('booked room', bookedRooms)
     // Increase transaction timeout to 10 seconds
     const result = await prisma.$transaction(
       async tx => {
@@ -180,7 +181,6 @@ export async function PUT(req: Request) {
 
         // Update booked rooms if provided (batch operations)
         if (bookedRooms && Array.isArray(bookedRooms)) {
-          // Use Promise.all for parallel updates instead of sequential
           await Promise.all(
             bookedRooms
               .filter(room => room.id)
@@ -205,14 +205,20 @@ export async function PUT(req: Request) {
                 if (room.checkOut) {
                   updateData.checkOut = new Date(room.checkOut)
                 }
+                if (room.checkIn && room.checkOut) {
+                  if (new Date(room.checkOut) < new Date(room.checkIn)) {
+                    return NextResponse.json(
+                      { success: false, error: 'Checkout cannot be before Check-in' },
+                      { status: 400 }
+                    )
+                  }
+                }
 
                 // Calculate stayed days if both dates are provided or being updated
                 if (room.checkIn && room.checkOut) {
                   // Both dates provided in the update
                   updateData.stayed = calculateStayedDays(new Date(room.checkIn), new Date(room.checkOut))
                 } else if (room.checkIn || room.checkOut) {
-                  // Only one date is being updated, need to fetch the other date
-                  // This will be handled in the promise chain
                   return tx.bookingRoom
                     .findUnique({
                       where: { id: room.id },

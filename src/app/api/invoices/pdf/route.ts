@@ -75,6 +75,7 @@ interface InvoiceData {
   }
   invoiceid: string
 }
+
 const fetchInvoiceData = async (bookingId: string): Promise<InvoiceData | null> => {
   try {
     const parsedBookingId = parseInt(bookingId)
@@ -166,7 +167,7 @@ const fetchInvoiceData = async (bookingId: string): Promise<InvoiceData | null> 
         (bookedRoom.extraBeds || 0) * parseFloat((bookedRoom.extraBedPrice || 0).toString()) * roomNights
 
       // Use stored tax amount (already calculated during checkout)
-      const roomTotalTax = roomTaxAmount
+      const roomTotalTax = roomTaxAmount * roomNights
 
       // Accumulate totals
       roomCharge += roomTotal
@@ -409,10 +410,9 @@ function generateHTML(invoice: InvoiceData): string {
   }
   const checkIn = parseDateTime(invoice.bookingDetails.checkIn)
   const checkOut = parseDateTime(invoice.bookingDetails.checkOut)
-  // In your JavaScript code where you generate the HTML:
+
   const formatInvoiceDate = (dateString: string | number | Date) => {
     try {
-      // First try native Date.toLocaleString()
       if (typeof window !== 'undefined') {
         const date = new Date(dateString)
         return date.toLocaleString('en-IN', {
@@ -422,19 +422,20 @@ function generateHTML(invoice: InvoiceData): string {
         })
       }
 
-      // Fallback to date-fns for SSR or problematic environments
       return format(new Date(dateString), 'dd MMM yyyy')
     } catch (error) {
       console.error('Date formatting error:', error)
-      return dateString // Return original if formatting fails
+      return dateString
     }
   }
   // Output: "14 Aug 2025, 11:45 am"
   console.log('Check-in Date:', checkIn.date, 'Time:', checkIn.time)
   console.log('Check-out Date:', checkOut.date, 'Time:', checkOut.time)
-  // Generate room rows
+
   const roomRows = invoice.bookingDetails.rooms
     .map(room => {
+      const extrabedTotalPrice = room.extrabed > 0 ? room.extrabedPrice * room.nights : 0
+
       return `
       <tr>
         <td class="bold_text" style="padding: 10px 0 0 0;" align="center">
@@ -447,12 +448,12 @@ function generateHTML(invoice: InvoiceData): string {
 
         <td align="center" style="padding: 10px 0 0 0;">
           ${room.type} (${room.nights} night${room.nights > 1 ? 's' : ''})
-          ${room.extrabed > 0 ? `<br/>Extra Bed (${room.extrabed})` : ''}
+          ${room.extrabed > 0 ? `<br/>Extra Bed (${room.extrabed}) x ${room.nights} night${room.nights > 1 ? 's' : ''}` : ''}
         </td>
 
         <td class="bold_text" align="right" style="padding: 10px 2px 0 0;">
           ₹${room.price.toFixed(2)}
-          ${room.extrabed > 0 ? `<br/>₹${room.extrabedPrice.toFixed(2)}` : ''}
+          ${room.extrabed > 0 ? `<br/>₹${extrabedTotalPrice.toFixed(2)}` : ''}
         </td>
       </tr>
     `
@@ -463,12 +464,10 @@ function generateHTML(invoice: InvoiceData): string {
   const roomNumbers = invoice.bookingDetails.rooms.map(room => room.roomNumber).join(', ')
   // Determine balance color
   const balanceAmount = parseFloat(invoice.charges.balance)
-  const balanceColor = balanceAmount > 0 ? 'text-red-600' : balanceAmount < 0 ? 'text-green-600' : ''
   const logoPath = path.join(process.cwd(), 'public', 'images', 'maran_logo_invoice.png')
   const logoBase64 = fs.readFileSync(logoPath, { encoding: 'base64' })
   const logoSrc = `data:image/png;base64,${logoBase64}`
-  const totalRoomPrice = invoice.bookingDetails.rooms.reduce((sum, room) => sum + room.price, 0)
-
+  // Calculate tax per night based on total nights
   const totalTax = parseFloat(invoice.charges.tax)
   const cgstAmount = (totalTax / 2).toFixed(2)
   const sgstAmount = (totalTax / 2).toFixed(2)
@@ -479,7 +478,18 @@ function generateHTML(invoice: InvoiceData): string {
 
   const grandTotal = parseFloat(invoice.charges.total) - serviceTotal
   // Tax rows with same 5-column structure
-  const taxRows = `
+  // Determine if IGST or CGST+SGST based on customer GST
+  const isIGST = invoice.customer?.gst && !invoice.customer.gst.startsWith('33')
+  const taxRows = isIGST
+    ? `
+  <tr>
+    <td class="bold_text" style="padding: 10px 0 0 0;" align="center"></td>
+    <td class="bold_text" align="center" style="padding: 10px 0 0 0;"></td>
+    <td align="center" style="padding: 10px 0 0 0;">${parseInt(invoice.charges.tax) > 0 ? `IGST (${invoice.charges.tax_percentage}%)` : ''}</td>
+    <td class="bold_text" align="right" style="padding: 10px 2px 0 0;">${parseInt(invoice.charges.tax) > 0 ? `₹${totalTax.toFixed(2)}` : ''}</td>
+  </tr>
+`
+    : `
   <tr>
     <td class="bold_text" style="padding: 10px 0 0 0;" align="center"></td>
     <td class="bold_text" align="center" style="padding: 10px 0 0 0;"></td>
@@ -493,6 +503,7 @@ function generateHTML(invoice: InvoiceData): string {
     <td class="bold_text" align="right" style="padding: 10px 2px 0 0;">${parseInt(invoice.charges.tax) > 0 ? `₹${sgstAmount}` : ''}</td>
   </tr>
 `
+
   return `
 <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
 <html xmlns="http://www.w3.org/1999/xhtml">

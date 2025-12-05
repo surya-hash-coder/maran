@@ -12,6 +12,7 @@ import { Users, ChevronUp, ChevronDown, Camera, X } from 'lucide-react'
 import { ClipboardList, CalendarCheck, RefreshCw, Lock, BedDouble, Clock, AlertTriangle } from 'lucide-react'
 import { format } from 'date-fns-tz'
 import { isSameDay, parseISO } from 'date-fns'
+import { toast } from 'react-toastify'
 const INDIA_TIMEZONE = 'Asia/Kolkata'
 export default function BookingPage() {
   const searchParams = useSearchParams()
@@ -1238,15 +1239,29 @@ export default function BookingPage() {
                         </div>
 
                         {/* Advance Amount Input */}
-                        <div className='flex items-center justify-between  text-sm text-gray-700'>
+                        <div className='flex items-center justify-between text-sm text-gray-700'>
                           <label className='mb-1 font-medium'>Advance Amount</label>
                           <div className='flex items-center gap-2'>
                             <span className='text-lg text-gray-700'>₹</span>
                             <input
                               type='number'
                               min={0}
+                              max={grandTotal}
                               value={advanceamount}
-                              onChange={e => setAdvanceAmount(e.target.value)}
+                              onChange={e => {
+                                const value = e.target.value
+                                const numValue = parseFloat(value) || 0
+
+                                if (numValue > grandTotal) {
+                                  // Auto-cap to grand total
+                                  setAdvanceAmount(grandTotal.toString())
+
+                                  // Optional: Show a brief warning toast
+                                  toast.warning(`Advance amount capped to ₹${grandTotal.toFixed(2)}`)
+                                } else {
+                                  setAdvanceAmount(value)
+                                }
+                              }}
                               className='w-full md:w-64 px-4 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-2 focus:ring-[#C59F56] focus:border-[#C59F56]'
                               placeholder='Enter amount'
                             />

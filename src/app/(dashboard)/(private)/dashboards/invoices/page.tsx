@@ -7,6 +7,8 @@ import EditInvoiceModal from '@/components/invoicemodal';
 import { TransparentLoader } from '@/components/transparent';
 import PaymentHistoryModal from '@/components/paymenthistory';
 import InvoiceModal from '@/components/viewinvoicemodal';
+import { useAuth } from '@/contexts/AuthContext';
+import { toast } from 'react-toastify';
 
 type Booking = {
     id: number;
@@ -39,6 +41,7 @@ export default function BillingTable() {
     const [selectmaxamount, setselectmaxamount] = useState(0);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [dateError, setDateerror] = useState('')
+    const { user } = useAuth();
     const [dropdownState, setDropdownState] = useState<{
         id: number | null
         x: number
@@ -52,6 +55,7 @@ export default function BillingTable() {
         taxType: 'all',
         isOnline: 'all'
     });
+
     const handleDropdownOpen = (e: React.MouseEvent, id: number) => {
         const rect = e.currentTarget.getBoundingClientRect()
         setDropdownState(prev =>
@@ -60,6 +64,7 @@ export default function BillingTable() {
                 : { id, x: rect.left, y: rect.bottom }
         )
     }
+
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
             const target = event.target as HTMLElement
@@ -147,6 +152,7 @@ export default function BillingTable() {
         setCurrentPage(1);
         fetchBookings(defaultFilters);
     };
+
     const handlePdf = async (bookingId: string) => {
         let timeoutId: NodeJS.Timeout | null = null;
         let cleanupExecuted = false;
@@ -839,18 +845,33 @@ export default function BillingTable() {
                                                                         </button>
 
                                                                         {/* Edit Invoice */}
-                                                                        <button
-                                                                            onClick={(e) => {
-                                                                                e.stopPropagation();
-                                                                                setSelectedBookingId(booking.id);
-                                                                                setIsModalOpen(true);
-                                                                                setDropdownState({ id: null, x: 0, y: 0 });
-                                                                            }}
-                                                                            className="flex items-center w-full px-4 py-3 text-sm text-gray-700 hover:bg-purple-50 hover:text-purple-600 transition-colors duration-150 group"
-                                                                        >
-                                                                            <Edit className="w-4 h-4 mr-3 text-purple-500 group-hover:text-purple-600" />
-                                                                            <span>Edit Invoice</span>
-                                                                        </button>
+                                                                        {user?.role !== 'STAFF' && user?.role !== 'MANAGER' ? (
+                                                                            <button
+                                                                                onClick={(e) => {
+                                                                                    e.stopPropagation();
+                                                                                    setSelectedBookingId(booking.id);
+                                                                                    setIsModalOpen(true);
+                                                                                    setDropdownState({ id: null, x: 0, y: 0 });
+                                                                                }}
+                                                                                className="flex items-center w-full px-4 py-3 text-sm text-gray-700 hover:bg-purple-50 hover:text-purple-600 transition-colors duration-150 group"
+                                                                            >
+                                                                                <Edit className="w-4 h-4 mr-3 text-purple-500 group-hover:text-purple-600" />
+                                                                                <span>Edit Invoice</span>
+                                                                            </button>
+                                                                        ) : (
+                                                                            <button
+                                                                                onClick={(e) => {
+                                                                                    e.stopPropagation();
+                                                                                    // Show toast for unauthorized users
+                                                                                    toast.error("You don't have permission to edit invoices");
+                                                                                    setDropdownState({ id: null, x: 0, y: 0 });
+                                                                                }}
+                                                                                className="flex items-center w-full px-4 py-3 text-sm text-gray-700 hover:bg-gray-50 hover:text-gray-600 transition-colors duration-150 group cursor-not-allowed opacity-70"
+                                                                            >
+                                                                                <Edit className="w-4 h-4 mr-3 text-gray-400" />
+                                                                                <span>Edit Invoice</span>
+                                                                            </button>
+                                                                        )}
 
                                                                         {/* Payment History */}
                                                                         <button

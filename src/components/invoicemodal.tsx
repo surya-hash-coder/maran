@@ -174,34 +174,31 @@ const EditInvoiceModal: React.FC<EditInvoiceModalProps> = ({ isOpen, onClose, bo
             [field]: value
         }));
     };
-
-    // const handleRoomChange = (roomIndex: number, field: keyof BookedRoom, value: any) => {
-    //     setFormData(prev => ({
-    //         ...prev,
-    //         bookedRooms: prev.bookedRooms.map((room, index) => {
-    //             if (index === roomIndex) {
-    //                 return { ...room, [field]: value };
-    //             }
-    //             // If changing check-in or check-out, apply to all rooms
-    //             if (field === 'checkIn' || field === 'checkOut') {
-    //                 return { ...room, [field]: value };
-    //             }
-    //             return room;
-    //         })
-    //     }));
-    // };
     const handleRoomChange = (roomIndex: number, field: keyof BookedRoom, value: any) => {
+        if (field === 'checkIn' || field === 'checkOut') {
+
+            const utc = new Date(value).toISOString();   // ← convert to UTC always
+
+            setFormData(prev => ({
+                ...prev,
+                bookedRooms: prev.bookedRooms.map((room, index) => {
+                    if (index === roomIndex) return { ...room, [field]: utc };
+                    return room;
+                })
+            }));
+
+            return;
+        }
+
+        // For all other fields (read-only anyway)
         setFormData(prev => ({
             ...prev,
-            bookedRooms: prev.bookedRooms.map((room, index) => {
-                if (index === roomIndex) {
-                    // ✅ Update only the selected room
-                    return { ...room, [field]: value };
-                }
-                return room; // keep others unchanged
-            })
+            bookedRooms: prev.bookedRooms.map((room, index) =>
+                index === roomIndex ? { ...room, [field]: value } : room
+            )
         }));
     };
+
 
 
     const handlePaymentChange = (paymentIndex: number, field: keyof Payment, value: any) => {
@@ -274,6 +271,7 @@ const EditInvoiceModal: React.FC<EditInvoiceModalProps> = ({ isOpen, onClose, bo
                                         <input
                                             type="text"
                                             value={formData.customerName}
+                                            disabled
                                             onChange={(e) => handleInputChange('customerName', e.target.value)}
                                             className={`w-full p-2.5 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${originalCustomer && formData.customerName !== originalCustomer.name
                                                 ? 'border-amber-300 bg-amber-50'
@@ -290,6 +288,7 @@ const EditInvoiceModal: React.FC<EditInvoiceModalProps> = ({ isOpen, onClose, bo
                                             <input
                                                 type="tel"
                                                 value={formData.customerPhone}
+                                                disabled
                                                 onChange={(e) => handleInputChange('customerPhone', e.target.value)}
                                                 className={`w-full pl-10 p-2.5 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${originalCustomer && formData.customerPhone !== originalCustomer.phone
                                                     ? 'border-amber-300 bg-amber-50'
@@ -307,6 +306,7 @@ const EditInvoiceModal: React.FC<EditInvoiceModalProps> = ({ isOpen, onClose, bo
                                             <input
                                                 type="email"
                                                 value={formData.customerEmail}
+                                                disabled
                                                 onChange={(e) => handleInputChange('customerEmail', e.target.value)}
                                                 className="w-full pl-10 p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                                             />
@@ -372,6 +372,7 @@ const EditInvoiceModal: React.FC<EditInvoiceModalProps> = ({ isOpen, onClose, bo
                                                         <input
                                                             type="number"
                                                             value={room.bookedPrice}
+                                                            disabled
                                                             onChange={(e) => handleRoomChange(index, 'bookedPrice', parseFloat(e.target.value))}
                                                             className="w-full pl-10 p-2 text-sm border border-gray-300 rounded-lg focus:ring-1 focus:ring-blue-500"
                                                         />
@@ -384,6 +385,7 @@ const EditInvoiceModal: React.FC<EditInvoiceModalProps> = ({ isOpen, onClose, bo
                                                     <input
                                                         type="number"
                                                         min="1"
+                                                        disabled
                                                         value={room.adults || ''}
                                                         onChange={(e) => handleRoomChange(index, 'adults', parseInt(e.target.value))}
                                                         className="w-full p-2 text-sm border border-gray-300 rounded-lg focus:ring-1 focus:ring-blue-500"
@@ -396,6 +398,7 @@ const EditInvoiceModal: React.FC<EditInvoiceModalProps> = ({ isOpen, onClose, bo
                                                     <input
                                                         type="number"
                                                         min="0"
+                                                        disabled
                                                         value={room.children || ''}
                                                         onChange={(e) => handleRoomChange(index, 'children', parseInt(e.target.value))}
                                                         className="w-full p-2 text-sm border border-gray-300 rounded-lg focus:ring-1 focus:ring-blue-500"
@@ -409,6 +412,7 @@ const EditInvoiceModal: React.FC<EditInvoiceModalProps> = ({ isOpen, onClose, bo
                                                         <IndianRupee className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
                                                         <input
                                                             type="number"
+                                                            disabled
                                                             value={room.tax || ''}
                                                             onChange={(e) => handleRoomChange(index, 'tax', parseFloat(e.target.value))}
                                                             className="w-full pl-10 p-2 text-sm border border-gray-300 rounded-lg focus:ring-1 focus:ring-blue-500"
@@ -423,6 +427,7 @@ const EditInvoiceModal: React.FC<EditInvoiceModalProps> = ({ isOpen, onClose, bo
                                                         <div className="relative">
                                                             <IndianRupee className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
                                                             <input
+                                                                disabled
                                                                 type="number"
                                                                 value={room.extraBedPrice || ''}
                                                                 onChange={(e) => handleRoomChange(index, 'extraBedPrice', parseFloat(e.target.value))}
@@ -434,6 +439,7 @@ const EditInvoiceModal: React.FC<EditInvoiceModalProps> = ({ isOpen, onClose, bo
                                                 <div className="space-y-1 flex items-center">
                                                     <input
                                                         type="checkbox"
+                                                        disabled
                                                         checked={room.isAc || false}
                                                         onChange={(e) => handleRoomChange(index, 'isAc', e.target.checked)}
                                                         className="h-4 w-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500"
@@ -470,6 +476,7 @@ const EditInvoiceModal: React.FC<EditInvoiceModalProps> = ({ isOpen, onClose, bo
                                             <input
                                                 type="number"
                                                 step="0.01"
+                                                disabled
                                                 value={formData.billTotalAmount}
                                                 onChange={(e) => handleInputChange('billTotalAmount', parseFloat(e.target.value))}
                                                 className="w-full pl-10 p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
@@ -543,6 +550,7 @@ const EditInvoiceModal: React.FC<EditInvoiceModalProps> = ({ isOpen, onClose, bo
                                                         <input
                                                             type="number"
                                                             step="0.01"
+                                                            disabled
                                                             value={payment.amount}
                                                             onChange={(e) => handlePaymentChange(index, 'amount', parseFloat(e.target.value))}
                                                             className="w-full pl-10 p-2 text-sm border border-gray-300 rounded-lg focus:ring-1 focus:ring-blue-500"
@@ -555,6 +563,7 @@ const EditInvoiceModal: React.FC<EditInvoiceModalProps> = ({ isOpen, onClose, bo
                                                     </label>
                                                     <select
                                                         value={payment.method}
+                                                        disabled
                                                         onChange={(e) => handlePaymentChange(index, 'method', parseInt(e.target.value))}
                                                         className="w-full p-2 text-sm border border-gray-300 rounded-lg focus:ring-1 focus:ring-blue-500"
                                                     >
@@ -572,6 +581,7 @@ const EditInvoiceModal: React.FC<EditInvoiceModalProps> = ({ isOpen, onClose, bo
                                                     <input
                                                         type="text"
                                                         value={payment.transactionid || ''}
+                                                        disabled
                                                         onChange={(e) => handlePaymentChange(index, 'transactionid', e.target.value)}
                                                         className="w-full p-2 text-sm border border-gray-300 rounded-lg focus:ring-1 focus:ring-blue-500"
                                                     />
@@ -583,6 +593,7 @@ const EditInvoiceModal: React.FC<EditInvoiceModalProps> = ({ isOpen, onClose, bo
                                                     <input
                                                         type="text"
                                                         value={payment.note || ''}
+                                                        disabled
                                                         onChange={(e) => handlePaymentChange(index, 'note', e.target.value)}
                                                         className="w-full p-2 text-sm border border-gray-300 rounded-lg focus:ring-1 focus:ring-blue-500"
                                                     />

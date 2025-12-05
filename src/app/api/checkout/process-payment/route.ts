@@ -106,8 +106,8 @@ export async function POST(request: NextRequest) {
                 isCheckedOut: true,
                 checkOut: currentDate,
                 stayed: stayedDays,
-                tax_percentage: roomTax.percentage,
-                tax: newTaxAmount
+                tax_percentage: roomTax.percentage
+                // tax: newTaxAmount
               }
             })
           })

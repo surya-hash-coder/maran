@@ -219,29 +219,71 @@ export default function CheckoutPage() {
         })
   }
 
+  // const handleSaveCheckout = async () => {
+  //   setissave(true)
+  //   if (!checkoutDate || !checkoutTime) {
+  //     alert('Please select both date and time')
+  //     return
+  //   }
+  //   const combinedDateTime = new Date(checkoutDateTime).toISOString()
+  //   try {
+  //     setLoading(true)
+  //     setBillingError(null)
+  //     const response = await fetch(`/api/checkout/billing?bookingId=${id}&checkout=${combinedDateTime}`)
+  //     const result = await response.json()
+  //     console.log('booking checkout', result.data)
+  //     if (result.success) {
+  //       setBillingData(result.data)
+  //       setOriginalCheckoutDate(checkoutDate)
+  //       setOriginalCheckoutTime(checkoutTime)
+  //       setIsEditingCheckout(false)
+  //     } else {
+  //       setBillingError(result.error || 'Failed to load billing details')
+  //     }
+  //   } catch (err) {
+  //     setBillingError('An error occurred while fetching billing details')
+  //     console.error(err)
+  //   } finally {
+  //     setLoading(false)
+  //   }
+  // }
+
   const handleSaveCheckout = async () => {
     setissave(true)
+
     if (!checkoutDate || !checkoutTime) {
       alert('Please select both date and time')
       return
     }
-    const combinedDateTime = new Date(checkoutDateTime).toISOString()
+
+    const combinedDateTime = new Date(checkoutDateTime)
+    const checkInDate = billingData?.checkIn ? new Date(billingData.checkIn) : null
+    if (checkInDate && combinedDateTime < checkInDate) {
+      toast.error(`Checkout date cannot be before check-in date (${formatDate(checkInDate)})`)
+      return
+    }
+
     try {
       setLoading(true)
       setBillingError(null)
-      const response = await fetch(`/api/checkout/billing?bookingId=${id}&checkout=${combinedDateTime}`)
+      const response = await fetch(`/api/checkout/billing?bookingId=${id}&checkout=${combinedDateTime.toISOString()}`)
       const result = await response.json()
-      console.log('booking checkout', result.data)
+
       if (result.success) {
         setBillingData(result.data)
         setOriginalCheckoutDate(checkoutDate)
         setOriginalCheckoutTime(checkoutTime)
         setIsEditingCheckout(false)
+
+        // Optional success toast
+        toast.success('Checkout time updated successfully')
       } else {
         setBillingError(result.error || 'Failed to load billing details')
+        toast.error(result.error || 'Failed to load billing details')
       }
     } catch (err) {
       setBillingError('An error occurred while fetching billing details')
+      toast.error('An error occurred while fetching billing details')
       console.error(err)
     } finally {
       setLoading(false)
