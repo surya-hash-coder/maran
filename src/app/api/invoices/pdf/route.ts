@@ -72,6 +72,8 @@ interface InvoiceData {
     total: string
     totalPaid: number
     balance: string
+    is_igst?: boolean | null
+    serviceCharges?: number
   }
   invoiceid: string
 }
@@ -235,10 +237,9 @@ const fetchInvoiceData = async (bookingId: string): Promise<InvoiceData | null> 
       name: service.name,
       price: parseFloat(service.price.toString())
     }))
-
-    const serviceCharges = serviceDetails.reduce((sum, service) => sum + service.price, 0)
-    const subtotal = roomCharge + serviceCharges + extraBedCharge
-    const totalAmount = subtotal + totalTax
+    const billTaxAmount = booking.bill?.taxAmount ? Number(booking.bill.taxAmount) : totalTax
+    const serviceCharges = Number(booking.bill?.serviceAmount ?? 0)
+    const totalAmount = Number(booking.bill?.totalAmount ?? 0)
 
     // Calculate total paid from all payments
     const totalPaid = booking.payments.reduce((sum, payment) => {
@@ -279,12 +280,14 @@ const fetchInvoiceData = async (bookingId: string): Promise<InvoiceData | null> 
       charges: {
         services: serviceDetails,
         extraBeds: extraBedCharge.toFixed(2),
-        tax: totalTax.toFixed(2),
+        tax: billTaxAmount.toFixed(2),
         tax_percentage: taxPercentageUsed?.toString() || '0',
         roomCharge: roomCharge.toFixed(2), // Add room charge separately
         total: totalAmount.toFixed(2),
+        serviceCharges,
         totalPaid: totalPaid,
-        balance: (totalAmount - totalPaid).toFixed(2)
+        balance: (totalAmount - totalPaid).toFixed(2),
+        is_igst: booking.bill?.is_igst
       }
     }
 
@@ -471,14 +474,10 @@ function generateHTML(invoice: InvoiceData): string {
   const totalTax = parseFloat(invoice.charges.tax)
   const cgstAmount = (totalTax / 2).toFixed(2)
   const sgstAmount = (totalTax / 2).toFixed(2)
-  // Calculate grand total (rooms + tax)
-  const serviceTotal = invoice.charges.services.reduce((sum, service) => {
-    return sum + service.price
-  }, 0)
 
+  const serviceTotal = invoice.charges.serviceCharges ?? 0
   const grandTotal = parseFloat(invoice.charges.total) - serviceTotal
-  // Tax rows with same 5-column structure
-  // Determine if IGST or CGST+SGST based on customer GST
+
   const isIGST = invoice.customer?.gst && !invoice.customer.gst.startsWith('33')
   const taxRows = isIGST
     ? `

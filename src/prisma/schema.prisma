@@ -65,16 +65,19 @@ model booking {
 }
 
 model bill {
-  id          Int       @id @default(autoincrement())
-  invoiceId   String?
-  bookingId   Int       @unique
-  istax       Boolean   @default(true)
-  booking     booking   @relation("BookingBill", fields: [bookingId], references: [id])
-  totalAmount Decimal   @db.Decimal(10, 2)
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
-  status      Boolean   @default(true)
-  payments    payment[]
+  id            Int       @id @default(autoincrement())
+  invoiceId     String?
+  bookingId     Int       @unique
+  istax         Boolean   @default(true)
+  is_igst       Boolean?  @default(false)
+  booking       booking   @relation("BookingBill", fields: [bookingId], references: [id])
+  totalAmount   Decimal   @db.Decimal(10, 2)
+  taxAmount     Decimal?  @db.Decimal(10, 2)
+  serviceAmount Decimal?  @db.Decimal(10, 2)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  status        Boolean   @default(true)
+  payments      payment[]
 }
 
 model bookingRoom {
@@ -87,6 +90,7 @@ model bookingRoom {
   bookedPrice    Decimal     @db.Decimal(10, 2)
   tax            Decimal?    @db.Decimal(10, 2)
   tax_percentage Decimal?    @db.Decimal(10, 2)
+  is_igst        Boolean?
   stayed         Int?
   adults         Int?
   children       Int?

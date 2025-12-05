@@ -24,7 +24,7 @@ export async function POST(request: NextRequest) {
     const { transact } = body
     const validatedData = paymentSchema.parse(body)
     const { bookingId, amount, totalAmount, checkout, checkoutDate } = validatedData
-
+    const serviceAmount = Number(body.serviceAmount) || 0
     return await prisma.$transaction(async tx => {
       const booking = await tx.booking.findUnique({
         where: { id: bookingId },
@@ -47,7 +47,6 @@ export async function POST(request: NextRequest) {
           return NextResponse.json({ success: false, error: 'Booking already closed' }, { status: 400 })
         }
 
-        // FILTER: Only get rooms that are NOT yet checked out
         const activeRooms = booking.bookedRooms.filter(room => !room.isCheckedOut)
 
         if (activeRooms.length === 0) {
@@ -107,7 +106,6 @@ export async function POST(request: NextRequest) {
                 checkOut: currentDate,
                 stayed: stayedDays,
                 tax_percentage: roomTax.percentage
-                // tax: newTaxAmount
               }
             })
           })
@@ -118,12 +116,26 @@ export async function POST(request: NextRequest) {
 
       // Handle bill creation/update
       let bill
+      const updatedBooking = await tx.booking.findUnique({
+        where: { id: bookingId },
+        include: { bookedRooms: true, bill: true, payments: true, customer: true }
+      })
+
+      const totalTaxAmount = updatedBooking?.bookedRooms.reduce((sum, room) => {
+        return sum + (Number(room.tax) || 0) * (room.stayed || 1)
+      }, 0)
+
+      const isIGST = updatedBooking?.bookedRooms.some(room => room.is_igst)
+
       if (booking.bill) {
         bill = await tx.bill.update({
           where: { id: booking.bill.id },
           data: {
             totalAmount,
-            updatedAt: new Date()
+            updatedAt: new Date(),
+            taxAmount: totalTaxAmount,
+            is_igst: isIGST,
+            serviceAmount
           }
         })
       } else {
@@ -166,7 +178,10 @@ export async function POST(request: NextRequest) {
             bookingId: booking.id,
             invoiceId,
             totalAmount: totalAmount || 0,
-            istax: isTaxBill
+            istax: isTaxBill,
+            taxAmount: totalTaxAmount,
+            is_igst: isIGST,
+            serviceAmount
           }
         })
         console.log('New bill created:', bill)
@@ -186,10 +201,6 @@ export async function POST(request: NextRequest) {
       })
       console.log('Payment recorded:', payment)
 
-      // Calculate payment summary
-      const totalPaid = booking.payments.reduce((sum, p) => sum + Number(p.amount), 0) + Number(amount)
-      const balance = Number(bill.totalAmount) - totalPaid
-
       // if (booking.customer?.phoneNumber) {
       //   await sendSMS(booking.customer.phoneNumber, 'reviewRequest', {
       //     name: booking.customer.name || 'Guest',
@@ -208,8 +219,6 @@ export async function POST(request: NextRequest) {
           payment,
           bill,
           checkoutProcessed: checkout,
-          totalPaid,
-          balance,
           message: `Payment processed${checkout ? ' and booking checked out' : ''} successfully`
         }
       })

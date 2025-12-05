@@ -65,6 +65,7 @@ export default function ServicesPage() {
       setLoading(false)
     }
   }
+
   const handlereset = async () => {
     try {
       setLoading(true)

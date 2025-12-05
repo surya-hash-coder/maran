@@ -184,7 +184,8 @@ export async function POST(req: NextRequest) {
               ...(arriveFrom && { arriveFrom }),
               ...(purposeOfVisitId && { purposeOfVisitId: Number(purposeOfVisitId) }),
               ...(bookingReferenceId && { bookingReferenceId: Number(bookingReferenceId) })
-            }
+            },
+            include: { customer: true }
           })
 
           await tx.bookingprefix.update({
@@ -219,7 +220,8 @@ export async function POST(req: NextRequest) {
               isonline: isonline || false,
               ...(purposeOfVisitId && { purposeOfVisitId: Number(purposeOfVisitId) }),
               ...(bookingReferenceId && { bookingReferenceId: Number(bookingReferenceId) })
-            }
+            },
+            include: { customer: true }
           })
 
           if (type === true) {
@@ -253,7 +255,7 @@ export async function POST(req: NextRequest) {
           const totalTaxAmount = roomTaxAmount + extraBedTaxAmount
 
           totalAmount += bookedPrice + extraBedPrice + totalTaxAmount
-
+          const isIGST = roomTaxPercentage > 0 && booking.customer?.gst_no && !booking.customer.gst_no.startsWith('33')
           bookingRoomData.push({
             bookingId: booking.id,
             roomId: room.id,
@@ -267,7 +269,8 @@ export async function POST(req: NextRequest) {
             extraBedPrice: parsedExtraBedPrice.toFixed(2),
             isAc: isAcs[index],
             tax: totalTaxAmount.toFixed(2),
-            tax_percentage: roomTaxPercentage
+            tax_percentage: roomTaxPercentage,
+            is_igst: isIGST ?? false
           })
 
           if (type !== false || isUpdatingExisting) {

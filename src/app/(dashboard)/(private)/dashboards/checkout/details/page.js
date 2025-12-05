@@ -68,6 +68,10 @@ export default function CheckoutPage() {
     fetchBillingData(currentDateTime)
   }, [id])
 
+  const getServiceAmount = () => {
+    return billingData?.serviceCharges?.reduce((sum, s) => sum + Number(s.price), 0) || 0
+  }
+
   const handlePayment = async () => {
     if (!billingData) return
     if (paymentMethod == null || amount == null || amount <= 0) {
@@ -97,7 +101,8 @@ export default function CheckoutPage() {
           balance: billingData.balanceDue,
           checkout: true,
           checkoutDate: billingData.checkOut,
-          bank: paymentMethod !== 0 ? parseInt(selectedMethod) : 0
+          bank: paymentMethod !== 0 ? parseInt(selectedMethod) : 0,
+          serviceAmount: getServiceAmount()
         })
       })
 
@@ -131,7 +136,8 @@ export default function CheckoutPage() {
         body: JSON.stringify({
           bookingId: billingData.bookingId,
           totalamount: billingData.grandTotal,
-          date: new Date().toISOString()
+          date: checkoutDateTime || billingData.checkOut,
+          serviceAmount: getServiceAmount()
         })
       })
 
@@ -219,35 +225,6 @@ export default function CheckoutPage() {
         })
   }
 
-  // const handleSaveCheckout = async () => {
-  //   setissave(true)
-  //   if (!checkoutDate || !checkoutTime) {
-  //     alert('Please select both date and time')
-  //     return
-  //   }
-  //   const combinedDateTime = new Date(checkoutDateTime).toISOString()
-  //   try {
-  //     setLoading(true)
-  //     setBillingError(null)
-  //     const response = await fetch(`/api/checkout/billing?bookingId=${id}&checkout=${combinedDateTime}`)
-  //     const result = await response.json()
-  //     console.log('booking checkout', result.data)
-  //     if (result.success) {
-  //       setBillingData(result.data)
-  //       setOriginalCheckoutDate(checkoutDate)
-  //       setOriginalCheckoutTime(checkoutTime)
-  //       setIsEditingCheckout(false)
-  //     } else {
-  //       setBillingError(result.error || 'Failed to load billing details')
-  //     }
-  //   } catch (err) {
-  //     setBillingError('An error occurred while fetching billing details')
-  //     console.error(err)
-  //   } finally {
-  //     setLoading(false)
-  //   }
-  // }
-
   const handleSaveCheckout = async () => {
     setissave(true)
 
@@ -274,7 +251,7 @@ export default function CheckoutPage() {
         setOriginalCheckoutDate(checkoutDate)
         setOriginalCheckoutTime(checkoutTime)
         setIsEditingCheckout(false)
-
+        setCheckoutDateTime(combinedDateTime.toISOString())
         // Optional success toast
         toast.success('Checkout time updated successfully')
       } else {

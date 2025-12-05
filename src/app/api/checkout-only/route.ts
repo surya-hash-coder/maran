@@ -9,7 +9,8 @@ export async function POST(request: NextRequest) {
     const bookingId = body.bookingId
     const totalAmount = body.totalamount
     const checkout = body.date
-
+    console.log({ bookingId, totalAmount, checkout })
+    const serviceAmount = Number(body.serviceAmount) || 0
     if (!bookingId || !totalAmount) {
       return NextResponse.json({ success: false, error: 'Missing bookingId or totalAmount' }, { status: 400 })
     }
@@ -31,33 +32,24 @@ export async function POST(request: NextRequest) {
     if (booking.bookingstatus === 0) {
       return NextResponse.json({ success: false, error: 'Booking already closed' }, { status: 400 })
     }
-
-    // FILTER: Only get rooms that are NOT yet checked out
     const activeRooms = booking.bookedRooms.filter(room => !room.isCheckedOut)
-
     if (activeRooms.length === 0) {
       return NextResponse.json({ success: false, error: 'All rooms are already checked out' }, { status: 400 })
     }
-
     const totalPaid = booking.payments.reduce((sum, payment) => {
       return sum + parseFloat(payment.amount.toString())
     }, 0)
-
     const balance = parseFloat(totalAmount.toString()) - totalPaid
     const currentDate = new Date(checkout)
-
-    // Generate invoice ID based on tax calculation
     let invoiceId = null
     let isTaxBill = false
     if (!booking.bill) {
-      // Calculate total tax from ALL booking rooms (including already checked out)
       const totalTax = booking.bookedRooms.reduce((sum, room) => {
         return sum + (Number(room.tax) || 0)
       }, 0)
 
       isTaxBill = totalTax > 0
       const prefixName = isTaxBill ? 'tax' : 'non_tax'
-
       const invoicePrefix = await prisma.invoiceprefix.findFirst({
         where: {
           name: prefixName,
@@ -84,7 +76,6 @@ export async function POST(request: NextRequest) {
       })
     }
 
-    // Transaction - ONLY update active rooms (not already checked out)
     await prisma.$transaction([
       prisma.booking.update({
         where: { id: bookingId },
@@ -92,7 +83,6 @@ export async function POST(request: NextRequest) {
           bookingstatus: 0
         }
       }),
-      // FIXED: Only update rooms that are NOT checked out
       ...activeRooms.map(room =>
         prisma.room.update({
           where: { id: room.roomId },
@@ -102,7 +92,7 @@ export async function POST(request: NextRequest) {
           }
         })
       ),
-      // FIXED: Only update booking rooms that are NOT checked out
+
       ...activeRooms.map(room => {
         const checkInDate = new Date(room.checkIn)
         const durationInMs = currentDate.getTime() - checkInDate.getTime()
@@ -121,13 +111,37 @@ export async function POST(request: NextRequest) {
 
     // Create bill if needed
     let billCreated = false
+    const updatedRooms = await prisma.bookingRoom.findMany({
+      where: { bookingId },
+      select: {
+        bookedPrice: true,
+        tax_percentage: true,
+        extraBedPrice: true,
+        extraBeds: true,
+        stayed: true,
+        is_igst: true
+      }
+    })
+
+    // SUM real tax = (RoomAmount + ExtraBedAmount) * stay * GST%
+    const totalTaxAmount = updatedRooms.reduce((sum, room) => {
+      const roomBase = Number(room.bookedPrice) + Number(room.extraBedPrice) * room.extraBeds
+      const dailyTax = (roomBase * (Number(room.tax_percentage) || 0)) / 100
+      return sum + dailyTax * (room.stayed || 1)
+    }, 0)
+
+    // bill-level IGST = true if ANY room in booking has IGST active
+    const isIGST = booking.bookedRooms.some(room => room.is_igst === true)
     if (!booking.bill) {
       await prisma.bill.create({
         data: {
           bookingId,
           totalAmount,
           invoiceId,
-          istax: isTaxBill
+          istax: isTaxBill,
+          taxAmount: totalTaxAmount,
+          is_igst: isIGST,
+          serviceAmount
         }
       })
       billCreated = true
