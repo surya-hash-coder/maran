@@ -13,7 +13,7 @@ import { TransparentLoader } from '@/components/transparent'
 import {
   Home, CalendarCheck, CalendarDays, CalendarPlus, CalendarRange,
   BedSingle, LogOut, Edit3, Hotel, Cog, Users, User, FileText,
-  Wallet, PieChart, ReceiptText, Briefcase, Settings,
+  Wallet, PieChart, ReceiptText, Briefcase, Settings, ChevronRight,
   UserCog, ClipboardList, ClipboardPen
 } from "lucide-react";
 
@@ -28,7 +28,7 @@ type Props = {
 
 const RenderExpandIcon = ({ open, transitionDuration }: RenderExpandIconProps) => (
   <StyledVerticalNavExpandIcon open={open} transitionDuration={transitionDuration}>
-    <i className='ri-arrow-right-s-line' />
+    <ChevronRight size={16} strokeWidth={2} />
   </StyledVerticalNavExpandIcon>
 )
 
