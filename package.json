@@ -69,6 +69,9 @@
   },
   "devDependencies": {
     "@iconify/json": "2.2.286",
+    "@iconify/tools": "^5.0.0",
+    "@iconify/types": "^2.0.0",
+    "@iconify/utils": "^3.1.0",
     "@types/fs-extra": "^11.0.4",
     "@types/jsonwebtoken": "^9.0.9",
     "@types/luxon": "^3.6.2",
