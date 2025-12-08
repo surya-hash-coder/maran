@@ -175,7 +175,6 @@ export async function GET(request: NextRequest) {
       })
       const validBookingTypeIds = new Set(existingBookingTypes.map(bt => bt.id))
 
-      // Check which customers exist
       const customerIds = [...new Set(validBookings.map(b => b.customerId))]
       const existingCustomers = await prisma.customer.findMany({
         where: { id: { in: customerIds } },

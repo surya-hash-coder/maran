@@ -1,7 +1,6 @@
 // app/api/reports/bookings/route.ts
+import { prisma } from '@/libs/prisma'
 import { NextRequest, NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
-const prisma = new PrismaClient()
 
 export async function GET(request: NextRequest) {
   try {
@@ -11,30 +10,38 @@ export async function GET(request: NextRequest) {
     const customerId = searchParams.get('customerId')
     const roomId = searchParams.get('roomId')
     const bookedById = searchParams.get('bookedById')
-
-    console.log('Bookings report filters:', { startDate, endDate, customerId, roomId, bookedById })
+    function toISTStart(d: string) {
+      return new Date(`${d}T00:00:00.000+05:30`)
+    }
+    function toISTEnd(d: string) {
+      return new Date(`${d}T23:59:59.999+05:30`)
+    }
+    console.log(
+      'Bookings report filters:',
+      toISTStart(startDate || ''),
+      toISTStart(endDate || ''),
+      customerId,
+      roomId,
+      bookedById
+    )
 
     const whereClause: any = {}
 
-    // Date filter
     if (startDate && endDate) {
       whereClause.date = {
-        gte: new Date(startDate),
-        lte: new Date(endDate)
+        gte: toISTStart(startDate),
+        lte: toISTEnd(endDate)
       }
     }
 
-    // Customer filter
     if (customerId) {
       whereClause.customerId = parseInt(customerId)
     }
 
-    // Booked by filter
     if (bookedById) {
       whereClause.bookedById = parseInt(bookedById)
     }
 
-    // Room filter (through bookedRooms relation)
     if (roomId) {
       whereClause.bookedRooms = {
         some: {
@@ -97,7 +104,6 @@ export async function GET(request: NextRequest) {
       }
     })
 
-    // Calculate summary statistics
     const summary = {
       totalBookings: bookings.length,
       totalRevenue: 0,
@@ -116,7 +122,6 @@ export async function GET(request: NextRequest) {
     for (const booking of bookings) {
       const paidAmount = booking.payments.reduce((sum, p) => sum + Number(p.amount), 0)
       const totalAmount = booking.bill?.totalAmount ? Number(booking.bill.totalAmount) : null
-
       summary.totalRooms += booking.rooms
       summary.totalPaidAmount += paidAmount
       summary.totalRevenue += paidAmount
@@ -125,7 +130,6 @@ export async function GET(request: NextRequest) {
         summary.totalDueAmount += Math.max(totalAmount - paidAmount, 0)
       }
 
-      // Calculate payment method totals
       booking.payments.forEach(payment => {
         switch (payment.method) {
           case 0:
@@ -145,7 +149,6 @@ export async function GET(request: NextRequest) {
       (sum, booking) => sum + booking.payments.filter(p => p.isadvance).reduce((s, p) => s + Number(p.amount), 0),
       0
     )
-
     summary.averageBookingValue = bookings.length > 0 ? summary.totalRevenue / bookings.length : 0
 
     return NextResponse.json({

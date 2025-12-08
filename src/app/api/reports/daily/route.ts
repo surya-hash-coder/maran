@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
 import { endOfDay, parseISO, startOfDay } from 'date-fns'
-
-const prisma = new PrismaClient()
+import { prisma } from '@/libs/prisma'
 
 export async function GET(request: NextRequest) {
   try {

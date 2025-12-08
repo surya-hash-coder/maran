@@ -226,7 +226,7 @@ export default function RevenueReportPage() {
       if (selectedRoom) params.append('roomId', selectedRoom)
 
       // Fetch all reports with individual error handling
-      const [bookings, revenue, expenses, occupancy] = await Promise.all([
+      const [bookings, revenue, expenses, occupancy, tax] = await Promise.all([
         safeFetch(`/api/reports/bookings?${params.toString()}`, {
           bookings: [],
           summary: { totalBookings: 0, totalPaidAmount: 0, totalDueAmount: 0 }
@@ -247,6 +247,9 @@ export default function RevenueReportPage() {
         safeFetch(`/api/reports/occupancy?${params.toString()}`, {
           occupancyData: [],
           summary: { averageOccupancyRate: 0, totalRoomsBooked: 0, totalRevenue: 0 }
+        }),
+        safeFetch(`/api/reports/tax?${params.toString()}`, {
+          summary: {}
         })
       ])
 
@@ -281,7 +284,8 @@ export default function RevenueReportPage() {
             totalRoomsBooked: 0,
             totalRevenue: 0
           }
-        }
+        },
+        tax: tax.summary || { totalIGST: 0, totalCGST: 0, totalSGST: 0, totalTax: 0 }
       })
     } catch (error) {
       console.error('Error fetching report data:', error)
@@ -366,89 +370,112 @@ export default function RevenueReportPage() {
   )
 
   // Bookings Report Component with safe data access
+  const formatDate = date => {
+    if (!date) return 'N/A'
+
+    return new Intl.DateTimeFormat('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    }).format(new Date(date))
+  }
+
+  const formatAmount = amount => {
+    if (amount === null || amount === undefined) return '—'
+    return `₹${Number(amount).toLocaleString('en-IN')}`
+  }
+
   const BookingsReport = () => {
     const bookings = reportData?.bookings?.bookings || []
     const summary = reportData?.bookings?.summary || {}
 
     return (
       <div className='space-y-6'>
+        {/* SUMMARY CARDS */}
         <div className='bg-white rounded-xl shadow-sm p-6 border border-gray-100'>
           <h3 className='text-lg font-semibold mb-4'>Booking Summary</h3>
           <div className='grid grid-cols-1 md:grid-cols-3 gap-4'>
             {[
-              { value: safeValue(summary.totalBookings, 0), label: 'Total Bookings', color: 'blue-600' },
-              {
-                value: `₹${safeValue(summary.totalPaidAmount, 0).toLocaleString()}`,
-                label: 'Total Paid',
-                color: 'green-600'
-              },
-              {
-                value: `₹${safeValue(summary.totalDueAmount, 0).toLocaleString()}`,
-                label: 'Total Due',
-                color: 'orange-600'
-              }
-            ].map((item, index) => (
-              <div
-                key={index}
-                className='text-center p-4 rounded-lg border border-gray-200 hover:shadow-md transition-shadow'
-              >
-                <p className={`text-2xl font-bold text-${item.color}`}>{item.value}</p>
-                <p className='text-gray-600'>{item.label}</p>
+              { label: 'Total Bookings', value: safeValue(summary.totalBookings, 0), color: 'blue-600' },
+              { label: 'Total Paid', value: formatAmount(summary.totalPaidAmount), color: 'green-600' },
+              { label: 'Total Due', value: formatAmount(summary.totalDueAmount), color: 'orange-600' }
+            ].map((item, i) => (
+              <div key={i} className='text-center p-4 rounded-lg border hover:shadow-md transition'>
+                <p className={`text-xl font-bold text-${item.color}`}>{item.value}</p>
+                <p className='text-gray-600 text-sm'>{item.label}</p>
               </div>
             ))}
           </div>
         </div>
 
-        <div className='bg-white rounded-xl shadow-sm p-6 border border-gray-100'>
+        {/* BOOKINGS TABLE */}
+        <div className='bg-white rounded-xl shadow-sm p-6 border'>
           <h3 className='text-lg font-semibold mb-4'>Recent Bookings</h3>
+
           {bookings.length === 0 ? (
-            <div className='text-center py-8 text-gray-500'>No bookings found for the selected period</div>
+            <div className='text-center text-gray-500 py-10'>No bookings found for selected range</div>
           ) : (
             <div className='overflow-x-auto'>
               <table className='min-w-full divide-y divide-gray-200'>
                 <thead className='bg-gray-50'>
                   <tr>
-                    {['Booking Ref', 'Customer', 'Date', 'Rooms', 'Total Amount', 'Paid Amount', 'Status'].map(
-                      header => (
-                        <th key={header} className='px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase'>
-                          {header}
-                        </th>
-                      )
-                    )}
+                    {['Booking Ref', 'Customer', 'Date & Time', 'Rooms', 'Total Amount', 'Paid', 'Status'].map(h => (
+                      <th key={h} className='px-4 py-3 text-xs font-semibold text-gray-500 uppercase text-left'>
+                        {h}
+                      </th>
+                    ))}
                   </tr>
                 </thead>
-                <tbody className='bg-white divide-y divide-gray-200'>
-                  {bookings.slice(0, 10).map((booking, index) => (
-                    <tr key={booking.bookingRef || index} className='hover:bg-gray-50'>
-                      <td className='px-4 py-3 text-sm'>{booking.bookingRef || 'N/A'}</td>
-                      <td className='px-4 py-3 text-sm'>{booking.customerName || 'N/A'}</td>
-                      <td className='px-4 py-3 text-sm'>
-                        {booking.bookingDate ? new Date(booking.bookingDate).toLocaleDateString('en-IN') : 'N/A'}
-                      </td>
-                      <td className='px-4 py-3 text-sm'>{booking.roomNumbers?.join(', ') || 'N/A'}</td>
-                      <td className='px-4 py-3 text-sm'>
-                        {booking.totalAmount ? `₹${booking.totalAmount.toLocaleString()}` : 'N/A'}
-                      </td>
-                      <td className='px-4 py-3 text-sm'>₹{safeValue(booking.paidAmount, 0).toLocaleString()}</td>
-                      <td className='px-4 py-3 text-sm'>
-                        <span
-                          className={`inline-flex px-2 py-1 rounded-full text-xs font-medium ${
-                            booking.paidAmount === booking.totalAmount
-                              ? 'bg-green-100 text-green-800'
-                              : booking.paidAmount > 0
-                                ? 'bg-yellow-100 text-yellow-800'
-                                : 'bg-red-100 text-red-800'
-                          }`}
-                        >
-                          {booking.paidAmount === booking.totalAmount
-                            ? 'Paid'
-                            : booking.paidAmount > 0
-                              ? 'Partial'
-                              : 'Unpaid'}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
+
+                <tbody className='divide-y'>
+                  {bookings.slice(0, 10).map((b, index) => {
+                    const isCheckedOut = b.totalAmount !== null && b.totalAmount !== undefined
+                    const paid = safeValue(b.paidAmount, 0)
+
+                    return (
+                      <tr key={index} className='hover:bg-gray-50'>
+                        <td className='px-4 py-3 text-sm'>{b.bookingRef}</td>
+                        <td className='px-4 py-3 text-sm'>{b.customerName}</td>
+                        <td className='px-4 py-3 text-sm text-gray-700'>{formatDate(b.bookingDate)}</td>
+
+                        <td className='px-4 py-3 text-sm'>{b.roomNumbers?.join(', ') || 'N/A'}</td>
+
+                        <td className='px-4 py-3 text-sm font-medium'>
+                          {isCheckedOut ? (
+                            formatAmount(b.totalAmount)
+                          ) : (
+                            <span className='text-yellow-600'>Not Checked Out</span>
+                          )}
+                        </td>
+
+                        <td className='px-4 py-3 text-sm font-medium'>{formatAmount(paid)}</td>
+
+                        <td className='px-4 py-3 text-sm'>
+                          <span
+                            className={`px-2 py-1 rounded-full text-xs font-semibold ${
+                              !isCheckedOut
+                                ? 'bg-gray-100 text-gray-700'
+                                : paid === b.totalAmount
+                                  ? 'bg-green-100 text-green-700'
+                                  : paid > 0
+                                    ? 'bg-yellow-100 text-yellow-700'
+                                    : 'bg-red-100 text-red-700'
+                            }`}
+                          >
+                            {!isCheckedOut
+                              ? 'Ongoing'
+                              : paid === b.totalAmount
+                                ? 'Paid'
+                                : paid > 0
+                                  ? 'Partial'
+                                  : 'Unpaid'}
+                          </span>
+                        </td>
+                      </tr>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
@@ -608,6 +635,31 @@ export default function RevenueReportPage() {
     setCustomerSuggestions([])
     setHasSelected(true)
   }
+  const TaxReport = () => {
+    const tax = reportData?.tax || {}
+
+    return (
+      <div className='space-y-6'>
+        <div className='bg-white p-6 rounded-xl shadow border'>
+          <h3 className='text-lg font-bold mb-4'>Tax Summary</h3>
+
+          <div className='grid md:grid-cols-4 gap-4'>
+            <Card label='IGST' value={tax.totalIGST} color='red' />
+            <Card label='CGST' value={tax.totalCGST} color='yellow' />
+            <Card label='SGST' value={tax.totalSGST} color='yellow' />
+            <Card label='Total Tax' value={tax.totalTax} color='green' />
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  const Card = ({ label, value, color }) => (
+    <div className='p-4 border rounded-xl text-center shadow-sm hover:shadow-lg'>
+      <p className={`text-2xl font-bold text-${color}-600`}>₹{value.toLocaleString()}</p>
+      <p className='text-gray-600'>{label}</p>
+    </div>
+  )
 
   return (
     <ErrorBoundary>
@@ -712,7 +764,8 @@ export default function RevenueReportPage() {
                 { id: 'overview', label: 'Overview', icon: BarChart3 },
                 { id: 'bookings', label: 'Bookings', icon: Users },
                 { id: 'revenue', label: 'Revenue', icon: DollarSign },
-                { id: 'expenses', label: 'Expenses', icon: TrendingUp }
+                { id: 'expenses', label: 'Expenses', icon: TrendingUp },
+                { id: 'tax', label: 'Tax Report', icon: TrendingDown }
               ].map(tab => (
                 <button
                   key={tab.id}
@@ -765,6 +818,7 @@ export default function RevenueReportPage() {
               {activeTab === 'bookings' && <BookingsReport />}
               {activeTab === 'revenue' && <RevenueReport />}
               {activeTab === 'expenses' && <ExpensesReport />}
+              {activeTab === 'tax' && <TaxReport />}
             </>
           )}
         </div>

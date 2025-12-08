@@ -299,24 +299,22 @@ function processBookingData(bookings: any[], expenses: any[] = []) {
     processedData.bookings.forEach((booking, index) => {
       try {
         processedData.summary.totalIncome += booking.totalPaid
-        processedData.summary.totalRooms += booking
-          .roomsCount(
-            // Count payment methods
-            booking.payments || []
-          )
-          .forEach((payment: { method: any; amount: number }) => {
-            switch (payment.method) {
-              case 0:
-                processedData.summary.paymentMethods.cash += payment.amount
-                break
-              case 1:
-                processedData.summary.paymentMethods.card += payment.amount
-                break
-              case 2:
-                processedData.summary.paymentMethods.online += payment.amount
-                break
-            }
-          })
+        processedData.summary.totalRooms += booking.roomsCount
+
+        // Count payment methods
+        ;(booking.payments || []).forEach((payment: { method: any; amount: number }) => {
+          switch (payment.method) {
+            case 0:
+              processedData.summary.paymentMethods.cash += payment.amount
+              break
+            case 1:
+              processedData.summary.paymentMethods.card += payment.amount
+              break
+            case 2:
+              processedData.summary.paymentMethods.online += payment.amount
+              break
+          }
+        })
       } catch (summaryError: any) {
         console.error(`✗ Error calculating summary for booking ${booking.id}: ${summaryError?.message}`)
       }

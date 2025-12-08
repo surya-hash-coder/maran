@@ -18,8 +18,8 @@ export async function GET(request: NextRequest) {
     const categoryId = searchParams.get('categoryId')
 
     const whereClause: any = {
-      entrytype: false, // Only expenses (not income)
-      status: 1 // Only active records
+      entrytype: false,
+      status: 1
     }
 
     if (startDate && endDate) {

@@ -1,7 +1,7 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Dialog, Transition } from '@headlessui/react'
-import { Download, FileText, Table, X, Eye, DollarSign, Calendar, Users, CreditCard, IndianRupee, ArrowUpCircle, ArrowDownCircle } from 'lucide-react'
+import { Download, FileText, X, Calendar, IndianRupee, ArrowUpCircle, ArrowDownCircle } from 'lucide-react'
 import { toast } from 'react-toastify'
 import { jsPDF } from 'jspdf';
 import 'jspdf-autotable';
@@ -400,7 +400,10 @@ export default function RevenueExport({ startDate, endDate, customerid, roomid, 
                                                     Revenue Report
                                                 </Dialog.Title>
                                                 <p className="text-blue-100 text-sm mt-1">
-                                                    {new Date(startDate!).toLocaleDateString('en-IN')} - {new Date(endDate!).toLocaleDateString('en-IN')}
+                                                    {new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(startDate))}
+                                                    -
+                                                    {new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(endDate))}
+
                                                 </p>
                                             </div>
                                             <div className="flex gap-2">
@@ -509,6 +512,7 @@ export default function RevenueExport({ startDate, endDate, customerid, roomid, 
                                                     <table className="min-w-full divide-y divide-gray-200">
                                                         <thead className="bg-gray-50">
                                                             <tr>
+                                                                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">S.No</th>
                                                                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Booking Ref</th>
                                                                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
                                                                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Customer</th>
@@ -518,21 +522,63 @@ export default function RevenueExport({ startDate, endDate, customerid, roomid, 
                                                                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Balance</th>
                                                             </tr>
                                                         </thead>
+
                                                         <tbody className="bg-white divide-y divide-gray-200">
                                                             {reportData.bookings.map((booking, index) => (
-                                                                <tr key={booking.id} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
-                                                                    <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">{booking.bookingRef}</td>
-                                                                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">{new Date(booking.date).toLocaleDateString()}</td>
-                                                                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">{booking.customerName}</td>
-                                                                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">{booking.roomsCount}</td>
-                                                                    <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">₹{booking.totalAmount.toLocaleString()}</td>
+                                                                <tr
+                                                                    key={booking.id}
+                                                                    className={index % 2 === 0 ? "bg-white" : "bg-gray-50"}
+                                                                >
+                                                                    {/* Serial Number */}
+                                                                    <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">
+                                                                        {index + 1}
+                                                                    </td>
 
-                                                                    <td className="px-4 py-3 whitespace-nowrap text-sm text-green-600">₹{booking.totalPaid.toLocaleString()}</td>
-                                                                    <td className="px-4 py-3 whitespace-nowrap text-sm text-red-600">₹{booking.balance.toLocaleString()}</td>
+                                                                    {/* Booking Ref */}
+                                                                    <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">
+                                                                        {booking.bookingRef}
+                                                                    </td>
+
+                                                                    {/* Formatted Date */}
+                                                                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-700">
+                                                                        {booking.date
+                                                                            ? new Date(booking.date).toLocaleDateString("en-IN", {
+                                                                                day: "2-digit",
+                                                                                month: "short",
+                                                                                year: "numeric",
+                                                                            })
+                                                                            : "N/A"}
+                                                                    </td>
+
+                                                                    {/* Customer */}
+                                                                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
+                                                                        {booking.customerName}
+                                                                    </td>
+
+                                                                    {/* Rooms */}
+                                                                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
+                                                                        {booking.roomsCount}
+                                                                    </td>
+
+                                                                    {/* Total Amount */}
+                                                                    <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">
+                                                                        ₹{(booking.totalAmount || 0).toLocaleString("en-IN")}
+                                                                    </td>
+
+                                                                    {/* Paid */}
+                                                                    <td className="px-4 py-3 whitespace-nowrap text-sm text-green-600">
+                                                                        ₹{(booking.totalPaid || 0).toLocaleString("en-IN")}
+                                                                    </td>
+
+                                                                    {/* Balance */}
+                                                                    <td className="px-4 py-3 whitespace-nowrap text-sm text-red-600">
+                                                                        ₹{(booking.balance || 0).toLocaleString("en-IN")}
+                                                                    </td>
                                                                 </tr>
                                                             ))}
                                                         </tbody>
                                                     </table>
+
                                                 </div>
                                             </div>
                                             {/* Expense table*/}
@@ -544,6 +590,7 @@ export default function RevenueExport({ startDate, endDate, customerid, roomid, 
                                                     <table className="min-w-full divide-y divide-gray-200">
                                                         <thead className="bg-gray-50">
                                                             <tr>
+                                                                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">S.No</th>
                                                                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
                                                                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
                                                                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Category</th>
@@ -553,46 +600,73 @@ export default function RevenueExport({ startDate, endDate, customerid, roomid, 
                                                                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Recorded By</th>
                                                             </tr>
                                                         </thead>
+
                                                         <tbody className="bg-white divide-y divide-gray-200">
-                                                            {reportData.expenses.map((expense: any) => (
+                                                            {reportData.expenses.map((expense: any, index: number) => (
                                                                 <tr key={expense.id}>
-                                                                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
-                                                                        {new Date(expense.date).toLocaleDateString('en-IN')}
+
+                                                                    {/* SERIAL NUMBER */}
+                                                                    <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">
+                                                                        {index + 1}
                                                                     </td>
+
+                                                                    {/* DATE — formatted like 11 Dec 2025 */}
+                                                                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-600">
+                                                                        {new Date(expense.date).toLocaleDateString("en-IN", {
+                                                                            day: "2-digit",
+                                                                            month: "short",
+                                                                            year: "numeric",
+                                                                        })}
+                                                                    </td>
+
+                                                                    {/* TYPE badge */}
                                                                     <td className="px-4 py-3 whitespace-nowrap text-sm">
-                                                                        <span className={`px-2 py-1 rounded-full text-xs font-medium ${expense.entrytype
-                                                                            ? 'bg-green-100 text-green-800'
-                                                                            : 'bg-red-100 text-red-800'
-                                                                            }`}>
-                                                                            {expense.entrytype ? 'Income' : 'Expense'}
+                                                                        <span
+                                                                            className={`px-2 py-1 rounded-full text-xs font-semibold ${expense.entrytype
+                                                                                ? "bg-green-100 text-green-800"
+                                                                                : "bg-red-100 text-red-800"
+                                                                                }`}
+                                                                        >
+                                                                            {expense.entrytype ? "Income" : "Expense"}
                                                                         </span>
                                                                     </td>
-                                                                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
-                                                                        <div className="group relative inline-block">
-                                                                            <span className="">
-                                                                                {expense.category.name}
-                                                                            </span>
 
-                                                                        </div>
+                                                                    {/* CATEGORY */}
+                                                                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
+                                                                        {expense.category?.name || "—"}
                                                                     </td>
+
+                                                                    {/* DESCRIPTION */}
                                                                     <td className="px-4 py-3 text-sm text-gray-500">
-                                                                        {expense.description}
+                                                                        {expense.description || "—"}
                                                                     </td>
-                                                                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
-                                                                        {expense.paymentMethod === 0 ? 'Cash' :
-                                                                            expense.paymentMethod === 1 ? 'Card' : 'Online'}
+
+                                                                    {/* PAYMENT METHOD */}
+                                                                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-700">
+                                                                        {expense.paymentMethod === 0
+                                                                            ? "Cash"
+                                                                            : expense.paymentMethod === 1
+                                                                                ? "Card"
+                                                                                : "Online"}
                                                                     </td>
-                                                                    <td className={`px-4 py-3 whitespace-nowrap text-sm font-medium text-right ${expense.entrytype ? 'text-green-600' : 'text-red-600'
-                                                                        }`}>
-                                                                        ₹{Number(expense.amount).toLocaleString()}
+
+                                                                    {/* AMOUNT — red for expense, green for income */}
+                                                                    <td
+                                                                        className={`px-4 py-3 whitespace-nowrap text-sm font-bold text-right ${expense.entrytype ? "text-green-600" : "text-red-600"
+                                                                            }`}
+                                                                    >
+                                                                        ₹{Number(expense.amount).toLocaleString("en-IN")}
                                                                     </td>
-                                                                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
-                                                                        {expense.recorder.name}
+
+                                                                    {/* RECORDED BY */}
+                                                                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-600">
+                                                                        {expense.recorder?.name || "—"}
                                                                     </td>
                                                                 </tr>
                                                             ))}
                                                         </tbody>
                                                     </table>
+
                                                 </div>
                                             </div>
                                         </div>
