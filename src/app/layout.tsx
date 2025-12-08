@@ -6,7 +6,6 @@ import type { Locale } from '@configs/i18n'
 import { i18n } from '@configs/i18n'
 import { getSystemMode } from '@core/utils/serverHelpers'
 import '@/app/globals.css'
-import '@assets/iconify-icons/generated-icons.css'
 import { AuthProvider } from '@/contexts/AuthContext'
 import { AuthChecker } from '@/components/Authchecker'
 export const metadata = {
