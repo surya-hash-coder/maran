@@ -18,8 +18,8 @@ import {
   Calendar,
   Eye
 } from 'lucide-react';
-import { toast } from 'react-toastify';
-import { PencilSquareIcon } from '@heroicons/react/24/outline';
+import { toast } from 'react-toastify'
+import { SquarePen } from "lucide-react";
 import AddVendorModal from '@/components/vendormodal';
 import { TransparentLoader } from '@/components/transparent';
 interface Expense {
@@ -544,7 +544,7 @@ export default function ExpenseTable() {
                         }}
                         className="inline-flex items-center px-3 py-1.5 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-all duration-150"
                       >
-                        <PencilSquareIcon className="-ml-0.5 mr-1.5 h-4 w-4" />
+                        <SquarePen className="-ml-0.5 mr-1.5 h-4 w-4" />
                         Edit
                       </button>
 

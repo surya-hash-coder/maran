@@ -13,7 +13,8 @@ import {
   addDays,
   isLeapYear
 } from 'date-fns'
-import { ArrowLeftIcon, ArrowRightIcon, CalendarIcon } from '@heroicons/react/24/outline'
+
+import { ArrowLeft, ArrowRight } from 'lucide-react'
 import DailyBookingDetails from '@/components/dailybooking'
 import { ChevronLeft, ChevronRight, Calendar } from 'lucide-react'
 import { TransparentLoader } from '@/components/transparent'
@@ -102,7 +103,7 @@ export default function BookingCalendar() {
         <div className='flex items-center justify-between p-6 bg-gradient-to-r from-blue-600 to-indigo-600 text-white'>
           <div className='flex items-center gap-4'>
             <button onClick={goToPreviousMonth} className='p-2 rounded-lg hover:bg-white/10 transition-colors'>
-              <ArrowLeftIcon className='w-5 h-5' />
+              <ArrowLeft className='w-5 h-5' />
             </button>
             <h2 className='text-2xl font-bold'>
               {format(currentDate, 'MMMM yyyy')}
@@ -115,11 +116,11 @@ export default function BookingCalendar() {
               onClick={goToToday}
               className='flex items-center gap-2 px-4 py-2 bg-white/80 rounded-lg hover:bg-white/20 transition-colors'
             >
-              <CalendarIcon className='w-5 h-5' />
+              <Calendar className='w-5 h-5' />
               <span>Today</span>
             </button>
             <button onClick={goToNextMonth} className='p-2 rounded-lg hover:bg-white/10 transition-colors'>
-              <ArrowRightIcon className='w-5 h-5' />
+              <ArrowRight className='w-5 h-5' />
             </button>
           </div>
         </div>

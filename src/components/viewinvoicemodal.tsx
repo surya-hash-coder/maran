@@ -8,10 +8,8 @@ import {
     AlertCircle, Receipt, Home, Star, Utensils,
     ArrowRightIcon
 } from 'lucide-react';
-import {
-    InformationCircleIcon,
-    DocumentTextIcon,
-} from '@heroicons/react/24/outline';
+import { Info, FileText } from "lucide-react";
+
 
 interface User {
     id: number;
@@ -614,13 +612,13 @@ export default function InvoiceModal({ isOpen, onClose, bookingId }: InvoiceModa
                                                     <div className="space-y-1 mt-1">
                                                         {payment.note && (
                                                             <p className="text-sm text-gray-600 flex items-center gap-1">
-                                                                <InformationCircleIcon className="w-3.5 h-3.5" />
+                                                                <Info className="w-3.5 h-3.5" />
                                                                 {payment.note}
                                                             </p>
                                                         )}
                                                         {payment.transactionid && (
                                                             <p className="text-xs text-gray-500 flex items-center gap-1">
-                                                                <DocumentTextIcon className="w-3.5 h-3.5" />
+                                                                <FileText className="w-3.5 h-3.5" />
                                                                 TXN: {payment.transactionid}
                                                             </p>
                                                         )}

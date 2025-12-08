@@ -400,11 +400,23 @@ export default function RevenueExport({ startDate, endDate, customerid, roomid, 
                                                     Revenue Report
                                                 </Dialog.Title>
                                                 <p className="text-blue-100 text-sm mt-1">
-                                                    {new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(startDate))}
-                                                    -
-                                                    {new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(endDate))}
-
+                                                    {startDate
+                                                        ? new Intl.DateTimeFormat('en-IN', {
+                                                            day: '2-digit',
+                                                            month: 'short',
+                                                            year: 'numeric'
+                                                        }).format(new Date(startDate))
+                                                        : '--'}
+                                                    {' - '}
+                                                    {endDate
+                                                        ? new Intl.DateTimeFormat('en-IN', {
+                                                            day: '2-digit',
+                                                            month: 'short',
+                                                            year: 'numeric'
+                                                        }).format(new Date(endDate))
+                                                        : '--'}
                                                 </p>
+
                                             </div>
                                             <div className="flex gap-2">
                                                 <button

@@ -77,7 +77,7 @@ import Navigation from '@components/layout/vertical/Navigation'
 import Header from '@components/layout/horizontal/Header'
 import VerticalFooter from '@components/layout/vertical/Footer'
 import HorizontalFooter from '@components/layout/horizontal/Footer'
-import Customizer from '@core/components/customizer'
+// import Customizer from '@core/components/customizer'
 import ScrollToTop from '@core/components/scroll-to-top'
 import { i18n } from '@configs/i18n'
 import { getSystemMode } from '@core/utils/serverHelpers'
@@ -124,7 +124,7 @@ const Layout = async ({ children }: DashboardLayoutProps) => {
           <i className='ri-arrow-up-line' />
         </Button>
       </ScrollToTop>
-      <Customizer dir={direction} />
+      {/* <Customizer dir={direction} /> */}
     </Providers>
   )
 }

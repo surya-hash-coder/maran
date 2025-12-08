@@ -1,9 +1,8 @@
 "use client"
 import AddCustomerModal from '@/components/dashboard/booking/customermodal';
 import EditCustomerModal from '@/components/dashboard/booking/editmodal';
-import { TransparentLoader } from '@/components/transparent';
-import { XMarkIcon } from '@heroicons/react/24/outline';
-import { PlusIcon } from 'lucide-react';
+import { TransparentLoader } from '@/components/transparent'
+import { PlusIcon, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useState } from 'react';
@@ -107,7 +106,7 @@ export default function CustomersPage() {
                                 className="bg-gray-200 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-300 transition flex items-center gap-1"
                                 title="Reset filter"
                             >
-                                <XMarkIcon className="h-5 w-5" />
+                                <X className="h-5 w-5" />
                                 <span className="sr-only md:not-sr-only">Reset</span>
                             </button>
                         )}

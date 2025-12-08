@@ -599,10 +599,10 @@ export default function AddUserPage() {
                                                 <span className="text-sm font-medium">Edit</span>
                                             </button>
 
-                                            <button className="flex items-center gap-1 text-gray-500 hover:text-gray-700 transition-colors px-3 py-1 rounded-lg hover:bg-gray-50">
+                                            {/* <button className="flex items-center gap-1 text-gray-500 hover:text-gray-700 transition-colors px-3 py-1 rounded-lg hover:bg-gray-50">
                                                 <FiEye className="text-sm" />
                                                 <span className="text-sm font-medium">View</span>
-                                            </button>
+                                            </button> */}
                                         </div>
                                     </div>
                                 </div>
