@@ -64,15 +64,15 @@ export default function BookingPage() {
   const [bookinglist, setbookinglist] = useState([])
   const [currentRoomIndex, setCurrentRoomIndex] = useState(null)
   const [isAdvance, setIsAdvance] = useState(false)
-  const [isAdvance1, setIsAdvance1] = useState(false)
-  const [advanceamount1, setAdvanceAmount1] = useState('')
+  // const [isAdvance1, setIsAdvance1] = useState(false)
+  // const [advanceamount1, setAdvanceAmount1] = useState('')
   const [searchResults, setSearchResults] = useState([])
   const [request, setRequest] = useState(0)
   const [requestDetail, setRequestDetail] = useState([])
   const [selectedCustomer, setSelectedCustomer] = useState(null)
   const [inputErrors, setInputErrors] = useState([])
   const [advancePaymentMethod, setAdvancePaymentMethod] = useState('')
-  const [advancePaymentMethod1, setAdvancePaymentMethod1] = useState('')
+  const [existingPayments, setExistingPayments] = useState([])
   const [ready, setReady] = useState(false)
   const [advanceamount, setAdvanceAmount] = useState('')
   const [showCamera, setShowCamera] = useState(false)
@@ -89,29 +89,62 @@ export default function BookingPage() {
         ? Number(room.acPrice)
         : Number(room.nonAcPrice)
     const extra = room.extraBed ? Number(room.extraBedPrice || 0) : 0
-    return sum + (base + extra) * stay // Multiply by stayDays
+    return sum + (base + extra) * stay
   }, 0)
+
+  // Calculate tax
+  const taxAmount = includeTax ? totalRoomPrice * (parseFloat(taxper) / 100) : 0
+
+  // Gross total (before any payments)
+  const grossTotal = totalRoomPrice + taxAmount
+
+  // Calculate total already paid from existing payments
+  const totalExistingPayments = existingPayments.reduce((sum, payment) => sum + payment.amount, 0)
+
+  // Calculate remaining balance AFTER existing payments
+  const remainingBalance = Math.max(0, grossTotal - totalExistingPayments)
+
+  // Calculate final amount due AFTER new advance (if entered)
+  const newAdvanceAmount = isAdvance ? parseFloat(advanceamount) || 0 : 0
+  const finalAmountDue = Math.max(0, remainingBalance - newAdvanceAmount)
+  // Add this state at the top of your component
+
+  // Calculate total existing advance paid
+  const totalExistingAdvance = existingPayments.reduce(
+    (sum, payment) => sum + (payment.isAdvance ? payment.amount : 0),
+    0
+  )
+  // const taxableAmount = selectedRooms.reduce((sum, room) => {
+  //   const base = isonline
+  //     ? room.acSelected
+  //       ? Number(room.online_acPrice)
+  //       : Number(room.online_nonAcPrice)
+  //     : room.acSelected
+  //       ? Number(room.acPrice)
+  //       : Number(room.nonAcPrice)
+  //   const extra = room.extraBed ? Number(room.extraBedPrice || 0) : 0
+  //   return sum + (base + extra) * stay // Multiply by stayDays
+  // }, 0)
+
+  // const taxAmount = includeTax ? taxableAmount * (parseFloat(taxper) / 100) : 0
+  // const grossTotal = totalRoomPrice + taxAmount
+
+  // // Calculate total existing payments (including non-advance)
+  // const totalExistingPayments = existingPayments.reduce((sum, payment) => sum + payment.amount, 0)
+
+  // // Update your grand total calculation
+  // const grandTotal = Math.max(0, totalRoomPrice + taxAmount - totalExistingPayments)
+
+  // // Or if you want to only deduct advance payments:
+  // const grandTotalAfterAdvance = Math.max(0, totalRoomPrice + taxAmount - totalExistingAdvance)
   const getDateTimeString = (date, time) => {
     const [hours, minutes] = time.split(':')
     const newDate = new Date(date)
     newDate.setHours(parseInt(hours), parseInt(minutes), 0, 0)
     return newDate.toISOString()
   }
-  const taxableAmount = selectedRooms.reduce((sum, room) => {
-    const base = isonline
-      ? room.acSelected
-        ? Number(room.online_acPrice)
-        : Number(room.online_nonAcPrice)
-      : room.acSelected
-        ? Number(room.acPrice)
-        : Number(room.nonAcPrice)
-    const extra = room.extraBed ? Number(room.extraBedPrice || 0) : 0
-    return sum + (base + extra) * stay // Multiply by stayDays
-  }, 0)
 
-  const taxAmount = includeTax ? taxableAmount * (parseFloat(taxper) / 100) : 0
-  const grossTotal = totalRoomPrice + taxAmount
-  const grandTotal = grossTotal - (isAdvance1 ? advanceamount1 : 0)
+  // const grandTotal = grossTotal - (isAdvance1 ? advanceamount1 : 0)
 
   useEffect(() => {
     const booking = bookingData ? JSON.parse(bookingData) : null
@@ -121,6 +154,7 @@ export default function BookingPage() {
           const resp = await fetch(`/api/request-booking/detail?id=${booking}`)
           if (!resp.ok) throw new Error('Failed to fetch booking')
           const data = await resp.json()
+
           console.log('request booking', data.id)
           setbookid(data.id)
           setrequestbookid(data.id)
@@ -130,14 +164,16 @@ export default function BookingPage() {
           setcustomerid(data.customer.id || '')
           setcustomercompany(data.customer.companyName || '')
           setSelectedCustomer(data.customer || null)
-          setAdvanceAmount1(Number(data.payments[0].amount) || 0)
-          setAdvancePaymentMethod1(data.payments[0].method)
           setCheckInDate(new Date(data.date))
-          setIsAdvance1(data.isadvance)
-          // if (data.rooms) {
-          //   setSelectedRooms(data.rooms)
-          //   setExpandedRooms(new Array(data.rooms.length).fill(false))
-          // }
+
+          // FIX: Safely handle payments array
+          if (data.payments && Array.isArray(data.payments) && data.payments.length > 0) {
+            // Set all existing payments
+            setExistingPayments(data.payments)
+          } else {
+            // No existing payments
+            setExistingPayments([])
+          }
         } catch (error) {
           console.error('Error fetching booking details:', error)
         }
@@ -253,6 +289,7 @@ export default function BookingPage() {
 
         const response = await fetch(url)
         const data = await response.json()
+        console.log('request booking data with payments', data)
         setRequest(data.totalRooms)
         setRequestDetail(data.bookings)
         setrequestAvailability({
@@ -265,7 +302,10 @@ export default function BookingPage() {
             customerId: booking.customerId,
             customerName: booking.customerName,
             phoneNumber: booking.phoneNumber,
-            rooms: booking.rooms || []
+            rooms: booking.rooms || [],
+            payments: booking.payments || [], // Include payments
+            totalPaid: booking.totalPaid || 0,
+            hasPayments: booking.hasPayments || false
           }))
         })
       } catch (error) {
@@ -273,7 +313,6 @@ export default function BookingPage() {
       } finally {
         setisLoading(false)
       }
-      // Include current booking ID in the request if available
     }
 
     if (checkInDate) {
@@ -399,9 +438,23 @@ export default function BookingPage() {
         alert('Please type where the customer is arrived from')
         return
       }
-      if (isAdvance === true && advancePaymentMethod !== '0' && !selectedMethod) {
-        alert('Please Select the bank account for advance payment')
-        return
+      if (isAdvance) {
+        if (!advancePaymentMethod) {
+          alert('Please select a payment method for advance')
+          return
+        }
+        if (!advanceamount || parseFloat(advanceamount) <= 0) {
+          alert('Please enter a valid advance amount')
+          return
+        }
+        if (parseFloat(advanceamount) > remainingBalance) {
+          alert(`Advance amount cannot exceed remaining balance of ₹${remainingBalance.toFixed(2)}`)
+          return
+        }
+        if (advancePaymentMethod !== '0' && !selectedMethod) {
+          alert('Please select the bank account for advance payment')
+          return
+        }
       }
 
       // ==== 2. BUILD CHECK-IN AND CHECK-OUT DATES ====
@@ -528,9 +581,11 @@ export default function BookingPage() {
       setisLoading(false)
     }
   }
+
   const handleAcChange = (index, checked) => {
     setSelectedRooms(prev => prev.map((room, i) => (i === index ? { ...room, acSelected: checked } : room)))
   }
+
   const handleGuestChange = (index, field, value) => {
     const updatedRooms = [...selectedRooms]
     const room = updatedRooms[index]
@@ -570,6 +625,18 @@ export default function BookingPage() {
     setSelectedRooms(prev => prev.filter((_, i) => i !== index))
   }
 
+  const formatDateDMY = dateString => {
+    if (!dateString) return ''
+
+    const date = new Date(dateString)
+    if (isNaN(date.getTime())) return ''
+
+    const day = String(date.getDate()).padStart(2, '0')
+    const month = String(date.getMonth() + 1).padStart(2, '0')
+    const year = date.getFullYear()
+
+    return `${day}/${month}/${year}`
+  }
   const handleResetForm = () => {
     // Reset customer info
     setcustomerid('')
@@ -600,7 +667,7 @@ export default function BookingPage() {
 
   const handleBookingClick = booking => {
     if (selectedRequestBooking === booking.id) {
-      // Deselect if clicking the same booking
+      // Deselect
       setSelectedRequestBooking(null)
       setcustomerid('')
       setcustomername('')
@@ -608,6 +675,7 @@ export default function BookingPage() {
       setbookid('')
       setSelectedRooms([])
       setNumberOfRooms(0)
+      setExistingPayments([])
     } else {
       // Select the clicked booking
       setSelectedRequestBooking(booking.id)
@@ -616,6 +684,14 @@ export default function BookingPage() {
       setcustomerphone(booking.phoneNumber)
       setbookid(booking.id)
 
+      // FIX: Safely set existing payments
+      if (booking.payments && Array.isArray(booking.payments) && booking.payments.length > 0) {
+        setExistingPayments(booking.payments)
+      } else {
+        setExistingPayments([])
+      }
+
+      // Map rooms
       const bookingRooms = booking.rooms
         .map(roomNumber => {
           const roomObj = rooms.find(r => r.roomNumber === roomNumber)
@@ -636,6 +712,7 @@ export default function BookingPage() {
       setNumberOfRooms(booking.rooms.length)
     }
   }
+
   return (
     <Suspense fallback={<TransparentLoader />}>
       <div className='min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 px-6'>
@@ -1142,9 +1219,40 @@ export default function BookingPage() {
                 <div className='mt-8 border-t pt-6 bg-white shadow-lg rounded-xl p-6'>
                   <h3 className='text-xl font-semibold mb-4 text-gray-800'>Billing Summary</h3>
 
+                  {/* Show existing payments if any */}
+                  {existingPayments.length > 0 && (
+                    <div className='mb-6 p-4 bg-blue-50 rounded-lg border border-blue-200'>
+                      <h4 className='font-medium text-blue-800 mb-2'>Previous Payments</h4>
+                      <div className='space-y-2 text-sm'>
+                        {existingPayments.map((payment, index) => (
+                          <div key={payment.id || index} className='flex justify-between text-blue-700'>
+                            <span>
+                              {payment.methodName || 'Payment'}
+                              {payment.isAdvance ? ' (Advance)' : ''}
+                              {payment.date && ` - ${formatDateDMY(payment.date)}`}
+                              {payment.note && ` - ${payment.note}`}
+                            </span>
+                            <span className='font-medium'>₹{payment.amount.toFixed(2)}</span>
+                          </div>
+                        ))}
+                        <div className='flex justify-between font-medium text-blue-900 pt-2 border-t border-blue-300'>
+                          <span>Total Already Paid</span>
+                          <span>₹{totalExistingPayments.toFixed(2)}</span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Room-wise breakdown */}
                   <div className='space-y-4'>
                     {selectedRooms.map((room, index) => {
-                      const basePrice = room.acSelected ? Number(room.acPrice) : Number(room.nonAcPrice)
+                      const basePrice = isonline
+                        ? room.acSelected
+                          ? Number(room.online_acPrice)
+                          : Number(room.online_nonAcPrice)
+                        : room.acSelected
+                          ? Number(room.acPrice)
+                          : Number(room.nonAcPrice)
                       const extraBedPrice = room.extraBed ? Number(room.extraBedPrice || 0) : 0
                       const total = basePrice + extraBedPrice
 
@@ -1160,47 +1268,73 @@ export default function BookingPage() {
                     })}
                   </div>
 
-                  {/* Subtotal, Tax, Grand Total */}
-                  <div className='mt-6 border-t pt-4 text-sm text-gray-800 space-y-2'>
-                    <div className='mb-4'>
-                      <label className='flex items-center cursor-pointer'>
-                        <input
-                          type='checkbox'
-                          checked={includeTax}
-                          onChange={e => setIncludeTax(e.target.checked)}
-                          className='mr-2 h-4 w-4 text-indigo-600 rounded'
-                        />
-                        <span className='text-gray-700'>Include Tax ({taxper}%)</span>
-                      </label>
+                  {/* Tax checkbox */}
+                  <div className='mt-6 mb-4'>
+                    <label className='flex items-center cursor-pointer'>
+                      <input
+                        type='checkbox'
+                        checked={includeTax}
+                        onChange={e => setIncludeTax(e.target.checked)}
+                        className='mr-2 h-4 w-4 text-indigo-600 rounded'
+                      />
+                      <span className='text-gray-700'>Include Tax ({taxper}%)</span>
+                    </label>
+                  </div>
+
+                  {/* Summary calculations */}
+                  <div className='border-t pt-4 text-sm text-gray-800 space-y-2'>
+                    <div className='flex justify-between'>
+                      <span>Subtotal {stay > 1 ? `(${stay} days)` : '(1 day)'}</span>
+                      <span>₹{totalRoomPrice.toFixed(2)}</span>
                     </div>
 
-                    <div className='space-y-2'>
+                    {includeTax && (
                       <div className='flex justify-between'>
-                        <span>Subtotal {stay > 1 ? `(${stay} days)` : '(1 day)'}</span>
-                        <span>₹{totalRoomPrice.toFixed(2)}</span>
+                        <span>Tax ({taxper}%)</span>
+                        <span>₹{taxAmount.toFixed(2)}</span>
                       </div>
+                    )}
 
-                      {includeTax && (
-                        <div className='flex justify-between'>
-                          <span>Tax ({taxper}%)</span>
-                          <span>₹{taxAmount.toFixed(2)}</span>
-                        </div>
-                      )}
-
-                      {isAdvance1 && (
-                        <div className='flex justify-between text-green-700'>
-                          <span>Advance Paid ({advancePaymentMethod1})</span>
-                          <span>- ₹{advanceamount1.toFixed(2)}</span>
-                        </div>
-                      )}
-
-                      <div className='flex justify-between font-semibold text-base'>
-                        <span>Total Amount</span>
-                        <span>₹{grandTotal.toFixed(2)}</span>
-                      </div>
+                    <div className='flex justify-between font-medium text-lg pt-2 border-t'>
+                      <span>Gross Total</span>
+                      <span>₹{grossTotal.toFixed(2)}</span>
                     </div>
 
-                    {/* Advance Payment Checkbox */}
+                    {/* Show deduction if there are existing payments */}
+                    {totalExistingPayments > 0 && (
+                      <div className='flex justify-between text-green-700'>
+                        <span>Less: Already Paid</span>
+                        <span>- ₹{totalExistingPayments.toFixed(2)}</span>
+                      </div>
+                    )}
+
+                    {/* Remaining balance after existing payments */}
+                    <div className='flex justify-between font-semibold text-base pt-2 border-t'>
+                      <span>Remaining Balance</span>
+                      <span>₹{remainingBalance.toFixed(2)}</span>
+                    </div>
+
+                    {/* Show new advance payment if selected */}
+                    {/* {isAdvance && newAdvanceAmount > 0 && (
+                      <>
+                        <div className='flex justify-between text-blue-700 mt-2'>
+                          <span>
+                            Advance Payment Now (
+                            {paymentMethod.find(m => m.id.toString() === advancePaymentMethod)?.name || 'Payment'})
+                          </span>
+                          <span>- ₹{newAdvanceAmount.toFixed(2)}</span>
+                        </div>
+
+                        <div className='flex justify-between font-bold text-lg pt-2 border-t border-gray-400'>
+                          <span>Final Amount Due</span>
+                          <span>₹{finalAmountDue.toFixed(2)}</span>
+                        </div>
+                      </>
+                    )} */}
+                  </div>
+
+                  {/* Advance Payment Checkbox - Only show if there's remaining balance */}
+                  {remainingBalance > 0 && (
                     <div className='flex items-center gap-2 mt-4'>
                       <input
                         type='checkbox'
@@ -1210,113 +1344,106 @@ export default function BookingPage() {
                         onChange={e => setIsAdvance(e.target.checked)}
                       />
                       <label htmlFor='advance' className='text-sm font-medium'>
-                        Pay Advance
+                        Pay Advance Now
                       </label>
                     </div>
+                  )}
 
-                    {/* Advance Amount if selected */}
-                    {isAdvance && (
-                      <div className='space-y-4'>
-                        {/* Payment Method Dropdown */}
-                        <div className='flex items-center justify-between text-sm text-gray-700'>
-                          <label className='mb-1 font-medium'>Payment Method</label>
-                          <select
-                            value={advancePaymentMethod}
-                            onChange={e => {
-                              setAdvancePaymentMethod(e.target.value)
-                            }}
-                            className='w-full md:w-64 px-4 py-2 border border-gray-300 rounded-md bg-white shadow-sm focus:ring-2 focus:ring-[#C59F56] focus:border-[#C59F56]'
-                          >
-                            <option value='' disabled selected={!advancePaymentMethod}>
-                              Select Method
+                  {/* Additional Advance Amount if selected */}
+                  {isAdvance && remainingBalance > 0 && (
+                    <div className='space-y-4 mt-4'>
+                      {/* Payment Method Dropdown */}
+                      <div className='flex items-center justify-between text-sm text-gray-700'>
+                        <label className='mb-1 font-medium'>Payment Method</label>
+                        <select
+                          value={advancePaymentMethod}
+                          onChange={e => setAdvancePaymentMethod(e.target.value)}
+                          className='w-full md:w-64 px-4 py-2 border border-gray-300 rounded-md bg-white shadow-sm focus:ring-2 focus:ring-[#C59F56] focus:border-[#C59F56]'
+                        >
+                          <option value='' disabled>
+                            Select Method
+                          </option>
+                          {paymentMethod.map(method => (
+                            <option key={method.id} value={method.id}>
+                              {method.name}
                             </option>
-                            {paymentMethod.map(method => (
-                              <option key={method.id} value={method.id}>
-                                {method.name}
-                              </option>
-                            ))}
-                          </select>
+                          ))}
+                        </select>
+                      </div>
+
+                      {/* Advance Amount Input */}
+                      <div className='flex items-center justify-between text-sm text-gray-700'>
+                        <label className='mb-1 font-medium'>Advance Amount</label>
+                        <div className='flex items-center gap-2'>
+                          <span className='text-lg text-gray-700'>₹</span>
+                          <input
+                            type='number'
+                            min={0}
+                            max={remainingBalance} // FIX: Cap at actual remaining balance
+                            value={advanceamount}
+                            onChange={e => {
+                              const value = e.target.value
+                              const numValue = parseFloat(value) || 0
+
+                              if (numValue > remainingBalance) {
+                                // Auto-cap to remaining balance
+                                setAdvanceAmount(remainingBalance.toString())
+                                toast.warning(`Advance amount capped to ₹${remainingBalance.toFixed(2)}`)
+                              } else {
+                                setAdvanceAmount(value)
+                              }
+                            }}
+                            className='w-full md:w-64 px-4 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-2 focus:ring-[#C59F56] focus:border-[#C59F56]'
+                            placeholder='Enter amount'
+                          />
                         </div>
+                      </div>
 
-                        {/* Advance Amount Input */}
-                        <div className='flex items-center justify-between text-sm text-gray-700'>
-                          <label className='mb-1 font-medium'>Advance Amount</label>
-                          <div className='flex items-center gap-2'>
-                            <span className='text-lg text-gray-700'>₹</span>
+                      {/* Bank details for non-cash payments */}
+                      {advancePaymentMethod && advancePaymentMethod !== '0' && (
+                        <>
+                          <div className='flex items-center justify-between text-sm text-gray-700'>
+                            <label className='mb-1 font-medium'>
+                              {advancePaymentMethod === '1' ? 'Transaction Number' : 'Transaction ID'}
+                            </label>
                             <input
-                              type='number'
-                              min={0}
-                              max={grandTotal}
-                              value={advanceamount}
-                              onChange={e => {
-                                const value = e.target.value
-                                const numValue = parseFloat(value) || 0
-
-                                if (numValue > grandTotal) {
-                                  // Auto-cap to grand total
-                                  setAdvanceAmount(grandTotal.toString())
-
-                                  // Optional: Show a brief warning toast
-                                  toast.warning(`Advance amount capped to ₹${grandTotal.toFixed(2)}`)
-                                } else {
-                                  setAdvanceAmount(value)
-                                }
-                              }}
+                              type='text'
+                              value={advancePaymentReference}
+                              onChange={e => setAdvancePaymentReference(e.target.value)}
                               className='w-full md:w-64 px-4 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-2 focus:ring-[#C59F56] focus:border-[#C59F56]'
-                              placeholder='Enter amount'
+                              placeholder={
+                                advancePaymentMethod === '1' ? 'Enter transaction number' : 'Enter transaction ID'
+                              }
                             />
                           </div>
-                        </div>
-
-                        {/* Optional Reference Field */}
-                        {advancePaymentMethod && advancePaymentMethod !== '0' && (
-                          <>
-                            <div className='flex items-center justify-between  text-sm text-gray-700'>
-                              <label className='mb-1 font-medium'>
-                                {advancePaymentMethod === 'CARD' ? 'Transaction number' : 'Transaction ID'}
-                              </label>
-                              <input
-                                type='text'
-                                value={advancePaymentReference}
-                                onChange={e => setAdvancePaymentReference(e.target.value)}
-                                className='w-full md:w-64 px-4 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-2 focus:ring-[#C59F56] focus:border-[#C59F56]'
-                                placeholder={
-                                  advancePaymentMethod === 'CARD' ? 'Enter Transaction number' : 'Enter transaction ID'
-                                }
-                              />
-                            </div>
-                            <div className='flex items-center justify-between  text-sm text-gray-700'>
-                              <label className='mb-1 font-medium'>Bank Account</label>
-                              <select
-                                value={selectedMethod}
-                                onChange={e => {
-                                  setSelectedMethod(e.target.value)
-                                }}
-                                className='w-full md:w-64 px-4 py-2 border border-gray-300 rounded-md bg-white shadow-sm focus:ring-2 focus:ring-[#C59F56] focus:border-[#C59F56]'
-                              >
-                                <option value='' disabled selected={!selectedMethod}>
-                                  Select Method
+                          <div className='flex items-center justify-between text-sm text-gray-700'>
+                            <label className='mb-1 font-medium'>Bank Account</label>
+                            <select
+                              value={selectedMethod}
+                              onChange={e => setSelectedMethod(e.target.value)}
+                              className='w-full md:w-64 px-4 py-2 border border-gray-300 rounded-md bg-white shadow-sm focus:ring-2 focus:ring-[#C59F56] focus:border-[#C59F56]'
+                            >
+                              <option value='' disabled>
+                                Select Bank Account
+                              </option>
+                              {paymentMethods.map(method => (
+                                <option key={method.id} value={method.id}>
+                                  {method.name}
                                 </option>
-                                {paymentMethods.map(method => (
-                                  <option key={method.id} value={method.id}>
-                                    {method.name}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-                          </>
-                        )}
-                      </div>
-                    )}
-                  </div>
+                              ))}
+                            </select>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
+
                   <div className='mt-6'>
                     <button
-                      onClick={e => {
-                        handleSubmit1(e)
-                      }}
+                      onClick={e => handleSubmit1(e)}
                       className='w-full bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 transition'
                     >
-                      Book Now
+                      {existingPayments.length > 0 ? 'Complete Booking' : 'Book Now'}
                     </button>
                   </div>
                 </div>
