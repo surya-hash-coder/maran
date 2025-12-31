@@ -177,6 +177,7 @@ export async function POST(req: NextRequest) {
       phoneNumber,
       customerName,
       checkIn,
+      is_mmt,
       numberOfRooms,
       selectedRooms, // Array of { roomId, isAc, price }
       isadvance,
@@ -241,6 +242,7 @@ export async function POST(req: NextRequest) {
         type: false,
         bookingstatus: 2, // Pending / advance
         bookingref: '',
+        is_mmt: is_mmt,
         date: checkInDate,
         rooms: numberOfRooms,
         isadvance

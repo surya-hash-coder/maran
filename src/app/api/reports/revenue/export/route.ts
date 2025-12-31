@@ -245,7 +245,7 @@ function processBookingData(bookings: any[], expenses: any[] = []) {
     // Process bookings with better null handling
     processedData.bookings = bookings.map((booking, index) => {
       try {
-        console.log(`Processing booking ${index + 1}/${bookings.length}:`, booking.id)
+        // console.log(`Processing booking ${index + 1}/${bookings.length}:`, booking.id)
 
         const totalAmount = booking.bill?.totalAmount || 0
         const totalPaid = (booking.payments || []).reduce((sum: number, payment: any) => {
@@ -256,6 +256,8 @@ function processBookingData(bookings: any[], expenses: any[] = []) {
           id: booking.id,
           bookingRef: booking.bookingref || 'N/A',
           date: booking.date,
+          is_mmt: booking.is_mmt,
+          is_online: booking.isonline,
           customerName: booking.customer?.name || 'N/A',
           customerPhone: booking.customer?.phone || 'N/A',
           customerId: booking.customerId || null,

@@ -49,7 +49,13 @@ export async function POST(request: NextRequest) {
       }, 0)
 
       isTaxBill = totalTax > 0
-      const prefixName = isTaxBill ? 'tax' : 'non_tax'
+      let prefixName: string
+
+      if (booking.is_mmt) {
+        prefixName = 'makemytrip'
+      } else {
+        prefixName = isTaxBill ? 'tax' : 'non_tax'
+      }
       const invoicePrefix = await prisma.invoiceprefix.findFirst({
         where: {
           name: prefixName,
@@ -141,7 +147,8 @@ export async function POST(request: NextRequest) {
           istax: isTaxBill,
           taxAmount: totalTaxAmount,
           is_igst: isIGST,
-          serviceAmount
+          serviceAmount,
+          is_mmt: booking.is_mmt
         }
       })
       billCreated = true

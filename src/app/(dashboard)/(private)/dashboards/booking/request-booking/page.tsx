@@ -51,11 +51,11 @@ export default function RequestBookingPage() {
     const [phoneNumber, setPhoneNumber] = useState('');
     const [selectedRooms, setSelectedRooms] = useState<number[]>([]);
     const [customerName, setCustomerName] = useState('');
+    const [bookingSource, setBookingSource] = useState('');
     const [date, setDate] = useState('');
     const [numberOfRooms, setNumberOfRooms] = useState(1);
     const [bookings, setBookings] = useState<Booking[]>([]);
     const [loading, setLoading] = useState(false);
-    const [isMakeMyTrip, setIsMakeMyTrip] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [customerSuggestions, setCustomerSuggestions] = useState<Customer[]>([]);
     const [showSuggestions, setShowSuggestions] = useState(false);
@@ -335,7 +335,7 @@ export default function RequestBookingPage() {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!isMakeMyTrip && !phoneNumber) {
+        if (!bookingSource && !phoneNumber) {
             alert('Please fill the phone number');
             return;
         }
@@ -377,6 +377,7 @@ export default function RequestBookingPage() {
                 body: JSON.stringify({
                     phoneNumber,
                     customerName,
+                    is_mmt: bookingSource === 'makemytrip' ? true : false,
                     checkIn,
                     numberOfRooms,
                     selectedRooms: selectedRoomDetails, // Send selected room details
@@ -452,7 +453,7 @@ export default function RequestBookingPage() {
         setNumberOfRooms(1);
         setShowSuggestions(false);
         setCustomerSuggestions([]);
-        setIsMakeMyTrip(false);
+        setBookingSource("");
 
         // Room selection
         setSelectedRooms([]);
@@ -533,32 +534,66 @@ export default function RequestBookingPage() {
                                 <section className="p-4 bg-gray-50 rounded-lg border">
                                     <h3 className="text-lg font-semibold mb-4 text-gray-800">1️⃣ Customer Information</h3>
 
-                                    {/* MakeMyTrip Checkbox */}
-                                    <div className="flex items-center gap-2 mb-4">
-                                        <input
-                                            type="checkbox"
-                                            id="makemytrip"
-                                            className="form-checkbox h-4 w-4 text-indigo-600"
-                                            checked={isMakeMyTrip}
-                                            onChange={(e) => setIsMakeMyTrip(e.target.checked)}
-                                        />
-                                        <label htmlFor="makemytrip" className="text-sm font-medium text-gray-700">
-                                            Booking from MakeMyTrip
+                                    {/* Booking Source Radio Buttons */}
+                                    <div className="mb-4">
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                                            Booking Source
                                         </label>
+                                        <div className="flex flex-wrap gap-4">
+                                            {/* MakeMyTrip Radio */}
+                                            <div className="flex items-center gap-2">
+                                                <input
+                                                    type="radio"
+                                                    id="makemytrip"
+                                                    name="bookingSource"
+                                                    className="form-radio h-4 w-4 text-indigo-600"
+                                                    checked={bookingSource === 'makemytrip'}
+                                                    onClick={() =>
+                                                        setBookingSource(prev =>
+                                                            prev === 'makemytrip' ? '' : 'makemytrip'
+                                                        )
+                                                    }
+                                                />
+
+                                                <label htmlFor="makemytrip" className="text-sm font-medium text-gray-700">
+                                                    Booking from MakeMyTrip
+                                                </label>
+                                            </div>
+
+                                            {/* Booking.com Radio */}
+                                            <div className="flex items-center gap-2">
+                                                <input
+                                                    type="radio"
+                                                    id="bookingcom"
+                                                    name="bookingSource"
+                                                    className="form-radio h-4 w-4 text-indigo-600"
+                                                    checked={bookingSource === 'bookingcom'}
+                                                    onClick={() =>
+                                                        setBookingSource(prev =>
+                                                            prev === 'bookingcom' ? '' : 'bookingcom'
+                                                        )
+                                                    }
+                                                />
+
+                                                <label htmlFor="bookingcom" className="text-sm font-medium text-gray-700">
+                                                    Booking from booking.com
+                                                </label>
+                                            </div>
+                                        </div>
                                     </div>
 
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         {/* Phone */}
                                         <div className="relative">
                                             <label className="block text-sm font-medium text-gray-700 mb-1">
-                                                Phone Number {!isMakeMyTrip && <span className="text-red-500">*</span>}
+                                                Phone Number {!['makemytrip', 'bookingcom'].includes(bookingSource) && <span className="text-red-500">*</span>}
                                             </label>
                                             <input
                                                 type="text"
                                                 value={phoneNumber}
                                                 onChange={handlePhoneChange}
                                                 className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-400"
-                                                required={!isMakeMyTrip}
+                                                required={!['makemytrip', 'bookingcom'].includes(bookingSource)}
                                             />
                                             {showSuggestions && (
                                                 <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-md shadow-lg max-h-60 overflow-auto">

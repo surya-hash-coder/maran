@@ -721,6 +721,7 @@ export default function BillingTable() {
                                 <thead className="bg-blue-100/75 border-b border-blue-200">
                                     <tr>
                                         {[
+                                            'S.No',
                                             'Invoice ID',
                                             'Invoice Date',
                                             'Check-In',
@@ -742,7 +743,7 @@ export default function BillingTable() {
                                 <tbody className="bg-white divide-y divide-gray-200">
                                     {bookings.length === 0 ? (
                                         <tr>
-                                            <td colSpan={7} className="px-6 py-12 text-center">
+                                            <td colSpan={8} className="px-6 py-12 text-center">
                                                 <div className="flex flex-col items-center justify-center text-gray-500">
                                                     <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4">
                                                         <FaFileInvoice className="w-8 h-8 text-gray-400" />
@@ -760,6 +761,9 @@ export default function BillingTable() {
                                                     className={`hover:bg-gray-50 transition-colors ${index % 2 === 0 ? 'bg-white' : 'bg-blue-50/40'
                                                         }`}
                                                 >
+                                                    <td className="px-2 py-4 whitespace-nowrap border text-center text-sm font-medium text-gray-700">
+                                                        {(currentPage - 1) * 10 + index + 1}
+                                                    </td>
                                                     {/* Booking ID with dropdown */}
                                                     <td className="px-6 py-4 whitespace-nowrap border relative">
                                                         <div className="flex items-center justify-center gap-2">
@@ -774,7 +778,11 @@ export default function BillingTable() {
                                                                         }`}
                                                                 />
                                                             </button>
-
+                                                            {booking.is_mmt && (
+                                                                <span className="mt-1 text-xs text-yellow-700 font-semibold">
+                                                                    MakeMyTrip
+                                                                </span>
+                                                            )}
                                                             {dropdownState.id === booking.id && (
                                                                 <div
                                                                     className="fixed z-50 bg-white rounded-lg shadow-xl border border-gray-200 py-1 w-56 dropdown-menu"
@@ -822,27 +830,49 @@ export default function BillingTable() {
                                                                         <button
                                                                             onClick={(e) => {
                                                                                 e.stopPropagation();
+                                                                                if (booking.is_mmt) return;
                                                                                 handlePdf(booking.id);
                                                                                 setDropdownState({ id: null, x: 0, y: 0 });
                                                                             }}
-                                                                            className="flex items-center w-full px-4 py-3 text-sm text-gray-700 hover:bg-green-50 hover:text-green-600 transition-colors duration-150 group"
+                                                                            disabled={booking.is_mmt}
+                                                                            className={`flex items-center w-full px-4 py-3 text-sm transition-colors duration-150 group
+    ${booking.is_mmt
+                                                                                    ? 'text-gray-400 cursor-not-allowed bg-gray-50'
+                                                                                    : 'text-gray-700 hover:bg-green-50 hover:text-green-600'
+                                                                                }`}
                                                                         >
-                                                                            <Download className="w-4 h-4 mr-3 text-green-500 group-hover:text-green-600" />
+                                                                            <Download
+                                                                                className={`w-4 h-4 mr-3
+      ${booking.is_mmt ? 'text-gray-400' : 'text-green-500 group-hover:text-green-600'}
+    `}
+                                                                            />
                                                                             <span>Download Invoice</span>
                                                                         </button>
+
 
                                                                         {/* Print Invoice */}
                                                                         <button
                                                                             onClick={(e) => {
                                                                                 e.stopPropagation();
+                                                                                if (booking.is_mmt) return;
                                                                                 handlePrint(booking.id);
                                                                                 setDropdownState({ id: null, x: 0, y: 0 });
                                                                             }}
-                                                                            className="flex items-center w-full px-4 py-3 text-sm text-gray-700 hover:bg-orange-50 hover:text-orange-600 transition-colors duration-150 group"
+                                                                            disabled={booking.is_mmt}
+                                                                            className={`flex items-center w-full px-4 py-3 text-sm transition-colors duration-150 group
+    ${booking.is_mmt
+                                                                                    ? 'text-gray-400 cursor-not-allowed bg-gray-50'
+                                                                                    : 'text-gray-700 hover:bg-orange-50 hover:text-orange-600'
+                                                                                }`}
                                                                         >
-                                                                            <Printer className="w-4 h-4 mr-3 text-orange-500 group-hover:text-orange-600" />
+                                                                            <Printer
+                                                                                className={`w-4 h-4 mr-3
+      ${booking.is_mmt ? 'text-gray-400' : 'text-orange-500 group-hover:text-orange-600'}
+    `}
+                                                                            />
                                                                             <span>Print Invoice</span>
                                                                         </button>
+
 
                                                                         {/* Edit Invoice */}
                                                                         {user?.role !== 'STAFF' && user?.role !== 'MANAGER' ? (

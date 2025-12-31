@@ -457,7 +457,7 @@ export default function CheckoutPage() {
                         )}
 
                         {/* Room tax if applicable */}
-                        {room.tax && room.tax > 0 && (
+                        {room.tax !== undefined && room.tax !== null && Number(room.tax) > 0 && (
                           <div className='flex justify-between py-2 pl-4'>
                             <span className='text-gray-600'>Tax (Room {room.roomNumber}):</span>
                             <span className='font-medium'>{formatCurrency(room.tax)}</span>

@@ -246,6 +246,7 @@ export async function GET(req: Request) {
           id: true,
           bookingref: true,
           createdAt: true,
+          is_mmt: true,
           isonline: true,
           payments: {
             select: { id: true, amount: true, method: true, date: true }
@@ -295,6 +296,7 @@ export async function GET(req: Request) {
       return {
         id: b.id,
         bookingref: b.bookingref,
+        is_mmt: b.is_mmt,
         isonline: b.isonline,
         invoiceref: b.bill?.invoiceId,
         checkIn: firstCheckIn,

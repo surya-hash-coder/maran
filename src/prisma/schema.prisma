@@ -43,6 +43,7 @@ model booking {
   bookingTypeId      Int
   type               Boolean           @default(true)
   isadvance          Boolean           @default(false)
+  is_mmt             Boolean?          @default(false)
   bookingReferenceId Int?
   purposeOfVisitId   Int?
   bookingstatus      Int
@@ -70,6 +71,7 @@ model bill {
   bookingId     Int       @unique
   istax         Boolean   @default(true)
   is_igst       Boolean?  @default(false)
+  is_mmt        Boolean?  @default(false)
   booking       booking   @relation("BookingBill", fields: [bookingId], references: [id])
   totalAmount   Decimal   @db.Decimal(10, 2)
   taxAmount     Decimal?  @db.Decimal(10, 2)

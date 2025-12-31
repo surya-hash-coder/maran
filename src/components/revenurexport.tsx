@@ -39,6 +39,8 @@ interface BookingData {
         customerName: string
         customerPhone: string
         bookingType: string
+        is_mmt: boolean
+        is_online: boolean
         roomsCount: number
         rooms: Array<{
             roomNumber: string
@@ -111,6 +113,7 @@ export default function RevenueExport({ startDate, endDate, customerid, roomid, 
             }
 
             const result = await response.json();
+            console.log('result for export ', result.data)
             setReportData(result.data);
             setIsDataModalOpen(true);
         } catch (error) {
@@ -529,6 +532,8 @@ export default function RevenueExport({ startDate, endDate, customerid, roomid, 
                                                                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
                                                                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Customer</th>
                                                                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Rooms</th>
+                                                                {/* NEW COLUMN */}
+                                                                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Booking Type</th>
                                                                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Amount</th>
                                                                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Paid</th>
                                                                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Balance</th>
@@ -536,61 +541,82 @@ export default function RevenueExport({ startDate, endDate, customerid, roomid, 
                                                         </thead>
 
                                                         <tbody className="bg-white divide-y divide-gray-200">
-                                                            {reportData.bookings.map((booking, index) => (
-                                                                <tr
-                                                                    key={booking.id}
-                                                                    className={index % 2 === 0 ? "bg-white" : "bg-gray-50"}
-                                                                >
-                                                                    {/* Serial Number */}
-                                                                    <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">
-                                                                        {index + 1}
-                                                                    </td>
+                                                            {reportData.bookings.map((booking, index) => {
+                                                                // Determine booking type based on flags
+                                                                let bookingType = "Direct";
+                                                                if (booking.is_mmt) {
+                                                                    bookingType = "MakeMyTrip";
+                                                                } else if (booking.is_online) {
+                                                                    bookingType = "Online";
+                                                                }
 
-                                                                    {/* Booking Ref */}
-                                                                    <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">
-                                                                        {booking.bookingRef}
-                                                                    </td>
+                                                                return (
+                                                                    <tr
+                                                                        key={booking.id}
+                                                                        className={index % 2 === 0 ? "bg-white" : "bg-gray-50"}
+                                                                    >
+                                                                        {/* Serial Number */}
+                                                                        <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">
+                                                                            {index + 1}
+                                                                        </td>
 
-                                                                    {/* Formatted Date */}
-                                                                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-700">
-                                                                        {booking.date
-                                                                            ? new Date(booking.date).toLocaleDateString("en-IN", {
-                                                                                day: "2-digit",
-                                                                                month: "short",
-                                                                                year: "numeric",
-                                                                            })
-                                                                            : "N/A"}
-                                                                    </td>
+                                                                        {/* Booking Ref */}
+                                                                        <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">
+                                                                            {booking.bookingRef}
+                                                                        </td>
 
-                                                                    {/* Customer */}
-                                                                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
-                                                                        {booking.customerName}
-                                                                    </td>
+                                                                        {/* Formatted Date */}
+                                                                        <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-700">
+                                                                            {booking.date
+                                                                                ? new Date(booking.date).toLocaleDateString("en-IN", {
+                                                                                    day: "2-digit",
+                                                                                    month: "short",
+                                                                                    year: "numeric",
+                                                                                })
+                                                                                : "N/A"}
+                                                                        </td>
 
-                                                                    {/* Rooms */}
-                                                                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
-                                                                        {booking.roomsCount}
-                                                                    </td>
+                                                                        {/* Customer */}
+                                                                        <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
+                                                                            {booking.customerName}
+                                                                        </td>
 
-                                                                    {/* Total Amount */}
-                                                                    <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">
-                                                                        ₹{(booking.totalAmount || 0).toLocaleString("en-IN")}
-                                                                    </td>
+                                                                        {/* Rooms */}
+                                                                        <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
+                                                                            {booking.roomsCount}
+                                                                        </td>
 
-                                                                    {/* Paid */}
-                                                                    <td className="px-4 py-3 whitespace-nowrap text-sm text-green-600">
-                                                                        ₹{(booking.totalPaid || 0).toLocaleString("en-IN")}
-                                                                    </td>
+                                                                        {/* NEW: Booking Type */}
+                                                                        <td className="px-4 py-3 whitespace-nowrap text-sm">
+                                                                            <span className={`px-2 py-1 rounded-full text-xs font-medium ${bookingType === "MakeMyTrip"
+                                                                                ? "bg-blue-100 text-blue-800"
+                                                                                : bookingType === "Online"
+                                                                                    ? "bg-green-100 text-green-800"
+                                                                                    : "bg-gray-100 text-gray-800"
+                                                                                }`}>
+                                                                                {bookingType}
+                                                                            </span>
+                                                                        </td>
 
-                                                                    {/* Balance */}
-                                                                    <td className="px-4 py-3 whitespace-nowrap text-sm text-red-600">
-                                                                        ₹{(booking.balance || 0).toLocaleString("en-IN")}
-                                                                    </td>
-                                                                </tr>
-                                                            ))}
+                                                                        {/* Total Amount */}
+                                                                        <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">
+                                                                            ₹{(booking.totalAmount || 0).toLocaleString("en-IN")}
+                                                                        </td>
+
+                                                                        {/* Paid */}
+                                                                        <td className="px-4 py-3 whitespace-nowrap text-sm text-green-600">
+                                                                            ₹{(booking.totalPaid || 0).toLocaleString("en-IN")}
+                                                                        </td>
+
+                                                                        {/* Balance */}
+                                                                        <td className="px-4 py-3 whitespace-nowrap text-sm text-red-600">
+                                                                            ₹{(booking.balance || 0).toLocaleString("en-IN")}
+                                                                        </td>
+                                                                    </tr>
+                                                                );
+                                                            })}
                                                         </tbody>
                                                     </table>
-
                                                 </div>
                                             </div>
                                             {/* Expense table*/}
