@@ -7,7 +7,7 @@ import { toast } from 'react-toastify';
 import DeleteButtonWithModal from '@/components/deletemodal';
 import BookingDetailsModal from '@/components/advancebookingmodal';
 import DeleteBookingModal from '@/components/deletemodal';
-import { EditBookingModal } from '@/components/editadvancebook';
+import { EditAdvanceBookingModal } from '@/components/editadvancebook';
 import { TransparentLoader } from '@/components/transparent';
 import { format, parseISO } from 'date-fns';
 import { toZonedTime } from 'date-fns-tz';
@@ -29,7 +29,7 @@ type Customer = {
     phoneNumber: string;
 }
 
-type Booking = {
+type BaseBooking = {
     paymentTotal: string;
     id: number;
     phoneNumber: string;
@@ -42,6 +42,40 @@ type Booking = {
     bookingstatus: number;
     bookingref: string;
     isadvance: boolean;
+}; type BookedRoom = {
+    id: number | null;
+    roomId: number | null;
+    checkIn: string;
+    checkOut: string;
+    adults: number;
+    children: number;
+    extraBeds: number;
+    isAc: boolean;
+    bookedPrice: number;
+    room: Room | null;
+};
+type Room = {
+    id: number;
+    roomNumber: string;
+    acPrice: number;
+    online_acPrice: number;
+    online_nonAcPrice: number;
+    nonAcPrice: number;
+    type: { id: number; name: string };
+    floor: { id: number; name: string };
+};
+
+type BookingWithPayments = BaseBooking & {
+    isonline: boolean;
+    customerId: number;
+    arriveFrom?: string;
+    bookedRooms?: BookedRoom[];
+    payments?: {
+        amount: string;
+        method: number;
+        bankAccountId?: number;
+        transactionid?: string;
+    }[];
 };
 
 export default function RequestBookingPage() {
@@ -54,7 +88,7 @@ export default function RequestBookingPage() {
     const [bookingSource, setBookingSource] = useState('');
     const [date, setDate] = useState('');
     const [numberOfRooms, setNumberOfRooms] = useState(1);
-    const [bookings, setBookings] = useState<Booking[]>([]);
+    const [bookings, setBookings] = useState<BookingWithPayments[]>([]);
     const [loading, setLoading] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [customerSuggestions, setCustomerSuggestions] = useState<Customer[]>([]);
@@ -81,10 +115,10 @@ export default function RequestBookingPage() {
     const [currentBookingId, setCurrentBookingId] = useState<number | null>(null);
     const [isProcessing, setIsProcessing] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
-    const [editingBooking, setEditingBooking] = useState<Booking | null>(null);
+    const [selectedBooking, setSelectedBooking] = useState<BookingWithPayments | null>(null);
+    const [editingBooking, setEditingBooking] = useState<BookingWithPayments | null>(null);
     const [showRefundModal, setShowRefundModal] = useState(false);
-    const [selectedBookingForRefund, setSelectedBookingForRefund] = useState<Booking | null>(null);
+    const [selectedBookingForRefund, setSelectedBookingForRefund] = useState<BookingWithPayments | null>(null);
     const [refundmethod, setrefundmethod] = useState(0)
     const [refundtransaction, setrefundtransaction] = useState('')
     const [isProcessingRefund, setIsProcessingRefund] = useState(false);
@@ -100,7 +134,7 @@ export default function RequestBookingPage() {
         status: string
     }[]>([])
 
-    const openRefundModal = (booking: Booking) => {
+    const openRefundModal = (booking: BookingWithPayments) => {
         setSelectedBookingForRefund(booking);
         setShowRefundModal(true);
         setDropdownState({ id: null, x: 0, y: 0 });
@@ -1467,7 +1501,7 @@ export default function RequestBookingPage() {
                 />
             )}
             {editingBooking && (
-                <EditBookingModal
+                <EditAdvanceBookingModal
                     booking={editingBooking}
                     onClose={() => {
                         fetchBookings()
