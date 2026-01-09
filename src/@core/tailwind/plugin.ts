@@ -1,8 +1,8 @@
-import plugin from 'tailwindcss/plugin'
+const plugin = require('tailwindcss/plugin')
 
-export default plugin(function () {}, {
+module.exports = plugin(function () {}, {
   theme: {
-    borderColor: ({ theme }) => ({
+    borderColor: ({ theme }: any) => ({
       ...theme('colors'),
       DEFAULT: 'var(--border-color, currentColor)'
     }),
@@ -37,41 +37,12 @@ export default plugin(function () {}, {
       },
       colors: {
         primary: 'var(--primary-color)',
-        primaryLight: 'var(--mui-palette-primary-lightOpacity)',
-        primaryLighter: 'var(--mui-palette-primary-lighterOpacity)',
-        primaryDark: 'var(--mui-palette-primary-dark)',
         secondary: 'var(--mui-palette-secondary-main)',
         error: 'var(--mui-palette-error-main)',
-        errorLight: 'var(--mui-palette-error-lightOpacity)',
-        errorLighter: 'var(--mui-palette-error-lighterOpacity)',
         warning: 'var(--mui-palette-warning-main)',
-        info: 'var(--mui-palette-info-main)',
-        infoLight: 'var(--mui-palette-info-lightOpacity)',
-        infoLighter: 'var(--mui-palette-info-lighterOpacity)',
         success: 'var(--mui-palette-success-main)',
-        successLight: 'var(--mui-palette-success-lightOpacity)',
-        textPrimary: 'var(--mui-palette-text-primary)',
-        textSecondary: 'var(--mui-palette-text-secondary)',
-        textDisabled: 'var(--mui-palette-text-disabled)',
-        actionActive: 'var(--mui-palette-action-active)',
-        actionHover: 'var(--mui-palette-action-hover)',
-        actionSelected: 'var(--mui-palette-action-selected)',
-        actionFocus: 'var(--mui-palette-action-focus)',
         backgroundPaper: 'var(--mui-palette-background-paper)',
-        backgroundDefault: 'var(--mui-palette-background-default)',
-        track: 'var(--mui-palette-customColors-trackBg)',
-        backdrop: 'var(--backdrop-color)',
-        facebook: '#4267B2',
-        twitter: '#1DA1F2',
-        linkedin: '#007BB6',
-        googlePlus: '#DB4437'
-      },
-      zIndex: {
-        header: 'var(--header-z-index)',
-        footer: 'var(--footer-z-index)',
-        customizer: 'var(--customizer-z-index)',
-        search: 'var(--search-z-index)',
-        drawer: 'var(--drawer-z-index)'
+        backgroundDefault: 'var(--mui-palette-background-default)'
       }
     }
   }

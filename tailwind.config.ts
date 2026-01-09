@@ -1,8 +1,8 @@
 import tailwindcssLogical from 'tailwindcss-logical'
 import type { Config } from 'tailwindcss'
 
-import tailwindPlugin from './src/@core/tailwind/plugin'
-
+// import tailwindPlugin from './src/@core/tailwind/plugin'
+const tailwindPlugin = require('./src/@core/tailwind/plugin.ts')
 const config: Config = {
   content: ['./src/**/*.{js,ts,jsx,tsx,css}'],
   corePlugins: {
