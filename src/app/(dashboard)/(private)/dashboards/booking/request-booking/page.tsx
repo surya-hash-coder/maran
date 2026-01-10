@@ -4,7 +4,6 @@ import { useRouter } from 'next/navigation'
 import { Search, Calendar } from 'lucide-react';
 import { ChevronDownIcon, Eye, PlusCircle, Trash2, X, XCircle, Check, AlertTriangle, Edit, IndianRupee } from 'lucide-react';
 import { toast } from 'react-toastify';
-import DeleteButtonWithModal from '@/components/deletemodal';
 import BookingDetailsModal from '@/components/advancebookingmodal';
 import DeleteBookingModal from '@/components/deletemodal';
 import { EditAdvanceBookingModal } from '@/components/editadvancebook';
@@ -1206,18 +1205,41 @@ export default function RequestBookingPage() {
                                                             <button
                                                                 onClick={(e) => {
                                                                     e.stopPropagation();
-                                                                    if (user?.role !== 'ADMIN') {
-                                                                        toast.error('Only admin can Delete bookings.');
-                                                                        return
+
+                                                                    // Define non-deletable statuses
+                                                                    const nonDeletableStatuses = [0, 3]; // Checkout and Cancelled
+
+                                                                    // Check if booking status is non-deletable
+                                                                    if (nonDeletableStatuses.includes(booking.status)) {
+                                                                        const statusMessage = booking.status === 0
+                                                                            ? 'Checkout bookings cannot be deleted'
+                                                                            : 'Cancelled bookings cannot be deleted';
+                                                                        toast.error(statusMessage);
+                                                                        return;
                                                                     }
-                                                                    setShowDeleteModal(true)
-                                                                    setselectedid(booking.id)
+
+                                                                    // Check admin permission
+                                                                    if (user?.role !== 'ADMIN') {
+                                                                        toast.error('Only admin can delete bookings.');
+                                                                        return;
+                                                                    }
+
+                                                                    setShowDeleteModal(true);
+                                                                    setselectedid(booking.id);
                                                                     setDropdownState({ id: null, x: 0, y: 0 });
                                                                 }}
-                                                                className="flex items-center w-full px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors"
+                                                                className={`flex items-center w-full px-4 py-2 text-sm transition-colors ${[0, 3].includes(booking.status) || user?.role !== 'ADMIN'
+                                                                    ? 'text-gray-400 cursor-not-allowed'
+                                                                    : 'text-red-600 hover:bg-red-50'
+                                                                    }`}
+                                                                disabled={[0, 3].includes(booking.status) || user?.role !== 'ADMIN'}
                                                             >
-                                                                <Trash2 className="w-4 h-4 mr-2" />
+                                                                <Trash2 className={`w-4 h-4 mr-2 ${[0, 3].includes(booking.status) || user?.role !== 'ADMIN' ? 'opacity-50' : ''
+                                                                    }`} />
                                                                 <span>Delete</span>
+                                                                {[0, 3].includes(booking.status) && user?.role === 'ADMIN' && (
+                                                                    <span className="ml-2 text-xs text-gray-500">(Locked)</span>
+                                                                )}
                                                             </button>
                                                         </>
                                                     </div>
