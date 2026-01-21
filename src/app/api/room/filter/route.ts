@@ -285,8 +285,9 @@ export async function GET(request: Request) {
 
     const formattedRooms = allRooms.map(room => {
       const bookingInfo = occupiedMap.get(room.id)
-
+ console.log(room.roomNumber)
       if (bookingInfo) {
+        console.log(bookingInfo.checkIn > requestedMoment)
         const isBlocked = bookingInfo.checkIn > requestedMoment
         const status = isBlocked ? 'BLOCKED' : 'BOOKED'
         const isOverstaying = !bookingInfo.isCheckedOut && bookingInfo.checkOut < now
