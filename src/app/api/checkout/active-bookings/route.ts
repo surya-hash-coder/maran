@@ -1,10 +1,9 @@
 // app/api/checkout/active-bookings/route.ts
 import { NextRequest, NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
+import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 
-const prisma = new PrismaClient()
-
-export async function GET(request: NextRequest) {
+export const GET = withLogger(async (request: NextRequest) => {
   try {
     // Get active bookings with their rooms
     const activeBookings = await prisma.booking.findMany({
@@ -58,6 +57,6 @@ export async function GET(request: NextRequest) {
     })
   } catch (error) {
     console.error('Error fetching active bookings:', error)
-    return NextResponse.json({ success: false, error: 'Failed to fetch active bookings' }, { status: 500 })
+    throw error
   }
-}
+})

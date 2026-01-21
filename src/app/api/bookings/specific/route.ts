@@ -1,8 +1,9 @@
 // app/api/bookings/specific/route.ts
 import { prisma } from '@/libs/prisma'
-import { NextResponse } from 'next/server'
+import { withLogger } from '@/libs/withlogger'
+import { NextRequest, NextResponse } from 'next/server'
 
-export async function GET(req: Request) {
+export const GET = withLogger(async (req: NextRequest) => {
   try {
     const { searchParams } = new URL(req.url)
     const bookingId = searchParams.get('bookingId')
@@ -118,18 +119,9 @@ export async function GET(req: Request) {
     })
   } catch (error) {
     console.error('Error fetching specific booking:', error)
-    return NextResponse.json(
-      {
-        success: false,
-        message: 'Server error',
-        error: error instanceof Error ? error.message : 'Unknown error'
-      },
-      { status: 500 }
-    )
-  } finally {
-    await prisma.$disconnect()
+    throw error
   }
-}
+})
 
 function calculateStayedDays(checkIn: Date, checkOut: Date) {
   const diffMs = checkOut.getTime() - checkIn.getTime()
@@ -137,7 +129,7 @@ function calculateStayedDays(checkIn: Date, checkOut: Date) {
   return Math.max(days, 1)
 }
 
-export async function PUT(req: Request) {
+export const PUT = withLogger(async (req: NextRequest) => {
   try {
     const { searchParams } = new URL(req.url)
     const bookingId = Number(searchParams.get('bookingId'))
@@ -272,8 +264,6 @@ export async function PUT(req: Request) {
     return NextResponse.json({ success: true, message: 'Booking updated successfully', data: result })
   } catch (err: any) {
     console.error('Update Booking Error:', err.message)
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 })
-  } finally {
-    await prisma.$disconnect()
+    throw err
   }
-}
+})

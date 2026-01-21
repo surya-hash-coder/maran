@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/libs/prisma'
 import { z } from 'zod'
 import { sendSMS } from '@/utils/sendsms'
+import { withLogger } from '@/libs/withlogger'
 
 const paymentSchema = z.object({
   bookingId: z.number().int().positive(),
@@ -17,7 +18,7 @@ const paymentSchema = z.object({
   transact: z.string().optional()
 })
 
-export async function POST(request: NextRequest) {
+export const POST = withLogger(async (request: NextRequest) => {
   try {
     const body = await request.json()
     console.log('Request body:', body)
@@ -232,9 +233,6 @@ export async function POST(request: NextRequest) {
     })
   } catch (error: any) {
     console.error('Error:', error)
-    if (error instanceof z.ZodError) {
-      return NextResponse.json({ success: false, error: 'Invalid data', details: error.errors }, { status: 400 })
-    }
-    return NextResponse.json({ success: false, error: 'Server error', details: error.message }, { status: 500 })
+    throw error
   }
-}
+})

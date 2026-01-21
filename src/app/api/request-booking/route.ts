@@ -2,14 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { Prisma, PrismaClient } from '@prisma/client'
 import jwt from 'jsonwebtoken'
 import { sendSMS } from '@/utils/sendsms'
-const prisma = new PrismaClient({
-  log: [
-    { emit: 'event', level: 'query' },
-    { emit: 'stdout', level: 'info' },
-    { emit: 'stdout', level: 'warn' },
-    { emit: 'stdout', level: 'error' }
-  ]
-})
+import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 
 const DEFAULT_PAGE_SIZE = 10
 const JWT_SECRET = process.env.JWT_SECRET as string
@@ -22,7 +16,7 @@ function verifyToken(req: NextRequest) {
   return jwt.verify(token, JWT_SECRET) as { id: number; role: string }
 }
 
-export async function GET(req: NextRequest) {
+export const GET = withLogger(async (req: NextRequest) => {
   try {
     const { searchParams } = new URL(req.url)
     const page = parseInt(searchParams.get('page') || '1')
@@ -161,11 +155,11 @@ export async function GET(req: NextRequest) {
     )
   } catch (error) {
     console.error(error)
-    return NextResponse.json({ message: 'Error fetching bookings' }, { status: 500 })
+    throw error
   }
-}
+})
 
-export async function POST(req: NextRequest) {
+export const POST = withLogger(async (req: NextRequest) => {
   try {
     const user = verifyToken(req)
     if (!user) {
@@ -301,16 +295,11 @@ export async function POST(req: NextRequest) {
     )
   } catch (error) {
     console.error('Booking creation error:', error)
-    return NextResponse.json(
-      {
-        message: error instanceof Error ? error.message : 'Error creating booking'
-      },
-      { status: 500 }
-    )
+    throw error
   }
-}
+})
 
-export async function PATCH(request: NextRequest) {
+export const PATCH = withLogger(async (request: NextRequest) => {
   try {
     const body = await request.json()
     const bookingId = body.bookingId
@@ -347,24 +336,9 @@ export async function PATCH(request: NextRequest) {
     })
   } catch (error: any) {
     console.error('Error cancelling booking:', error)
-    return NextResponse.json(
-      {
-        success: false,
-        error: 'Server error during cancellation',
-        details:
-          process.env.NODE_ENV === 'development'
-            ? {
-                name: error?.name,
-                message: error?.message,
-                stack: error?.stack
-              }
-            : undefined
-      },
-      { status: 500 }
-    )
+    throw error
   }
-}
-
+})
 const tag = (step: string) => `[PUT/BookingUpdate] ${step}`
 
 function toTrimmedOrNull(v: unknown): string | null {
@@ -402,7 +376,7 @@ function isValidMethod(n: number | null): n is number {
 }
 
 // ---------- Handler ----------
-export async function PUT(req: NextRequest) {
+export const PUT = withLogger(async (req: NextRequest) => {
   console.log(tag('START'))
 
   try {
@@ -588,25 +562,6 @@ export async function PUT(req: NextRequest) {
     )
   } catch (error: any) {
     console.error(tag('ERROR'), error?.message || error)
-
-    // Try to expose friendly + debug info (no secrets)
-    return NextResponse.json(
-      {
-        message: error instanceof Error ? error.message : 'Error updating booking',
-        debug:
-          process.env.NODE_ENV !== 'production'
-            ? {
-                name: error?.name,
-                message: error?.message,
-                code: error?.code,
-                meta: error?.meta
-              }
-            : undefined
-      },
-      { status: 500 }
-    )
-  } finally {
-    console.log(tag('FINALLY_DISCONNECT'))
-    await prisma.$disconnect()
+    throw error
   }
-}
+})

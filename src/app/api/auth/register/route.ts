@@ -1,8 +1,9 @@
-import { NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
+import { NextRequest, NextResponse } from 'next/server'
 import { hashPassword } from '@/libs/auth'
-const prisma = new PrismaClient()
-export async function POST(req: Request) {
+import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
+
+export const POST = withLogger(async (req: NextRequest) => {
   try {
     console.log('Registration request received')
     const body = await req.text()
@@ -85,21 +86,6 @@ export async function POST(req: Request) {
     console.error('Registration process failed:')
     console.error('Error:', error)
     console.error('Error stack:', error instanceof Error ? error.stack : 'No stack trace')
-
-    return NextResponse.json(
-      {
-        message: 'Internal Server Error',
-        error:
-          process.env.NODE_ENV === 'development'
-            ? error instanceof Error
-              ? error.message
-              : 'Unknown error'
-            : undefined
-      },
-      { status: 500 }
-    )
-  } finally {
-    await prisma.$disconnect()
-    console.log('Prisma connection closed')
+    throw error
   }
-}
+})

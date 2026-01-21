@@ -1,7 +1,8 @@
 import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 import { NextRequest, NextResponse } from 'next/server'
 
-export async function GET(req: NextRequest) {
+export const GET = withLogger(async (req: NextRequest) => {
   try {
     const { searchParams } = new URL(req.url)
 
@@ -58,6 +59,6 @@ export async function GET(req: NextRequest) {
     })
   } catch (err) {
     console.error('Tax Report API Error:', err)
-    return NextResponse.json({ error: 'Failed to load tax report' }, { status: 500 })
+    throw err
   }
-}
+})

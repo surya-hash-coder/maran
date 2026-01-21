@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
-
-const prisma = new PrismaClient()
+import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 
 // GET all settings
-export async function GET() {
+export const GET = withLogger(async () => {
   try {
     const [purposes, bookingTypes, extraBeds, taxes, hotelInfo, bookingPrefixes, invoicePrefixes, bankAccounts] =
       await Promise.all([
@@ -30,12 +29,12 @@ export async function GET() {
     })
   } catch (error) {
     console.error('Error fetching settings:', error)
-    return NextResponse.json({ error: 'Failed to fetch settings' }, { status: 500 })
+    throw error
   }
-}
+})
 
 // POST update settings
-export async function POST(request: NextRequest) {
+export const POST = withLogger(async (request: NextRequest) => {
   try {
     const body = await request.json()
     const { purposes, bookingTypes, extraBeds, taxes, hotelInfo, bookingPrefixes, invoicePrefixes, bankAccounts } = body
@@ -121,6 +120,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, results })
   } catch (error) {
     console.error('Error updating settings:', error)
-    return NextResponse.json({ error: 'Failed to update settings' }, { status: 500 })
+    throw error
   }
-}
+})

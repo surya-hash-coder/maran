@@ -1,8 +1,9 @@
 // api/room/filter/route.ts
 import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 import { NextResponse } from 'next/server'
 
-export async function GET(request: Request) {
+export const GET = withLogger(async (request: Request) => {
   const log = (label: string, data?: any) => {
     const time = new Date().toISOString()
     console.log(`[DEBUG ${time}] ${label}`, data ?? '')
@@ -352,15 +353,6 @@ export async function GET(request: Request) {
     return NextResponse.json(formattedRooms, { status: 200 })
   } catch (error) {
     console.error('[ERROR FETCHING ROOMS]', error)
-    return NextResponse.json(
-      {
-        message: 'Server error',
-        error: error instanceof Error ? error.message : 'Unknown error'
-      },
-      { status: 500 }
-    )
-  } finally {
-    log('API END: Disconnecting Prisma')
-    await prisma.$disconnect()
+    throw error
   }
-}
+})

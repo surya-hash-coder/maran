@@ -1,9 +1,8 @@
-import { NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
+import { NextRequest, NextResponse } from 'next/server'
+import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 
-const prisma = new PrismaClient()
-
-export async function GET(request: Request) {
+export const GET = withLogger(async (request: NextRequest) => {
   try {
     console.log('[DEBUG] Incoming Request:', request.url)
 
@@ -80,6 +79,6 @@ export async function GET(request: Request) {
   } catch (error: any) {
     console.error('[FATAL ERROR] Failed to fetch pending rooms:', error?.message)
     console.error('[STACK TRACE]', error?.stack)
-    return NextResponse.json({ message: 'Internal server error', error: error.message }, { status: 500 })
+    throw error
   }
-}
+})

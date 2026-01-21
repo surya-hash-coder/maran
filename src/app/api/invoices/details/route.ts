@@ -1,10 +1,9 @@
 // app/api/bookings/closed/route.ts
 import { NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
+import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 
-const prisma = new PrismaClient()
-
-export async function GET(req: Request) {
+export const GET = withLogger(async (req: Request) => {
   try {
     const { searchParams } = new URL(req.url)
     const bookingId = Number(searchParams.get('id'))
@@ -78,14 +77,6 @@ export async function GET(req: Request) {
     })
   } catch (error) {
     console.error('Error fetching closed booking:', error)
-    return NextResponse.json(
-      {
-        message: 'Server error',
-        error: error instanceof Error ? error.message : 'Unknown error'
-      },
-      { status: 500 }
-    )
-  } finally {
-    await prisma.$disconnect()
+    throw error
   }
-}
+})

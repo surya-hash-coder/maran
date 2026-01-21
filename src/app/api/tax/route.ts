@@ -1,7 +1,7 @@
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/libs/prisma'
 
-export async function GET(request: Request) {
+export const GET = async (request: NextRequest) => {
   try {
     const { searchParams } = new URL(request.url)
     const taxName = searchParams.get('name')
@@ -18,6 +18,6 @@ export async function GET(request: Request) {
     // Return only the percentage value
     return NextResponse.json(tax.percentage)
   } catch (error) {
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    throw error
   }
 }

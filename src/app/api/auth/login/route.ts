@@ -1,13 +1,13 @@
 // /app/api/auth/login/route.ts
-import { NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
+import { NextRequest, NextResponse } from 'next/server'
 import { comparePassword } from '@/libs/auth'
 import jwt from 'jsonwebtoken'
+import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 
-const prisma = new PrismaClient()
 const JWT_SECRET = process.env.JWT_SECRET as string
 
-export async function POST(req: Request) {
+export const POST = withLogger(async (req: NextRequest) => {
   console.log('Auth API called')
   try {
     const body = await req.json()
@@ -89,15 +89,6 @@ export async function POST(req: Request) {
     })
   } catch (error: any) {
     console.error('Authentication error:', error)
-    return NextResponse.json(
-      {
-        message: 'Authentication failed',
-        error: error.message,
-        stack: process.env.NODE_ENV === 'development' ? error.stack : undefined
-      },
-      { status: 500 }
-    )
-  } finally {
-    await prisma.$disconnect()
+    throw error
   }
-}
+})

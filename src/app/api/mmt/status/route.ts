@@ -1,10 +1,9 @@
 // app/api/mmt/status/route.ts - Bonus: Check booking status
 import { NextRequest, NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
+import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 
-const prisma = new PrismaClient()
-
-export async function GET(request: NextRequest) {
+export const GET = withLogger(async (request: NextRequest) => {
   try {
     const { searchParams } = new URL(request.url)
     const mmtBookingId = searchParams.get('mmtBookingId')
@@ -91,12 +90,6 @@ export async function GET(request: NextRequest) {
     })
   } catch (error) {
     console.error('Status check error:', error)
-    return NextResponse.json(
-      {
-        success: false,
-        error: 'Failed to check booking status'
-      },
-      { status: 500 }
-    )
+    throw error
   }
-}
+})

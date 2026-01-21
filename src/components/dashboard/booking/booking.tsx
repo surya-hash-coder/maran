@@ -608,13 +608,25 @@ export default function BookingTable() {
                                                                     View Details
                                                                 </button>
                                                                 <button
-                                                                    className="flex items-center w-full px-4 py-2 text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-600 transition-colors duration-150"
+                                                                    className={`flex items-center w-full px-4 py-2 text-sm transition-colors duration-150 ${booking.bookingStatus !== 1 || !isAdmin
+                                                                        ? 'text-gray-400 cursor-not-allowed hover:bg-transparent'
+                                                                        : 'text-gray-700 hover:bg-blue-50 hover:text-blue-600'
+                                                                        }`}
                                                                     onClick={async (e) => {
                                                                         e.stopPropagation();
+
+                                                                        // Check if booking is in Checkin status (1)
+                                                                        if (booking.bookingStatus !== 1) {
+                                                                            toast.error('This booking cannot be edited');
+                                                                            return;
+                                                                        }
+
+                                                                        // Check admin permission
                                                                         if (!isAdmin) {
                                                                             toast.error('Only Admin has access to edit');
                                                                             return;
                                                                         }
+
                                                                         setIsModalLoading(true);
                                                                         toast.loading('Opening booking editor...', {
                                                                             toastId: 'edit-booking-loading'
@@ -623,27 +635,46 @@ export default function BookingTable() {
                                                                         setEditingBooking(true);
                                                                         setIsModalLoading(false);
                                                                     }}
-
+                                                                    disabled={booking.bookingStatus !== 1 || !isAdmin}
                                                                 >
-
-                                                                    <Pencil className="w-4 h-4 mr-3" />
-
+                                                                    <Pencil className={`w-4 h-4 mr-3 ${booking.bookingStatus !== 1 || !isAdmin ? 'opacity-50' : ''
+                                                                        }`} />
                                                                     Edit
+                                                                    {/* {booking.bookingStatus !== 1 && isAdmin && (
+                                                                        <span className="ml-2 text-xs text-gray-500">(Checkin only)</span>
+                                                                    )} */}
                                                                 </button>
                                                                 <button
-                                                                    className="flex items-center w-full px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors duration-150"
+                                                                    className={`flex items-center w-full px-4 py-2 text-sm transition-colors duration-150 ${booking.bookingStatus === 0 || (!isAdmin && booking.bookingStatus !== 0)
+                                                                        ? 'text-gray-400 cursor-not-allowed'
+                                                                        : 'text-red-600 hover:bg-red-50'
+                                                                        }`}
                                                                     onClick={(e) => {
                                                                         e.stopPropagation();
+
+                                                                        // Status-based restrictions
+                                                                        if (booking.bookingStatus === 0) {
+                                                                            toast.error('Checkout bookings cannot be deleted');
+                                                                            return;
+                                                                        }
+
+                                                                        // Admin permission check
                                                                         if (!isAdmin) {
                                                                             toast.error('Only Admin has access to Delete');
                                                                             return;
                                                                         }
+
                                                                         setSelectedBooking(booking);
                                                                         setShowDeleteModal(true);
                                                                     }}
+                                                                    disabled={booking.bookingStatus === 0 || !isAdmin}
                                                                 >
-                                                                    <Trash2 className="w-4 h-4 mr-3" />
+                                                                    <Trash2 className={`w-4 h-4 mr-3 ${booking.bookingStatus === 0 || !isAdmin ? 'opacity-50' : ''
+                                                                        }`} />
                                                                     Delete
+                                                                    {/* {booking.bookingStatus === 0 && (
+                                                                        <span className="ml-2 text-xs text-gray-500">(Locked)</span>
+                                                                    )} */}
                                                                 </button>
                                                             </div>
                                                         )}

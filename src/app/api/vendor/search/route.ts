@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
+import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 
-const prisma = new PrismaClient()
-
-export async function GET(req: NextRequest) {
+export const GET = withLogger(async (req: NextRequest) => {
   try {
     const searchParams = req.nextUrl.searchParams
     const searchTerm = searchParams.get('phone') || searchParams.get('searchTerm') || ''
@@ -38,8 +37,6 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(filteredVendors, { status: 200 })
   } catch (error) {
     console.error(error)
-    return NextResponse.json({ message: 'Error searching vendors', error: (error as Error).message }, { status: 500 })
-  } finally {
-    await prisma.$disconnect()
+    throw error
   }
-}
+})

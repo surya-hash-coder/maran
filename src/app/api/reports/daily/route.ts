@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { endOfDay, parseISO, startOfDay } from 'date-fns'
 import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 
-export async function GET(request: NextRequest) {
+export const GET = withLogger(async (request: NextRequest) => {
   try {
     // Get date from query parameters or use current date
     const searchParams = request.nextUrl.searchParams
@@ -201,9 +202,9 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(report)
   } catch (error) {
     console.error('Error generating daily report:', error)
-    return NextResponse.json({ error: 'Failed to generate daily report' }, { status: 500 })
+    throw error
   }
-}
+})
 
 // Helper function to determine booking status
 function getBookingStatus(earliestCheckIn: Date, latestCheckOut: Date, currentDate: Date) {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/libs/prisma'
 import { z } from 'zod'
+import { withLogger } from '@/libs/withlogger'
 
 // Validation schema for partial room checkout
 const partialCheckoutSchema = z.object({
@@ -9,7 +10,7 @@ const partialCheckoutSchema = z.object({
   checkoutDate: z.string().optional()
 })
 
-export async function POST(request: NextRequest) {
+export const POST = withLogger(async (request: NextRequest) => {
   try {
     const body = await request.json()
     console.log('Partial checkout request:', body)
@@ -239,15 +240,12 @@ export async function POST(request: NextRequest) {
     })
   } catch (error: any) {
     console.error('Partial checkout error:', error)
-    if (error instanceof z.ZodError) {
-      return NextResponse.json({ success: false, error: 'Invalid data', details: error.errors }, { status: 400 })
-    }
-    return NextResponse.json({ success: false, error: 'Server error', details: error.message }, { status: 500 })
+    throw error
   }
-}
+})
 
 // GET endpoint to fetch checkout-eligible rooms for a booking
-export async function GET(request: NextRequest) {
+export const GET = withLogger(async (request: NextRequest) => {
   try {
     const { searchParams } = new URL(request.url)
     const bookingId = searchParams.get('bookingId')
@@ -299,6 +297,6 @@ export async function GET(request: NextRequest) {
     })
   } catch (error: any) {
     console.error('Error fetching eligible rooms:', error)
-    return NextResponse.json({ success: false, error: 'Server error', details: error.message }, { status: 500 })
+    throw error
   }
-}
+})

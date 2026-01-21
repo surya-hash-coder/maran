@@ -1,16 +1,10 @@
-import { NextResponse } from 'next/server'
-import { Prisma, PrismaClient } from '@prisma/client'
-const prisma = new PrismaClient({
-  log: [
-    { emit: 'event', level: 'query' },
-    { emit: 'stdout', level: 'info' },
-    { emit: 'stdout', level: 'warn' },
-    { emit: 'stdout', level: 'error' }
-  ]
-})
+import { NextRequest, NextResponse } from 'next/server'
+import { Prisma } from '@prisma/client'
+import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 const DEFAULT_PAGE_SIZE = 10
 
-export async function GET(request: Request) {
+export const GET = withLogger(async (request: NextRequest) => {
   try {
     const { searchParams } = new URL(request.url)
     const page = parseInt(searchParams.get('page') || '1')
@@ -109,15 +103,11 @@ export async function GET(request: Request) {
     })
   } catch (error) {
     console.error('Error fetching services:', error)
-    return NextResponse.json(
-      { message: 'Error fetching services', error: error instanceof Error ? error.message : 'Unknown error' },
-      { status: 500 }
-    )
+    throw error
   }
-}
+})
 
-// Create new service
-export async function POST(request: Request) {
+export const POST = withLogger(async (request: Request) => {
   try {
     const { name, price, bookingId, roomNumber } = await request.json()
 
@@ -162,14 +152,11 @@ export async function POST(request: Request) {
     // Enhanced error handling
     const errorMessage = error instanceof Error ? error.message : 'Unknown error'
     console.error('Service creation error:', errorMessage)
-    return NextResponse.json(
-      { success: false, message: 'Failed to create service', error: errorMessage },
-      { status: 500 }
-    )
+    throw error
   }
-}
+})
 
-export async function PUT(request: Request) {
+export const PUT = withLogger(async (request: Request) => {
   try {
     const { id, name, price, bookingId, roomNumber } = await request.json()
 
@@ -217,14 +204,11 @@ export async function PUT(request: Request) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown error'
     console.error('Service update error:', errorMessage)
 
-    return NextResponse.json(
-      { success: false, message: 'Failed to update service', error: errorMessage },
-      { status: 500 }
-    )
+    throw error
   }
-}
+})
 
-export async function DELETE(request: Request) {
+export const DELETE = withLogger(async (request: Request) => {
   try {
     const { searchParams } = new URL(request.url)
     const id = searchParams.get('id')
@@ -266,13 +250,6 @@ export async function DELETE(request: Request) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown error'
     console.error('Service deactivation error:', errorMessage)
 
-    return NextResponse.json(
-      {
-        success: false,
-        message: 'Failed to deactivate service',
-        error: errorMessage
-      },
-      { status: 500 }
-    )
+    throw error
   }
-}
+})

@@ -1,8 +1,7 @@
 // /api/reports/revenue/export/route.ts
 import { NextRequest, NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
-
-const prisma = new PrismaClient()
+import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 
 // Safe error logging function to avoid Next.js source map issues
 function safeLogError(context: string, error: any) {
@@ -16,7 +15,7 @@ function safeLogError(context: string, error: any) {
   })
 }
 
-export async function GET(request: NextRequest) {
+export const GET = withLogger(async (request: NextRequest) => {
   try {
     console.log('=== STEP 1: Parsing request parameters ===')
     const { searchParams } = new URL(request.url)
@@ -204,17 +203,9 @@ export async function GET(request: NextRequest) {
     console.error('=== FATAL ERROR IN EXPORT API ===')
     safeLogError('MAIN ERROR', error)
 
-    return NextResponse.json(
-      {
-        error: 'Failed to generate export',
-        details: error?.message || 'Unknown error',
-        type: error?.name || 'Unknown',
-        code: error?.code
-      },
-      { status: 500 }
-    )
+    throw error
   }
-}
+})
 
 function processBookingData(bookings: any[], expenses: any[] = []) {
   console.log('>>> Processing bookings data...')

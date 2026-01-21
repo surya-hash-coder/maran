@@ -1,11 +1,10 @@
 // app/api/mmt/booking/route.ts
 import { NextRequest, NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
-
-const prisma = new PrismaClient()
+import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 
 // GetBooking: Receive bookings from MMT
-export async function POST(request: NextRequest) {
+export const POST = withLogger(async (request: NextRequest) => {
   try {
     const bookingData = await request.json()
 
@@ -153,13 +152,6 @@ export async function POST(request: NextRequest) {
     })
   } catch (error: any) {
     console.error('Booking creation error:', error)
-    return NextResponse.json(
-      {
-        success: false,
-        error: error.message || 'Failed to create booking'
-        //   mmtBookingId: bookingData?.mmtBookingId
-      },
-      { status: 500 }
-    )
+    throw error
   }
-}
+})

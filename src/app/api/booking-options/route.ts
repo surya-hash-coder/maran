@@ -1,10 +1,9 @@
 // app/api/booking-options/route.ts
 import { NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
+import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 
-const prisma = new PrismaClient()
-
-export async function GET() {
+export const GET = withLogger(async () => {
   try {
     // Fetch both lists in parallel
     const [purposes, bookingTypes] = await Promise.all([
@@ -37,11 +36,6 @@ export async function GET() {
     )
   } catch (error) {
     console.error('Error fetching booking options:', error)
-    return NextResponse.json(
-      { message: 'Failed to fetch booking options', error: error instanceof Error ? error.message : 'Unknown error' },
-      { status: 500 }
-    )
-  } finally {
-    await prisma.$disconnect()
+    throw error
   }
-}
+})

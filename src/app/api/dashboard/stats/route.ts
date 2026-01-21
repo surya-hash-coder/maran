@@ -1,10 +1,9 @@
 // app/api/availability/route.ts
 import { NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
+import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 
-const prisma = new PrismaClient()
-
-export async function GET(req: Request) {
+export const GET = withLogger(async (req: Request) => {
   try {
     const { searchParams } = new URL(req.url)
     const dateParam = searchParams.get('date')
@@ -137,8 +136,6 @@ export async function GET(req: Request) {
     })
   } catch (error) {
     console.error('Availability API Error:', error)
-    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 })
-  } finally {
-    await prisma.$disconnect()
+    throw error
   }
-}
+})

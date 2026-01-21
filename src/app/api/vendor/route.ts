@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
 import jwt from 'jsonwebtoken'
-const prisma = new PrismaClient()
+import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 
 const JWT_SECRET = process.env.JWT_SECRET as string
 function verifyToken(req: NextRequest) {
@@ -12,7 +12,7 @@ function verifyToken(req: NextRequest) {
   return jwt.verify(token, JWT_SECRET) as { id: number; role: string }
 }
 
-export async function POST(request: NextRequest) {
+export const POST = withLogger(async (request: NextRequest) => {
   try {
     const user = verifyToken(request)
     if (!user) {
@@ -47,11 +47,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(vendor, { status: 201 })
   } catch (error) {
     console.error('Vendor creation failed:', error)
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Failed to create vendor' },
-      { status: 500 }
-    )
-  } finally {
-    await prisma.$disconnect()
+    throw error
   }
-}
+})

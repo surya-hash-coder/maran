@@ -1,19 +1,11 @@
 // =================================================================
 // FILE 2: app/api/reports/occupancy/route.ts
 // =================================================================
-import { PrismaClient } from '@prisma/client'
+import { prisma as prisma2 } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 import { NextRequest, NextResponse } from 'next/server'
 
-const prisma2 = new PrismaClient({
-  log: [
-    { emit: 'event', level: 'query' },
-    { emit: 'stdout', level: 'info' },
-    { emit: 'stdout', level: 'warn' },
-    { emit: 'stdout', level: 'error' }
-  ]
-})
-
-export async function GET(request: NextRequest) {
+export const GET = withLogger(async (request: NextRequest) => {
   try {
     const { searchParams } = new URL(request.url)
     const startDate = searchParams.get('startDate')
@@ -331,12 +323,6 @@ export async function GET(request: NextRequest) {
     })
   } catch (error: any) {
     // safeLogError('Error fetching occupancy reports', error)
-    return NextResponse.json(
-      {
-        error: 'Failed to fetch occupancy reports',
-        details: error?.message
-      },
-      { status: 500 }
-    )
+    throw error
   }
-}
+})

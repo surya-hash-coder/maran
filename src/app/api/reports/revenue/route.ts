@@ -1,17 +1,7 @@
-// =================================================================
-// FILE 1: app/api/reports/revenue/route.ts
-// =================================================================
-import { PrismaClient } from '@prisma/client'
+// FILE: src/app/api/reports/revenue/route.ts
+import { prisma } from '@/libs/prisma'
 import { NextRequest, NextResponse } from 'next/server'
-
-const prisma = new PrismaClient({
-  log: [
-    { emit: 'event', level: 'query' },
-    { emit: 'stdout', level: 'info' },
-    { emit: 'stdout', level: 'warn' },
-    { emit: 'stdout', level: 'error' }
-  ]
-})
+import { withLogger } from '@/libs/withlogger'
 
 // Safe error logging
 function safeLogError(context: string, error: any) {
@@ -23,7 +13,7 @@ function safeLogError(context: string, error: any) {
   })
 }
 
-export async function GET(request: NextRequest) {
+export const GET = withLogger(async (request: NextRequest) => {
   try {
     const { searchParams } = new URL(request.url)
     const startDate = searchParams.get('startDate')
@@ -390,12 +380,6 @@ export async function GET(request: NextRequest) {
     })
   } catch (error: any) {
     safeLogError('Error fetching revenue reports', error)
-    return NextResponse.json(
-      {
-        error: 'Failed to fetch revenue reports',
-        details: error?.message
-      },
-      { status: 500 }
-    )
+    throw error
   }
-}
+})

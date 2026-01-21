@@ -82,7 +82,9 @@
     "src/components/advancebookingmodal.js",
     "src/app/(dashboard)/(private)/dashboards/booking/create/page.js",
     "src/app/(dashboard)/(private)/dashboards/checkout/individual/page.js",
-    ".next/dev/types/**/*.ts"
+    ".next/dev/types/**/*.ts",
+    "src/middleware.js",
+    "src/libs/logger.js"
   ],
   "exclude": [
     "node_modules"

@@ -7,6 +7,7 @@ import { parseISTDate } from '@/utils/formatdate'
 import { DateTime } from 'luxon'
 import { sendSMS } from '@/utils/sendsms'
 import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 
 const JWT_SECRET = process.env.JWT_SECRET as string
 function verifyToken(req: NextRequest) {
@@ -17,7 +18,7 @@ function verifyToken(req: NextRequest) {
   return jwt.verify(token, JWT_SECRET) as { id: number; role: string }
 }
 
-export async function POST(req: NextRequest) {
+export const POST = withLogger(async (req: NextRequest) => {
   try {
     const user = verifyToken(req)
     if (!user) {
@@ -361,9 +362,9 @@ export async function POST(req: NextRequest) {
     )
   } catch (error: any) {
     console.error('Booking error:', error)
-    return NextResponse.json({ message: error?.message || 'Booking failed' }, { status: 400 })
+    throw error
   }
-}
+})
 
 // HELPER FUNCTIONS MOVED OUTSIDE MAIN FUNCTION
 
@@ -494,7 +495,7 @@ async function saveImageFile(file: File, prefix: string): Promise<string> {
   }
 }
 
-export async function GET(req: Request) {
+export const GET = withLogger(async (req: NextRequest) => {
   try {
     const { searchParams } = new URL(req.url)
     const page = Number(searchParams.get('page') || 1)
@@ -650,18 +651,11 @@ export async function GET(req: Request) {
     })
   } catch (error: any) {
     console.error('Error fetching bookings:', error)
-    return NextResponse.json(
-      {
-        message: 'Server error',
-        error: error instanceof Error ? error.message : 'Unknown error',
-        stack: process.env.NODE_ENV === 'development' ? error.stack : undefined
-      },
-      { status: 500 }
-    )
+    throw error
   }
-}
+})
 
-export async function DELETE(request: NextRequest) {
+export const DELETE = withLogger(async (request: NextRequest) => {
   try {
     const { searchParams } = new URL(request.url)
     const bookingId = searchParams.get('id')
@@ -748,20 +742,6 @@ export async function DELETE(request: NextRequest) {
     })
   } catch (error: any) {
     console.error('Error soft-deleting booking:', error)
-    return NextResponse.json(
-      {
-        success: false,
-        error: 'Server error during deletion',
-        details:
-          process.env.NODE_ENV === 'development'
-            ? {
-                name: error?.name,
-                message: error?.message,
-                stack: error?.stack
-              }
-            : undefined
-      },
-      { status: 500 }
-    )
+    throw error
   }
-}
+})

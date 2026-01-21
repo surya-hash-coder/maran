@@ -1,10 +1,9 @@
 // File: app/api/rooms/active/route.ts
 import { NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
+import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 
-const prisma = new PrismaClient()
-
-export async function GET() {
+export const GET = withLogger(async () => {
   try {
     const activeRooms = await prisma.room.findMany({
       where: {
@@ -23,8 +22,6 @@ export async function GET() {
     return NextResponse.json(activeRooms)
   } catch (error) {
     console.error('Error fetching active rooms:', error)
-    return NextResponse.json({ message: 'Internal server error' }, { status: 500 })
-  } finally {
-    await prisma.$disconnect()
+    throw error
   }
-}
+})

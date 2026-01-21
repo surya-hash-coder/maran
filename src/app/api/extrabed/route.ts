@@ -1,10 +1,9 @@
 // app/api/extrabeds/price/route.ts
 import { NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
+import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 
-const prisma = new PrismaClient()
-
-export async function GET() {
+export const GET = withLogger(async () => {
   try {
     const extraBeds = await prisma.extraBed.findMany({
       select: {
@@ -31,8 +30,6 @@ export async function GET() {
     return NextResponse.json(formattedExtraBeds)
   } catch (error) {
     console.error('Error fetching extra bed prices:', error)
-    return NextResponse.json({ message: 'Failed to fetch extra bed prices' }, { status: 500 })
-  } finally {
-    await prisma.$disconnect()
+    throw error
   }
-}
+})
