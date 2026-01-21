@@ -2,8 +2,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/libs/prisma'
 import { sendSMS } from '@/utils/sendsms'
+import { withLogger } from '@/libs/withlogger'
 
-export async function POST(request: NextRequest) {
+export const POST = withLogger(async (request: NextRequest) => {
   try {
     const body = await request.json()
     const bookingId = body.bookingId
@@ -179,20 +180,6 @@ export async function POST(request: NextRequest) {
     })
   } catch (error: any) {
     console.error('Checkout error:', error)
-    return NextResponse.json(
-      {
-        success: false,
-        error: 'Server error during checkout',
-        details:
-          process.env.NODE_ENV === 'development'
-            ? {
-                name: error?.name,
-                message: error?.message,
-                stack: error?.stack
-              }
-            : undefined
-      },
-      { status: 500 }
-    )
+    throw error
   }
-}
+})

@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { BookingService } from '@/libs/services/bookingservice'
+import { withLogger } from '@/libs/withlogger'
 
-export async function POST(request: NextRequest) {
+export const POST = withLogger(async (request: NextRequest) => {
   try {
     const body = await request.json()
     const { bookingId, newCheckoutDate } = body
@@ -23,6 +24,6 @@ export async function POST(request: NextRequest) {
     })
   } catch (error: any) {
     console.error('Error extending booking:', error)
-    return NextResponse.json({ message: 'Failed to extend booking', error: error.message }, { status: 500 })
+    throw error
   }
-}
+})

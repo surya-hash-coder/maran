@@ -1,9 +1,8 @@
 import { NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
+import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 
-const prisma = new PrismaClient()
-
-export async function GET(req: Request) {
+export const GET = withLogger(async (req: Request) => {
   try {
     const { searchParams } = new URL(req.url)
     const roomId = searchParams.get('roomId')
@@ -182,9 +181,6 @@ export async function GET(req: Request) {
     }
   } catch (error) {
     console.error('Error fetching room availability:', error)
-    return NextResponse.json(
-      { message: 'Server error', error: error instanceof Error ? error.message : 'Unknown error' },
-      { status: 500 }
-    )
+    throw error
   }
-}
+})

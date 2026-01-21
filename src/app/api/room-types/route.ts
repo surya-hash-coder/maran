@@ -1,18 +1,17 @@
-import { NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
+import { NextRequest, NextResponse } from 'next/server'
+import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 
-const prisma = new PrismaClient()
-
-export async function GET() {
+export const GET = withLogger(async () => {
   try {
     const roomTypes = await prisma.roomtype.findMany()
     return NextResponse.json({ data: roomTypes }, { status: 200 })
   } catch (error) {
-    return NextResponse.json({ message: 'Failed to fetch room types' }, { status: 500 })
+    throw error
   }
-}
+})
 
-export async function POST(request: Request) {
+export const POST = withLogger(async (request: NextRequest) => {
   try {
     const { name } = await request.json()
     const newRoomType = await prisma.roomtype.create({
@@ -20,11 +19,11 @@ export async function POST(request: Request) {
     })
     return NextResponse.json({ message: 'Room Type Added', newRoomType }, { status: 201 })
   } catch (error) {
-    return NextResponse.json({ message: 'Failed to add room type' }, { status: 500 })
+    throw error
   }
-}
+})
 
-export async function DELETE(request: Request) {
+export const DELETE = withLogger(async (request: NextRequest) => {
   try {
     const { id } = await request.json()
     await prisma.roomtype.delete({
@@ -32,6 +31,6 @@ export async function DELETE(request: Request) {
     })
     return NextResponse.json({ message: 'Room Type Deleted' }, { status: 200 })
   } catch (error) {
-    return NextResponse.json({ message: 'Failed to delete room type' }, { status: 500 })
+    throw error
   }
-}
+})

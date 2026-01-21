@@ -1,9 +1,8 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/libs/prisma";
+import { withLogger } from "@/libs/withlogger";
 import { NextRequest, NextResponse } from "next/server";
 
-const prisma = new PrismaClient();
-
-export async function POST(req: NextRequest) {
+export const POST = withLogger(async (req: NextRequest) => {
     try {
         const { phone } = await req.json();
         if (!phone) {
@@ -29,14 +28,8 @@ export async function POST(req: NextRequest) {
 
     } catch (error: any) {
         console.error('Error in customer check:', error);
-        return NextResponse.json(
-            {
-                message: 'Internal Server Error',
-                error: process.env.NODE_ENV === 'development' ? error.message : null
-            },
-            { status: 500 }
-        );
-    } finally {
-        await prisma.$disconnect();
+        throw error;
+
     }
 }
+)

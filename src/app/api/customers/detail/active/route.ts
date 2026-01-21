@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 
-export async function GET(req: NextRequest) {
+export const GET = withLogger(async (req: NextRequest) => {
   const { searchParams } = new URL(req.url)
   const customerId = parseInt(searchParams.get('id') || '')
   if (isNaN(customerId)) {
@@ -28,6 +29,6 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(bookings)
   } catch (error) {
     console.error('Error fetching active bookings:', error)
-    return NextResponse.json({ message: 'Server error' }, { status: 500 })
+    throw error
   }
-}
+})

@@ -3,8 +3,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { Prisma, PrismaClient } from '@prisma/client'
 import jwt from 'jsonwebtoken'
 import bcrypt from 'bcryptjs'
-
-const prisma = new PrismaClient()
+import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 const JWT_SECRET = process.env.JWT_SECRET as string
 
 function verifyToken(req: NextRequest) {
@@ -15,7 +15,7 @@ function verifyToken(req: NextRequest) {
   return jwt.verify(token, JWT_SECRET) as { id: number; role: string }
 }
 
-export async function GET(req: NextRequest) {
+export const GET = withLogger(async (req: NextRequest) => {
   try {
     const user = verifyToken(req)
     console.log('Authenticated user:', user)
@@ -36,11 +36,11 @@ export async function GET(req: NextRequest) {
     })
     return NextResponse.json(users)
   } catch (error: any) {
-    return NextResponse.json({ message: 'Unauthorized', error: error.message }, { status: 401 })
+    throw error
   }
-}
+})
 
-export async function POST(req: NextRequest) {
+export const POST = withLogger(async (req: NextRequest) => {
   try {
     // Connect to database
     await prisma.$connect()
@@ -103,23 +103,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(newUser, { status: 201 })
   } catch (error: any) {
     console.error('Error creating user:', error)
-
-    // Handle Prisma errors specifically
-    if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      if (error.code === 'P2002') {
-        const target = error.meta?.target as string[]
-        if (target.includes('email')) {
-          return NextResponse.json({ message: 'Email already exists' }, { status: 400 })
-        }
-        if (target.includes('phone')) {
-          return NextResponse.json({ message: 'Phone number already exists' }, { status: 400 })
-        }
-      }
-      return NextResponse.json({ message: 'Database error: ' + error.message }, { status: 400 })
-    }
-
-    return NextResponse.json({ message: 'Error creating user', error: error.message }, { status: 500 })
-  } finally {
-    await prisma.$disconnect()
+    throw error
   }
-}
+})

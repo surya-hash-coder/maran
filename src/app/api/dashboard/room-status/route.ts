@@ -1,10 +1,9 @@
 // app/api/dashboard/room-status/route.ts
 import { NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
+import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 
-const prisma = new PrismaClient()
-
-export async function GET() {
+export const GET = withLogger(async () => {
   try {
     const currentDate = new Date().toISOString().split('T')[0]
 
@@ -72,8 +71,6 @@ export async function GET() {
     })
   } catch (error) {
     console.error('Failed to fetch room status data:', error)
-    return NextResponse.json({ error: 'Failed to fetch room status data' }, { status: 500 })
-  } finally {
-    await prisma.$disconnect()
+    throw error
   }
-}
+})

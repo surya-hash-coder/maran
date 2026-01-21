@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { Prisma, PrismaClient } from '@prisma/client'
+import { prisma } from '@/libs/prisma'
 import path from 'path'
 import { writeFile } from 'fs/promises'
 import fs from 'fs'
 import { randomBytes } from 'crypto'
-const prisma = new PrismaClient()
+import { withLogger } from '@/libs/withlogger'
+import { Prisma } from '@prisma/client'
+
 const uploadDir = path.join(process.cwd(), 'public/uploads')
 
 // Ensure upload dir exists
@@ -25,7 +27,7 @@ const saveFile = async (file: File | null): Promise<string | null> => {
   return filename
 }
 // GET: Fetch all customers
-export async function GET(request: Request) {
+export const GET = withLogger(async (request: NextRequest) => {
   try {
     const { searchParams } = new URL(request.url)
 
@@ -87,17 +89,11 @@ export async function GET(request: Request) {
     )
   } catch (error) {
     console.error('Error fetching customers:', error)
-    return NextResponse.json(
-      {
-        message: 'Error fetching customers',
-        error: error instanceof Error ? error.message : 'Unknown error'
-      },
-      { status: 500 }
-    )
+    throw error
   }
-}
+})
 // POST: Create new customer
-export async function POST(req: NextRequest) {
+export const POST = withLogger(async (req: NextRequest) => {
   try {
     const formData = await req.formData()
     const name = formData.get('name') as string
@@ -125,12 +121,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ message: 'Customer added', customer: newCustomer }, { status: 200 })
   } catch (error) {
     console.error('Create Error:', error)
-    return NextResponse.json({ message: 'Error creating customer', error }, { status: 500 })
+    throw error
   }
-}
+})
 
 // PUT: Update customer
-export async function PUT(req: NextRequest) {
+export const PUT = withLogger(async (req: NextRequest) => {
   try {
     const formData = await req.formData()
     const id = Number(formData.get('id'))
@@ -191,9 +187,9 @@ export async function PUT(req: NextRequest) {
     )
   } catch (error) {
     console.error('Update Error:', error)
-    return NextResponse.json({ message: 'Error updating customer', error }, { status: 500 })
+    throw error
   }
-}
+})
 
 // DELETE: Delete customer
 // export async function DELETE(req: Request) {

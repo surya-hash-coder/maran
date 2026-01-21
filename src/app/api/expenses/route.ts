@@ -1,20 +1,15 @@
 // import { prisma } from '@/libs/prisma'
-import { PrismaClient } from '@prisma/client'
+
 import { NextRequest, NextResponse } from 'next/server'
 import jwt from 'jsonwebtoken'
 import { randomBytes } from 'crypto'
 import path from 'path'
 import fs from 'fs'
+import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 
 const uploadDir = path.join(process.cwd(), 'public', 'uploads')
-const prisma = new PrismaClient({
-  log: [
-    { emit: 'event', level: 'query' },
-    { emit: 'stdout', level: 'info' },
-    { emit: 'stdout', level: 'warn' },
-    { emit: 'stdout', level: 'error' }
-  ]
-})
+
 const JWT_SECRET = process.env.JWT_SECRET as string
 function verifyToken(req: NextRequest) {
   const authHeader = req.headers.get('authorization')
@@ -35,7 +30,7 @@ const saveFile = async (file: File | null): Promise<string | null> => {
   return filename
 }
 
-export async function POST(request: NextRequest) {
+export const POST = withLogger(async (request: NextRequest) => {
   try {
     const formData = await request.formData()
     const user = verifyToken(request)
@@ -100,14 +95,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(expense, { status: 201 })
   } catch (error) {
     console.error('Expense creation failed:', error)
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Failed to create expense' },
-      { status: 400 }
-    )
+    throw error
   }
-}
+})
 
-export async function GET(request: Request) {
+export const GET = withLogger(async (request: NextRequest) => {
   try {
     const { searchParams } = new URL(request.url)
 
@@ -171,11 +163,11 @@ export async function GET(request: Request) {
     })
   } catch (error) {
     console.error('Error fetching expenses:', error)
-    return NextResponse.json({ error: 'Failed to fetch expenses' }, { status: 500 })
+    throw error
   }
-}
+})
 
-export async function PUT(request: NextRequest) {
+export const PUT = withLogger(async (request: NextRequest) => {
   try {
     const formData = await request.formData()
     const user = verifyToken(request)
@@ -248,14 +240,11 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json(expense)
   } catch (error) {
     console.error('Expense update failed:', error)
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Failed to update expense' },
-      { status: 400 }
-    )
+    throw error
   }
-}
+})
 
-export async function DELETE(request: Request) {
+export const DELETE = withLogger(async (request: NextRequest) => {
   try {
     const { id } = await request.json()
 
@@ -274,6 +263,6 @@ export async function DELETE(request: Request) {
       expense
     })
   } catch (error) {
-    return NextResponse.json({ error: 'Failed to deactivate expense' }, { status: 400 })
+    throw error
   }
-}
+})

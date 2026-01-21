@@ -1,7 +1,8 @@
 import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 import { NextRequest, NextResponse } from 'next/server'
 
-export async function GET(request: NextRequest) {
+export const GET = withLogger(async (request: NextRequest) => {
   try {
     const { searchParams } = new URL(request.url)
     const startDate = searchParams.get('startDate')
@@ -56,6 +57,6 @@ export async function GET(request: NextRequest) {
     })
   } catch (error) {
     console.error('Error fetching category expenses:', error)
-    return NextResponse.json({ error: 'Failed to fetch category expenses' }, { status: 500 })
+    throw error
   }
-}
+})

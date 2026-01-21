@@ -1,9 +1,8 @@
 import { NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
+import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 
-const prisma = new PrismaClient()
-
-export async function GET() {
+export const GET = withLogger(async () => {
   try {
     console.log('📊 Starting Dashboard API fetch...')
 
@@ -250,8 +249,6 @@ export async function GET() {
     return NextResponse.json(stats, { status: 200 })
   } catch (error: any) {
     console.error('🚨 Dashboard fetch failed:', error)
-    return NextResponse.json({ message: 'Failed to fetch dashboard data', error: error.message }, { status: 500 })
-  } finally {
-    await prisma.$disconnect()
+    throw error
   }
-}
+})

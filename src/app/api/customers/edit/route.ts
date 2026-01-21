@@ -1,10 +1,9 @@
 // app/api/customers/route.ts
 import { NextRequest, NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
+import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 
-const prisma = new PrismaClient()
-
-export async function GET(req: NextRequest) {
+export const GET = withLogger(async (req: NextRequest) => {
   try {
     const { searchParams } = new URL(req.url)
     const customerId = searchParams.get('id')
@@ -46,6 +45,6 @@ export async function GET(req: NextRequest) {
     })
   } catch (error) {
     console.error('Error fetching customer:', error)
-    return NextResponse.json({ success: false, message: 'Internal server error' }, { status: 500 })
+    throw error
   }
-}
+})

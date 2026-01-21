@@ -1,10 +1,9 @@
 // app/api/advance-booking/update/route.ts
+import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 import { NextRequest, NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
 
-const prisma = new PrismaClient()
-
-export async function PUT(req: NextRequest) {
+export const PUT = withLogger(async (req: NextRequest) => {
   try {
     const body = await req.json()
     const {
@@ -183,20 +182,11 @@ export async function PUT(req: NextRequest) {
     })
   } catch (error) {
     console.error('Error updating advance booking:', error)
-    return NextResponse.json(
-      {
-        success: false,
-        message: error instanceof Error ? error.message : 'Failed to update booking'
-      },
-      { status: 500 }
-    )
-  } finally {
-    await prisma.$disconnect()
+    throw error
   }
-}
+})
 
-// GET - Fetch single booking details
-export async function GET(req: NextRequest) {
+export const GET = withLogger(async (req: NextRequest) => {
   try {
     const { searchParams } = new URL(req.url)
     const bookingId = searchParams.get('id')
@@ -227,7 +217,6 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ message: 'Booking not found' }, { status: 404 })
     }
 
-    // Format response
     const formattedBooking = {
       ...booking,
       customerName: booking.customer.name,
@@ -237,8 +226,6 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(formattedBooking)
   } catch (error) {
     console.error('Error fetching booking:', error)
-    return NextResponse.json({ message: 'Failed to fetch booking details' }, { status: 500 })
-  } finally {
-    await prisma.$disconnect()
+    throw error
   }
-}
+})

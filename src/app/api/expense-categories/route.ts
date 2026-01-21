@@ -1,26 +1,20 @@
 // import { prisma } from '@/libs/prisma'
-import { PrismaClient } from '@prisma/client'
-import { NextResponse } from 'next/server'
-const prisma = new PrismaClient({
-  log: [
-    { emit: 'event', level: 'query' },
-    { emit: 'stdout', level: 'info' },
-    { emit: 'stdout', level: 'warn' },
-    { emit: 'stdout', level: 'error' }
-  ]
-})
-export async function GET() {
+import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
+import { NextRequest, NextResponse } from 'next/server'
+
+export const GET = withLogger(async () => {
   try {
     const categories = await prisma.expenseCategory.findMany({
       orderBy: { name: 'asc' }
     })
     return NextResponse.json(categories)
   } catch (error) {
-    return NextResponse.json({ error: 'Failed to fetch categories' }, { status: 500 })
+    throw error
   }
-}
+})
 
-export async function POST(request: Request) {
+export const POST = withLogger(async (request: NextRequest) => {
   try {
     const { name, description } = await request.json()
 
@@ -34,11 +28,11 @@ export async function POST(request: Request) {
 
     return NextResponse.json(newCategory, { status: 201 })
   } catch (error) {
-    return NextResponse.json({ error: 'Failed to create category' }, { status: 400 })
+    throw error
   }
-}
+})
 
-export async function PUT(request: Request) {
+export const PUT = withLogger(async (request: NextRequest) => {
   try {
     const { id, ...updateData } = await request.json()
 
@@ -49,11 +43,11 @@ export async function PUT(request: Request) {
 
     return NextResponse.json(updatedCategory)
   } catch (error) {
-    return NextResponse.json({ error: 'Failed to update category' }, { status: 400 })
+    throw error
   }
-}
+})
 
-export async function DELETE(request: Request) {
+export const DELETE = withLogger(async (request: NextRequest) => {
   try {
     const { id } = await request.json()
 
@@ -68,6 +62,6 @@ export async function DELETE(request: Request) {
       category: deletedCategory
     })
   } catch (error) {
-    return NextResponse.json({ error: 'Failed to deactivate category' }, { status: 400 })
+    throw error
   }
-}
+})

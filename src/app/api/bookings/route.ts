@@ -1,16 +1,8 @@
 // /api/bookings/route.ts
 import { NextRequest, NextResponse } from 'next/server'
 import jwt from 'jsonwebtoken'
-import { PrismaClient } from '@prisma/client'
-
-const prisma = new PrismaClient({
-  log: [
-    { emit: 'event', level: 'query' },
-    { emit: 'stdout', level: 'info' },
-    { emit: 'stdout', level: 'warn' },
-    { emit: 'stdout', level: 'error' }
-  ]
-})
+import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 
 const JWT_SECRET = process.env.JWT_SECRET as string
 
@@ -23,7 +15,7 @@ function verifyToken(req: NextRequest) {
 }
 
 // GET single booking with all relations
-export async function GET(req: NextRequest) {
+export const GET = withLogger(async (req: NextRequest) => {
   try {
     const { searchParams } = new URL(req.url)
     const id = Number(searchParams.get('id') || 1)
@@ -56,12 +48,12 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json(booking)
   } catch (error: any) {
-    return NextResponse.json({ error: 'Failed to fetch booking', details: error.message }, { status: 500 })
+    throw error
   }
-}
+})
 
 // GET all available rooms for room selection
-export async function POST(req: NextRequest) {
+export const POST = withLogger(async (req: NextRequest) => {
   try {
     const user = verifyToken(req)
     if (!user) {
@@ -167,11 +159,11 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json(response)
   } catch (error: any) {
-    return NextResponse.json({ error: 'Failed to process request', details: error.message }, { status: 500 })
+    throw error
   }
-}
+})
 // UPDATE booking and related rooms with complete room change functionality
-export async function PUT(request: NextRequest) {
+export const PUT = withLogger(async (request: NextRequest) => {
   try {
     const user = verifyToken(request)
     if (!user) {
@@ -342,12 +334,6 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json(result)
   } catch (error: any) {
     console.error('Error updating booking:', error)
-    return NextResponse.json(
-      {
-        error: 'Failed to update booking',
-        details: error.message
-      },
-      { status: 500 }
-    )
+    throw error
   }
-}
+})

@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
+import { prisma } from '@/libs/prisma'
 import { format } from 'date-fns'
 import { toZonedTime } from 'date-fns-tz'
 import path from 'path'
 import fs from 'fs'
-const prisma = new PrismaClient()
 import { parseISO } from 'date-fns'
+import { withLogger } from '@/libs/withlogger'
 let puppeteer: any
 let chromium: any
 const isVercel = !!process.env.VERCEL
@@ -1005,7 +1005,7 @@ function generateHTML(invoice: InvoiceData): string {
   `
 }
 
-export async function POST(req: NextRequest) {
+export const POST = withLogger(async (req: NextRequest) => {
   try {
     const { bookingId } = await req.json()
 
@@ -1053,6 +1053,6 @@ export async function POST(req: NextRequest) {
     })
   } catch (err) {
     console.error('Error generating invoice PDF:', err)
-    return NextResponse.json({ error: 'Failed to generate PDF' }, { status: 500 })
+    throw err
   }
-}
+})

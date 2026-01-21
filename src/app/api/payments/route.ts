@@ -1,9 +1,8 @@
 import { NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
+import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 
-const prisma = new PrismaClient()
-
-export async function GET(request: Request) {
+export const GET = withLogger(async (request: Request) => {
   try {
     const { searchParams } = new URL(request.url)
     const bookingId = searchParams.get('bookingId')
@@ -44,8 +43,6 @@ export async function GET(request: Request) {
     })
   } catch (error) {
     console.error('Error fetching payments:', error)
-    return NextResponse.json({ error: 'Failed to fetch payments' }, { status: 500 })
-  } finally {
-    await prisma.$disconnect()
+    throw error
   }
-}
+})

@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { Prisma, PrismaClient } from '@prisma/client'
+import { Prisma } from '@prisma/client'
 import jwt from 'jsonwebtoken'
-const prisma = new PrismaClient()
+import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 const JWT_SECRET = process.env.JWT_SECRET as string
 
 function verifyToken(req: NextRequest) {
@@ -11,7 +12,7 @@ function verifyToken(req: NextRequest) {
   if (!token) throw new Error('Missing token')
   return jwt.verify(token, JWT_SECRET) as { id: number; role: string }
 }
-export async function GET(req: NextRequest) {
+export const GET = withLogger(async (req: NextRequest) => {
   try {
     const { searchParams } = new URL(req.url)
     const id = parseInt(searchParams.get('id') || '')
@@ -35,13 +36,11 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(booking, { status: 200 })
   } catch (error: any) {
     console.error(error)
-    return NextResponse.json({ message: 'Error fetching booking details', error: error.message }, { status: 500 })
-  } finally {
-    await prisma.$disconnect()
+    throw error
   }
-}
+})
 
-export async function POST(req: NextRequest) {
+export const POST = withLogger(async (req: NextRequest) => {
   try {
     console.log('[DEBUG] Starting refund processing')
 
@@ -143,7 +142,7 @@ export async function POST(req: NextRequest) {
       // 5. Optionally mark original payments as refunded (if doing full refund)
       // This part is optional depending on your business logic
       let remainingRefund = Number(refundAmount)
-      const updatedPayments = []
+      const updatedPayments: any = []
 
       for (const payment of booking.payments) {
         if (remainingRefund <= 0) break
@@ -186,18 +185,6 @@ export async function POST(req: NextRequest) {
     )
   } catch (error) {
     console.error('[DEBUG] Refund processing error:', error)
-    return NextResponse.json(
-      {
-        message: error instanceof Error ? error.message : 'Error processing refund',
-        ...(process.env.NODE_ENV === 'development' && {
-          stack: error instanceof Error ? error.stack : undefined,
-          fullError: JSON.stringify(error, Object.getOwnPropertyNames(error))
-        })
-      },
-      { status: 500 }
-    )
-  } finally {
-    await prisma.$disconnect()
-    console.log('[DEBUG] Prisma connection disconnected')
+    throw error
   }
-}
+})

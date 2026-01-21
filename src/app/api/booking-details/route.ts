@@ -1,14 +1,15 @@
 // api/booking-detail/route.ts
-import { PrismaClient } from '@prisma/client'
+
 import { NextRequest, NextResponse } from 'next/server'
 import { format, parseISO, startOfDay } from 'date-fns'
 import { toDate, toZonedTime } from 'date-fns-tz'
 import { Decimal } from '@prisma/client/runtime/library'
+import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 
-const prisma = new PrismaClient()
 const TIMEZONE = 'Asia/Kolkata'
 
-export async function GET(request: NextRequest) {
+export const GET = withLogger(async (request: NextRequest) => {
   try {
     const searchParams = request.nextUrl.searchParams
     const dateParam = searchParams.get('date')
@@ -301,14 +302,6 @@ export async function GET(request: NextRequest) {
     })
   } catch (error: any) {
     console.error('API Error:', error)
-    return NextResponse.json(
-      {
-        message: 'Internal server error',
-        error: error.message
-      },
-      { status: 500 }
-    )
-  } finally {
-    await prisma.$disconnect()
+    throw error
   }
-}
+})

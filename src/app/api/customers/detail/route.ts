@@ -1,9 +1,10 @@
 // app/api/customers/[id]/route.ts
-import { PrismaClient } from '@prisma/client'
+
+import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 import { NextRequest, NextResponse } from 'next/server'
 
-const prisma = new PrismaClient({})
-export async function POST(request: NextRequest) {
+export const POST = withLogger(async (request: NextRequest) => {
   try {
     const { id } = await request.json()
     if (!id) {
@@ -30,11 +31,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(customer, { status: 200 })
   } catch (error) {
     console.error('Error fetching customer:', error)
-    return NextResponse.json({ message: 'Internal server error' }, { status: 500 })
+    throw error
   }
-}
+})
 
-export async function GET(req: NextRequest) {
+export const GET = withLogger(async (req: NextRequest) => {
   const { searchParams } = new URL(req.url)
   const customerId = parseInt(searchParams.get('id') || '1')
   const page = parseInt(searchParams.get('page') || '1')
@@ -234,6 +235,6 @@ export async function GET(req: NextRequest) {
     })
   } catch (error) {
     console.error('Error fetching paginated bookings:', error)
-    return NextResponse.json({ message: 'Server error' }, { status: 500 })
+    throw error
   }
-}
+})

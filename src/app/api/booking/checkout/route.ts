@@ -19,6 +19,6 @@ export async function POST(request: NextRequest) {
     })
   } catch (error: any) {
     console.error('Error during checkout:', error)
-    return NextResponse.json({ message: 'Failed to process checkout', error: error.message }, { status: 500 })
+    throw error
   }
 }

@@ -1,11 +1,10 @@
 // app/api/mmt/rates/route.ts
 import { NextRequest, NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
-
-const prisma = new PrismaClient()
+import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 
 // UpdateRates: Push price per room per night
-export async function POST(request: NextRequest) {
+export const POST = withLogger(async (request: NextRequest) => {
   try {
     const { hotelId, rates, dateRange } = await request.json()
 
@@ -69,6 +68,6 @@ export async function POST(request: NextRequest) {
     })
   } catch (error) {
     console.error('Rate update error:', error)
-    return NextResponse.json({ error: 'Failed to update rates' }, { status: 500 })
+    throw error
   }
-}
+})

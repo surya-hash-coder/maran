@@ -1,7 +1,8 @@
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 
-export async function GET(request: Request) {
+export const GET = withLogger(async (request: NextRequest) => {
   try {
     const { searchParams } = new URL(request.url)
     const id = searchParams.get('id')
@@ -128,6 +129,6 @@ export async function GET(request: Request) {
     return NextResponse.json(responseData)
   } catch (error) {
     console.error('Error fetching booking details:', error)
-    return NextResponse.json({ message: 'Internal server error' }, { status: 500 })
+    throw error
   }
-}
+})

@@ -1,10 +1,9 @@
-import { NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
-import { getTokenFromRequest } from '@/utils/auth' // util you'll define
+import { NextRequest, NextResponse } from 'next/server'
+import { getTokenFromRequest } from '@/utils/auth'
+import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 
-const prisma = new PrismaClient()
-
-export async function POST(req: Request) {
+export const POST = withLogger(async (req: NextRequest) => {
   try {
     const token = getTokenFromRequest(req)
 
@@ -32,6 +31,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ message: 'Logout successful' })
   } catch (err: any) {
     console.error('Logout error:', err.message)
-    return NextResponse.json({ message: 'Server error' }, { status: 500 })
+    throw err
   }
-}
+})

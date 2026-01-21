@@ -1,11 +1,10 @@
 // app/api/mmt/inventory/route.ts
 import { NextRequest, NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
-
-const prisma = new PrismaClient()
+import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 
 // UpdateInventory: Push available room count per date
-export async function POST(request: NextRequest) {
+export const POST = withLogger(async (request: NextRequest) => {
   try {
     const { hotelId, rooms, dateRange } = await request.json()
 
@@ -70,6 +69,6 @@ export async function POST(request: NextRequest) {
     })
   } catch (error) {
     console.error('Inventory update error:', error)
-    return NextResponse.json({ error: 'Failed to update inventory' }, { status: 500 })
+    throw error
   }
-}
+})

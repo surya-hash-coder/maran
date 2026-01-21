@@ -1,11 +1,10 @@
 // app/api/mmt/cancel/route.ts
 import { NextRequest, NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
-
-const prisma = new PrismaClient()
+import { prisma } from '@/libs/prisma'
+import { withLogger } from '@/libs/withlogger'
 
 // CancelBooking: Accept/decline cancellations
-export async function POST(request: NextRequest) {
+export const POST = withLogger(async (request: NextRequest) => {
   try {
     const { mmtBookingId, bookingRef, cancellationReason, refundAmount } = await request.json()
 
@@ -113,13 +112,6 @@ export async function POST(request: NextRequest) {
     })
   } catch (error) {
     console.error('Booking cancellation error:', error)
-    return NextResponse.json(
-      {
-        success: false,
-        error: 'Failed to cancel booking',
-        canCancel: false
-      },
-      { status: 500 }
-    )
+    throw error
   }
-}
+})

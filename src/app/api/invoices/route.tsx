@@ -1,10 +1,11 @@
-import { NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
+import { NextRequest, NextResponse } from 'next/server';
+import { prisma } from '@/libs/prisma';
 import { format } from 'date-fns';
 import { toZonedTime } from 'date-fns-tz';
-const prisma = new PrismaClient();
+import { withLogger } from '@/libs/withlogger';
 
-export async function POST(request: Request) {
+
+export const POST = withLogger(async (request: NextRequest) => {
     try {
         const { bookingId } = await request.json();
 
@@ -179,9 +180,7 @@ export async function POST(request: Request) {
         return NextResponse.json(invoiceData, { status: 200 });
     } catch (error) {
         console.error('Invoice generation error:', error);
-        return NextResponse.json(
-            { error: 'Failed to generate invoice', details: error instanceof Error ? error.message : String(error) },
-            { status: 500 }
-        );
+        throw error;
     }
 }
+)
