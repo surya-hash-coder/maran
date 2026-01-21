@@ -52,7 +52,33 @@ export const GET = withLogger(async (req: NextRequest) => {
 
     // Online vs Walk-in
     if (isOnlineParam && isOnlineParam !== 'all') {
-      where.isonline = isOnlineParam === 'online'
+      // Walk-in: offline AND not MMT
+      if (isOnlineParam === 'walk-in') {
+        where.AND = [
+          { isonline: false }, // ✅ no null check
+          {
+            OR: [
+              { is_mmt: false },
+              { is_mmt: null } // ✅ allowed (nullable)
+            ]
+          }
+        ]
+      }
+
+      // Online: online AND not MMT
+      else if (isOnlineParam === 'online') {
+        where.AND = [
+          { isonline: true },
+          {
+            OR: [{ is_mmt: false }, { is_mmt: null }]
+          }
+        ]
+      }
+
+      // MMT: MMT bookings only
+      else if (isOnlineParam === 'mmt') {
+        where.is_mmt = true
+      }
     }
 
     // Query

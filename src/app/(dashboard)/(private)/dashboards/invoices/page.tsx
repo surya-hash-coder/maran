@@ -556,10 +556,15 @@ export default function BillingTable() {
                     <div className="mb-2">
                         <button
                             onClick={() => setShowFilters(!showFilters)}
-                            className="flex items-center gap-2 bg-white px-4 py-2.5 rounded-lg border border-gray-200 hover:bg-gray-50 transition-colors shadow-sm"
+                            className="flex items-center justify-between bg-white px-4 py-2.5 rounded-lg border border-gray-200 hover:bg-gray-50 transition-colors shadow-sm w-full"
                         >
-                            <Calendar size={18} className="text-[#c59f56]" />
-                            <span className="font-medium">Filter Options</span>
+                            {/* Icon and text on the left */}
+                            <div className="flex items-center gap-2">
+                                <Calendar size={18} className="text-[#c59f56]" />
+                                <span className="font-medium">Filter Options</span>
+                            </div>
+
+                            {/* Arrow on the right */}
                             <span className={`transform transition-transform ${showFilters ? 'rotate-180' : ''}`}>
                                 ↓
                             </span>
@@ -576,8 +581,7 @@ export default function BillingTable() {
                             >
                                 <X className="w-3.5 h-3.5 text-gray-500" />
                             </button>
-
-                            <div className="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                            <div className="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-4 gap-4">
                                 {/* From Date */}
                                 <div className="space-y-1">
                                     <label className="block text-xs font-medium text-gray-700 mb-1">
@@ -605,7 +609,7 @@ export default function BillingTable() {
                                     />
                                 </div>
 
-                                {/* Tax Type Filter */}
+                                {/* Tax Type */}
                                 <div className="space-y-1">
                                     <label className="block text-xs font-medium text-gray-700 mb-1">
                                         Tax Type
@@ -641,58 +645,45 @@ export default function BillingTable() {
                                     </div>
                                 </div>
 
-                                {/* Booking Source Filter */}
+                                {/* Booking Source */}
                                 <div className="space-y-1">
                                     <label className="block text-xs font-medium text-gray-700 mb-1">
                                         Booking Source
                                     </label>
-                                    <div className="flex items-center gap-3 bg-gray-50 p-2 rounded-md border border-gray-200">
-                                        <label className="inline-flex items-center">
-                                            <input
-                                                type="radio"
-                                                className="form-radio h-4 w-4 text-[#c59f56]"
-                                                checked={filters.isOnline === 'all'}
-                                                onChange={() => handleFilterChange('isOnline', 'all')}
-                                            />
-                                            <span className="ml-2 text-sm">All</span>
-                                        </label>
-                                        <label className="inline-flex items-center">
-                                            <input
-                                                type="radio"
-                                                className="form-radio h-4 w-4 text-[#c59f56]"
-                                                checked={filters.isOnline === 'online'}
-                                                onChange={() => handleFilterChange('isOnline', 'online')}
-                                            />
-                                            <span className="ml-2 text-sm">Online</span>
-                                        </label>
-                                        <label className="inline-flex items-center">
-                                            <input
-                                                type="radio"
-                                                className="form-radio h-4 w-4 text-[#c59f56]"
-                                                checked={filters.isOnline === 'walk-in'}
-                                                onChange={() => handleFilterChange('isOnline', 'walk-in')}
-                                            />
-                                            <span className="ml-2 text-sm">Walk-In</span>
-                                        </label>
+                                    <div className="flex flex-wrap items-center gap-3 bg-gray-50 p-2 rounded-md border border-gray-200">
+                                        {['all', 'online', 'walk-in', 'mmt'].map((val) => (
+                                            <label key={val} className="inline-flex items-center">
+                                                <input
+                                                    type="radio"
+                                                    className="form-radio h-4 w-4 text-[#c59f56]"
+                                                    checked={filters.isOnline === val}
+                                                    onChange={() => handleFilterChange('isOnline', val)}
+                                                />
+                                                <span className="ml-2 text-sm capitalize">{val}</span>
+                                            </label>
+                                        ))}
                                     </div>
                                 </div>
+                            </div>
 
-                                {/* Action Buttons - Will stack on smaller screens */}
-                                <div className="flex flex-col sm:flex-row md:flex-col lg:flex-row lg:items-end gap-2 md:col-span-4 lg:col-span-1">
-                                    <button
-                                        onClick={() => fetchBookings()}
-                                        className="flex-1 bg-[#c59f56] hover:bg-[#b38d45]  text-white px-3 py-2 h-10 rounded-md transition-all flex items-center justify-center gap-1.5 text-sm font-medium shadow-sm hover:shadow-md"
-                                    >
-                                        <FaSearch className="w-3.5 h-3.5" />
-                                        <span>Search</span>
-                                    </button>
-                                    <button
-                                        onClick={resetFilters}
-                                        className="flex-1 bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 px-3 py-2 h-10 rounded-md transition-colors text-sm font-medium shadow-sm hover:shadow-md"
-                                    >
-                                        Reset
-                                    </button>
-                                </div>
+                            {/* =========================
+        ACTION BUTTONS ROW
+    ========================= */}
+                            <div className="mt-4 flex justify-end gap-2">
+                                <button
+                                    onClick={() => fetchBookings()}
+                                    className="bg-[#c59f56] hover:bg-[#b38d45] text-white px-4 py-2 h-10 rounded-md transition-all flex items-center gap-2 text-sm font-medium shadow-sm hover:shadow-md"
+                                >
+                                    <FaSearch className="w-3.5 h-3.5" />
+                                    Search
+                                </button>
+
+                                <button
+                                    onClick={resetFilters}
+                                    className="bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 px-4 py-2 h-10 rounded-md transition-colors text-sm font-medium shadow-sm hover:shadow-md"
+                                >
+                                    Reset
+                                </button>
                             </div>
 
                             {dateError && (
@@ -714,6 +705,7 @@ export default function BillingTable() {
                             )}
                         </div>
                     )}
+
                     {/* Table */}
                     <div className="bg-white rounded-lg shadow-sm overflow-hidden border border-gray-200">
                         <div className="overflow-x-auto">
