@@ -204,7 +204,8 @@ export const POST = withLogger(async (request: NextRequest) => {
           method: validatedData.method,
           note: validatedData.note,
           transactionid: transact,
-          bankAccountId: validatedData.bank || null
+          bankAccountId: validatedData.bank || null,
+          isadvance: false
         }
       })
       console.log('Payment recorded:', payment)

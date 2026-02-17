@@ -173,7 +173,7 @@ export const POST = withLogger(async (req: NextRequest) => {
       checkIn,
       is_mmt,
       numberOfRooms,
-      selectedRooms, // Array of { roomId, isAc, price }
+      selectedRooms,
       isadvance,
       amount,
       method,

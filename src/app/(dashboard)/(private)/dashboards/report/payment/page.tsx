@@ -154,9 +154,9 @@ export default function MonthlyPaymentReport() {
     const net = reportData
         ? {
             bookingCount: reportData.currentMonthPayments.bookingCount,
-            cash: reportData.currentMonthPayments.cash - reportData.advancePaidPreviously.cash,
-            online: reportData.currentMonthPayments.online - reportData.advancePaidPreviously.online,
-            total: reportData.currentMonthPayments.total - reportData.advancePaidPreviously.total,
+            cash: reportData.currentMonthPayments.cash,
+            online: reportData.currentMonthPayments.online,
+            total: reportData.currentMonthPayments.total,
         }
         : null;
 
@@ -384,7 +384,7 @@ export default function MonthlyPaymentReport() {
                                         </tr>
 
                                         {/* Row 2 – previous advance */}
-                                        <tr className="border-b border-slate-100 hover:bg-slate-50 transition-colors">
+                                        {/* <tr className="border-b border-slate-100 hover:bg-slate-50 transition-colors">
                                             <td className="px-5 py-3 text-slate-700 font-medium">
                                                 <span className="inline-flex items-center gap-1.5">
                                                     <span className="text-amber-500 font-bold text-base leading-none">−</span>
@@ -400,10 +400,10 @@ export default function MonthlyPaymentReport() {
                                             <td className="px-5 py-3 text-right mono text-amber-600">
                                                 {fmt(reportData.advancePaidPreviously.online)}
                                             </td>
-                                        </tr>
+                                        </tr> */}
 
                                         {/* Row 3 – net */}
-                                        {net && (
+                                        {/* {net && (
                                             <tr className="border-b border-slate-200 bg-indigo-50/60 font-semibold">
                                                 <td className="px-5 py-3 text-indigo-900">
                                                     Net Amount
@@ -418,7 +418,7 @@ export default function MonthlyPaymentReport() {
                                                     {fmt(net.online)}
                                                 </td>
                                             </tr>
-                                        )}
+                                        )} */}
 
                                         {/* Row 4 – future advance */}
                                         <tr className="border-b border-slate-100 hover:bg-slate-50 transition-colors">
