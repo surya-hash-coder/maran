@@ -325,7 +325,6 @@ function payLabel(method: number | null | undefined): string {
   return 'Cash'
 }
 
-
 export const GET = withLogger(async (request: NextRequest) => {
   try {
     const searchParams = request.nextUrl.searchParams
@@ -546,30 +545,26 @@ export const GET = withLogger(async (request: NextRequest) => {
         from: toZonedTime(startDate, TIMEZONE).toISOString(),
         to: toZonedTime(endDate, TIMEZONE).toISOString()
       },
+      totalBookingsInMonth: checkinBookingIds.length,
+      currentMonthPayments: {
+        bookingCount: currentMonthBookingIds.size,
+        cash: parseFloat(currentMonth.cash.toFixed(2)),
+        online: parseFloat(currentMonth.online.toFixed(2)),
+        total: parseFloat((currentMonth.cash + currentMonth.online).toFixed(2))
+      },
 
-      summary: {
-        totalBookingsInMonth: checkinBookingIds.length,
+      advancePaidPreviously: {
+        bookingCount: advancePaidBookingIds.size,
+        cash: parseFloat(advancePaid.cash.toFixed(2)),
+        online: parseFloat(advancePaid.online.toFixed(2)),
+        total: parseFloat((advancePaid.cash + advancePaid.online).toFixed(2))
+      },
 
-        currentMonthPayments: {
-          bookingCount: currentMonthBookingIds.size,
-          cash: parseFloat(currentMonth.cash.toFixed(2)),
-          online: parseFloat(currentMonth.online.toFixed(2)),
-          total: parseFloat((currentMonth.cash + currentMonth.online).toFixed(2))
-        },
-
-        advancePaidPreviously: {
-          bookingCount: advancePaidBookingIds.size,
-          cash: parseFloat(advancePaid.cash.toFixed(2)),
-          online: parseFloat(advancePaid.online.toFixed(2)),
-          total: parseFloat((advancePaid.cash + advancePaid.online).toFixed(2))
-        },
-
-        futureAdvanceCollected: {
-          bookingCount: futureAdvanceBookingIds.size,
-          cash: parseFloat(futureAdvance.cash.toFixed(2)),
-          online: parseFloat(futureAdvance.online.toFixed(2)),
-          total: parseFloat((futureAdvance.cash + futureAdvance.online).toFixed(2))
-        }
+      futureAdvanceCollected: {
+        bookingCount: futureAdvanceBookingIds.size,
+        cash: parseFloat(futureAdvance.cash.toFixed(2)),
+        online: parseFloat(futureAdvance.online.toFixed(2)),
+        total: parseFloat((futureAdvance.cash + futureAdvance.online).toFixed(2))
       }
     }
 

@@ -140,7 +140,9 @@ export default function MonthlyPaymentReport() {
                 `/api/reports/monthly/payment?month=${selectedMonth}&year=${selectedYear}`
             );
             if (!res.ok) throw new Error("Failed to fetch report data");
-            setReportData(await res.json());
+            const data = await res.json();
+            console.log("Report data:", data);
+            setReportData(data);
         } catch (e) {
             setError(e instanceof Error ? e.message : "An error occurred");
         } finally {
@@ -160,11 +162,11 @@ export default function MonthlyPaymentReport() {
         }
         : null;
 
-    const grand = reportData && net
+    const grand = reportData
         ? {
-            cash: net.cash + reportData.futureAdvanceCollected.cash,
-            online: net.online + reportData.futureAdvanceCollected.online,
-            total: net.total + reportData.futureAdvanceCollected.total,
+            cash: reportData.currentMonthPayments.cash + reportData.futureAdvanceCollected.cash,
+            online: reportData.currentMonthPayments.online + reportData.futureAdvanceCollected.online,
+            total: reportData.currentMonthPayments.total + reportData.futureAdvanceCollected.total,
         }
         : null;
 
@@ -355,14 +357,17 @@ export default function MonthlyPaymentReport() {
                                 <table className="w-full text-sm">
                                     <thead>
                                         <tr className="border-b border-slate-100">
-                                            <th className="text-left px-5 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider w-1/2">
+                                            <th className="text-left px-5 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider w-2/5">
                                                 Description
                                             </th>
                                             <th className="text-right px-4 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider">
                                                 Cash
                                             </th>
-                                            <th className="text-right px-5 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                                            <th className="text-right px-4 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider">
                                                 Online
+                                            </th>
+                                            <th className="text-right px-5 py-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider w-1/5">
+                                                Total
                                             </th>
                                         </tr>
                                     </thead>
@@ -370,78 +375,53 @@ export default function MonthlyPaymentReport() {
                                         {/* Row 1 – current month */}
                                         <tr className="border-b border-slate-100 hover:bg-slate-50 transition-colors">
                                             <td className="px-5 py-3 text-slate-700 font-medium">
-                                                {monthLabel} Collections
-                                                <span className="ml-2 text-xs font-normal text-slate-400">
+                                                <div className="flex items-center gap-2">
+                                                    <span className="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
+                                                    {monthLabel} Collections
+                                                </div>
+                                                <span className="ml-5 text-xs font-normal text-slate-400">
                                                     ({reportData.currentMonthPayments.bookingCount} bookings)
                                                 </span>
                                             </td>
-                                            <td className="px-4 py-3 text-right mono text-slate-800">
+                                            <td className="px-4 py-3 text-right mono text-slate-800 font-medium">
                                                 {fmt(reportData.currentMonthPayments.cash)}
                                             </td>
-                                            <td className="px-5 py-3 text-right mono text-slate-800">
+                                            <td className="px-4 py-3 text-right mono text-slate-800 font-medium">
                                                 {fmt(reportData.currentMonthPayments.online)}
+                                            </td>
+                                            <td className="px-5 py-3 text-right mono text-slate-900 font-bold bg-slate-50/50">
+                                                {fmt(reportData.currentMonthPayments.total)}
                                             </td>
                                         </tr>
 
-                                        {/* Row 2 – previous advance */}
-                                        {/* <tr className="border-b border-slate-100 hover:bg-slate-50 transition-colors">
-                                            <td className="px-5 py-3 text-slate-700 font-medium">
-                                                <span className="inline-flex items-center gap-1.5">
-                                                    <span className="text-amber-500 font-bold text-base leading-none">−</span>
-                                                    Advance for {monthLabel}
-                                                </span>
-                                                <span className="ml-2 text-xs font-normal text-slate-400">
-                                                    (paid in previous months)
-                                                </span>
-                                            </td>
-                                            <td className="px-4 py-3 text-right mono text-amber-600">
-                                                {fmt(reportData.advancePaidPreviously.cash)}
-                                            </td>
-                                            <td className="px-5 py-3 text-right mono text-amber-600">
-                                                {fmt(reportData.advancePaidPreviously.online)}
-                                            </td>
-                                        </tr> */}
-
-                                        {/* Row 3 – net */}
-                                        {/* {net && (
-                                            <tr className="border-b border-slate-200 bg-indigo-50/60 font-semibold">
-                                                <td className="px-5 py-3 text-indigo-900">
-                                                    Net Amount
-                                                    <span className="ml-2 text-xs font-normal text-indigo-400">
-                                                        ({net.bookingCount} bookings)
-                                                    </span>
-                                                </td>
-                                                <td className="px-4 py-3 text-right mono text-indigo-700">
-                                                    {fmt(net.cash)}
-                                                </td>
-                                                <td className="px-5 py-3 text-right mono text-indigo-700">
-                                                    {fmt(net.online)}
-                                                </td>
-                                            </tr>
-                                        )} */}
-
-                                        {/* Row 4 – future advance */}
+                                        {/* Row 2 – future advance */}
                                         <tr className="border-b border-slate-100 hover:bg-slate-50 transition-colors">
                                             <td className="px-5 py-3 text-slate-700 font-medium">
-                                                <span className="inline-flex items-center gap-1.5">
-                                                    <span className="text-violet-500 font-bold text-base leading-none">+</span>
-                                                    Future Advance
-                                                </span>
-                                                <span className="ml-2 text-xs font-normal text-slate-400">
+                                                <div className="flex items-center gap-2">
+                                                    <span className="w-1.5 h-1.5 rounded-full bg-violet-500"></span>
+                                                    <span className="inline-flex items-center gap-1">
+                                                        <span className="text-violet-500 font-bold text-sm">+</span>
+                                                        Future Advance
+                                                    </span>
+                                                </div>
+                                                <span className="ml-5 text-xs font-normal text-slate-400">
                                                     ({reportData.futureAdvanceCollected.bookingCount} bookings)
                                                 </span>
                                             </td>
                                             <td className="px-4 py-3 text-right mono text-violet-600">
                                                 {fmt(reportData.futureAdvanceCollected.cash)}
                                             </td>
-                                            <td className="px-5 py-3 text-right mono text-violet-600">
+                                            <td className="px-4 py-3 text-right mono text-violet-600">
                                                 {fmt(reportData.futureAdvanceCollected.online)}
+                                            </td>
+                                            <td className="px-5 py-3 text-right mono text-violet-700 font-bold bg-violet-50/30">
+                                                {fmt(reportData.futureAdvanceCollected.total)}
                                             </td>
                                         </tr>
 
-                                        {/* Grand total - Unique dark teal instead of black */}
+                                        {/* Grand total */}
                                         {grand && (
-                                            <tr className="bg-teal-700 text-white font-bold">
+                                            <tr className="bg-gradient-to-r from-teal-700 to-teal-600 text-white font-bold">
                                                 <td className="px-5 py-4 rounded-bl-2xl">
                                                     <div className="flex items-center gap-2">
                                                         <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-white/20">
@@ -449,14 +429,17 @@ export default function MonthlyPaymentReport() {
                                                                 <path d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" strokeLinecap="round" strokeLinejoin="round" />
                                                             </svg>
                                                         </span>
-                                                        Grand Total
+                                                        <span>Grand Total</span>
                                                     </div>
                                                 </td>
                                                 <td className="px-4 py-4 text-right mono text-emerald-200">
                                                     {fmt(grand.cash)}
                                                 </td>
-                                                <td className="px-5 py-4 text-right mono text-sky-200 rounded-br-2xl">
+                                                <td className="px-4 py-4 text-right mono text-sky-200">
                                                     {fmt(grand.online)}
+                                                </td>
+                                                <td className="px-5 py-4 text-right mono text-white font-extrabold rounded-br-2xl bg-white/10">
+                                                    {fmt(grand.total)}
                                                 </td>
                                             </tr>
                                         )}
