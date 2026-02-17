@@ -46,7 +46,7 @@ model booking {
   is_mmt             Boolean?          @default(false)
   bookingReferenceId Int?
   purposeOfVisitId   Int?
-  bookingstatus      Int
+  bookingstatus      Int // 0-checkout, 1- checked out, 2 - advance , 3- cancelled
   services           service[]
   purposeOfVisit     purposeOfVisit?   @relation(fields: [purposeOfVisitId], references: [id])
   user               user?             @relation("BookingUser", fields: [userId], references: [id])

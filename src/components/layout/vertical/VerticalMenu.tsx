@@ -346,7 +346,10 @@ const VerticalMenu = ({ scrollMenu }: Props) => {
             {/* ================= Reports SubMenu =================== */}
             <SubMenu label="Reports" icon={<BarChart3 size={18} />}>
               <MenuItem icon={<BarChart3 size={18} />} onClick={() => handleNavigation('/dashboards/report/monthly')}>
-                Monthly Revenue
+                Monthly Tax Revenue
+              </MenuItem>
+              <MenuItem icon={<BarChart3 size={18} />} onClick={() => handleNavigation('/dashboards/report/payment')}>
+                Payment Report
               </MenuItem>
               <MenuItem icon={<TrendingUp size={18} />} onClick={() => handleNavigation('/dashboards/report')}>
                 General Report

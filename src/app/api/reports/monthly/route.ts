@@ -13,7 +13,6 @@ export const GET = withLogger(async (request: NextRequest) => {
       return NextResponse.json({ error: 'Month and year are required' }, { status: 400 })
     }
 
-    // Validate month and year
     const monthNum = parseInt(month)
     const yearNum = parseInt(year)
 
@@ -24,8 +23,6 @@ export const GET = withLogger(async (request: NextRequest) => {
     if (isNaN(yearNum) || yearNum < 2000 || yearNum > 2100) {
       return NextResponse.json({ error: 'Invalid year' }, { status: 400 })
     }
-
-    // Create date range for the selected month
     const startDate = new Date(`${year}-${month}-01T00:00:00.000Z`)
     const endDate = new Date(startDate)
     endDate.setMonth(endDate.getMonth() + 1)
@@ -34,10 +31,16 @@ export const GET = withLogger(async (request: NextRequest) => {
     const bills = await prisma.bill.findMany({
       where: {
         status: true,
-        istax: true, // Only taxable bookings
+        istax: true,
         createdAt: {
           gte: startDate,
           lt: endDate
+        },
+        booking: {
+          bookingstatus: {
+            not: 3
+          },
+          status: true
         }
       },
       include: {
@@ -60,10 +63,8 @@ export const GET = withLogger(async (request: NextRequest) => {
       }
     })
 
-    // Get all booking IDs from bills
     const bookingIds = bills.map(bill => bill.bookingId)
 
-    // Fetch bookingRoom data separately
     const bookingRooms = await prisma.bookingRoom.findMany({
       where: {
         bookingId: {
@@ -79,7 +80,6 @@ export const GET = withLogger(async (request: NextRequest) => {
       }
     })
 
-    // Group bookingRoom data by bookingId for easy lookup
     const bookingRoomMap = new Map()
     bookingRooms.forEach(room => {
       if (!bookingRoomMap.has(room.bookingId)) {
@@ -97,17 +97,11 @@ export const GET = withLogger(async (request: NextRequest) => {
       // Calculate extra bed charges
       let totalExtraBedCharges = 0
       rooms.forEach((room: any) => {
-        // If extraBeds > 0 and extraBedPrice is set, calculate charges
         if (room.extraBeds > 0 && room.extraBedPrice && room.stayed) {
-          // extra bed charges = number of extra beds * price per bed * number of days stayed
           totalExtraBedCharges += room.extraBeds * Number(room.extraBedPrice) * room.stayed
         }
       })
-
-      // Determine customer type - if GST number exists, it's a company
       const customerType = customer.gst_no && customer.gst_no.trim() !== '' ? 'company' : 'normal'
-
-      // Determine GST type - if GST doesn't start with 33, it's central
       let gstType = 'state'
       if (customer.gst_no && customer.gst_no.trim() !== '') {
         if (!customer.gst_no.startsWith('33')) {
@@ -119,13 +113,10 @@ export const GET = withLogger(async (request: NextRequest) => {
       let payType = 'cash'
       if (payment) {
         if (payment.method === 2) {
-          // online
           payType = 'upi'
         } else if (payment.method === 1) {
-          // card
           payType = 'card'
         } else {
-          // cash
           payType = 'cash'
         }
       }
@@ -146,7 +137,6 @@ export const GET = withLogger(async (request: NextRequest) => {
         originalTax: taxAmount,
         ogInvoiceValue: totalAmount,
         payType,
-        // Include these for debugging/verification
         _debug: {
           billServiceAmount: baseServiceAmount,
           extraBedCharges: totalExtraBedCharges,

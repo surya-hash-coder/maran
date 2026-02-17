@@ -3,7 +3,13 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/libs/prisma'
 import { withLogger } from '@/libs/withlogger'
 
-// Safe error logging function to avoid Next.js source map issues
+const IST_OFFSET_MS = 330 * 60 * 1000
+
+function toISTMidnightUTC(dateStr: string): Date {
+  const local = new Date(`${dateStr}T00:00:00.000`)
+  return new Date(local.getTime() - IST_OFFSET_MS)
+}
+
 function safeLogError(context: string, error: any) {
   console.error(`✗ ${context}`)
   console.error('Error details:', {
@@ -19,12 +25,12 @@ export const GET = withLogger(async (request: NextRequest) => {
   try {
     console.log('=== STEP 1: Parsing request parameters ===')
     const { searchParams } = new URL(request.url)
-    const startDate = searchParams.get('startDate')
-    const endDate = searchParams.get('endDate')
+    const startDate = searchParams.get('startDate') // expected: "YYYY-MM-DD"
+    const endDate = searchParams.get('endDate') // expected: "YYYY-MM-DD"
     const format = searchParams.get('format') || 'excel'
     const dataOnly = searchParams.get('dataOnly') === 'true'
 
-    // New filter parameters
+    // Filter parameters
     const customerId = searchParams.get('customerId')
     const roomId = searchParams.get('roomId')
     const bookedById = searchParams.get('bookedById')
@@ -44,32 +50,45 @@ export const GET = withLogger(async (request: NextRequest) => {
       return NextResponse.json({ error: 'Start date and end date are required' }, { status: 400 })
     }
 
+    const utcStart = toISTMidnightUTC(startDate)
+
+    // Advance endDate by 1 calendar day so the query is exclusive-end
+    const endLocal = new Date(`${endDate}T00:00:00.000`)
+    endLocal.setDate(endLocal.getDate() + 1)
+    const utcEnd = new Date(endLocal.getTime() - IST_OFFSET_MS)
+
+    console.log('UTC query window:', {
+      utcStart: utcStart.toISOString(),
+      utcEnd: utcEnd.toISOString()
+    })
+
     console.log('=== STEP 2: Building where clauses ===')
-    // Build dynamic where clauses
     const bookingWhere: any = {
       date: {
-        gte: new Date(startDate),
-        lte: new Date(endDate)
+        gte: utcStart,
+        lt: utcEnd // exclusive — lt, not lte
+      },
+      status: true,
+      bookingstatus: {
+        not: 3
       }
     }
 
-    // Add customer filter if provided
     if (customerId) {
       bookingWhere.customerId = parseInt(customerId)
       console.log('Added customer filter:', bookingWhere.customerId)
     }
 
-    // Add booked by filter if provided
     if (bookedById) {
       bookingWhere.bookedById = parseInt(bookedById)
       console.log('Added bookedBy filter:', bookingWhere.bookedById)
     }
 
-    // Add room filter if provided (requires filtering through bookedRooms relation)
     if (roomId) {
       bookingWhere.bookedRooms = {
         some: {
-          roomId: parseInt(roomId)
+          roomId: parseInt(roomId),
+          status: true
         }
       }
       console.log('Added room filter:', roomId)
@@ -80,20 +99,15 @@ export const GET = withLogger(async (request: NextRequest) => {
     console.log('=== STEP 3: Fetching bookings from database ===')
     let bookings
     try {
-      // First, check for orphaned bookings (bookings with invalid bookingTypeId)
+      // ── Orphaned booking guard (keeps Nov behaviour intact) ────────────────
       const allBookings = await prisma.booking.findMany({
         where: bookingWhere,
-        select: {
-          id: true,
-          bookingTypeId: true
-        }
+        select: { id: true, bookingTypeId: true }
       })
 
       const bookingTypeIds = [...new Set(allBookings.map(b => b.bookingTypeId))]
       const existingBookingTypes = await prisma.bookingType.findMany({
-        where: {
-          id: { in: bookingTypeIds }
-        },
+        where: { id: { in: bookingTypeIds } },
         select: { id: true }
       })
 
@@ -108,14 +122,11 @@ export const GET = withLogger(async (request: NextRequest) => {
         )
         console.warn('Missing bookingTypeIds:', [...new Set(orphanedBookings.map(b => b.bookingTypeId))])
 
-        // Filter out orphaned bookings
-        bookingWhere.id = {
-          notIn: orphanedBookings.map(b => b.id)
-        }
+        bookingWhere.id = { notIn: orphanedBookings.map(b => b.id) }
         console.log(`Excluding ${orphanedBookings.length} orphaned bookings from export`)
       }
+      // ── End orphaned booking guard ─────────────────────────────────────────
 
-      // Now fetch with all includes
       bookings = await prisma.booking.findMany({
         where: bookingWhere,
         include: {
@@ -123,20 +134,19 @@ export const GET = withLogger(async (request: NextRequest) => {
           bookingType: true,
           bookedBy: true,
           bookedRooms: {
+            where: { status: true },
             include: {
               room: {
-                include: {
-                  type: true
-                }
+                include: { type: true }
               }
             }
           },
-          payments: true,
+          payments: {
+            where: { status: true }
+          },
           bill: true
         },
-        orderBy: {
-          date: 'asc'
-        }
+        orderBy: { date: 'asc' }
       })
       console.log('✓ Bookings fetched successfully:', bookings.length)
     } catch (bookingError: any) {
@@ -150,17 +160,15 @@ export const GET = withLogger(async (request: NextRequest) => {
       expenses = await prisma.expense.findMany({
         where: {
           date: {
-            gte: new Date(startDate),
-            lte: new Date(endDate)
+            gte: utcStart,
+            lt: utcEnd
           }
         },
         include: {
           category: true,
           recorder: true
         },
-        orderBy: {
-          date: 'asc'
-        }
+        orderBy: { date: 'asc' }
       })
       console.log('✓ Expenses fetched successfully:', expenses.length)
     } catch (expenseError: any) {
@@ -190,7 +198,12 @@ export const GET = withLogger(async (request: NextRequest) => {
       data: reportData,
       period: {
         startDate,
-        endDate
+        endDate,
+        // Expose exact UTC window for debugging
+        _utcWindow: {
+          from: utcStart.toISOString(),
+          to: utcEnd.toISOString()
+        }
       },
       filters: {
         customerId: customerId ? parseInt(customerId) : null,
@@ -202,11 +215,13 @@ export const GET = withLogger(async (request: NextRequest) => {
   } catch (error: any) {
     console.error('=== FATAL ERROR IN EXPORT API ===')
     safeLogError('MAIN ERROR', error)
-
     throw error
   }
 })
 
+// ─────────────────────────────────────────────────────────────────────────────
+// processBookingData — unchanged business logic
+// ─────────────────────────────────────────────────────────────────────────────
 function processBookingData(bookings: any[], expenses: any[] = []) {
   console.log('>>> Processing bookings data...')
 
@@ -233,11 +248,8 @@ function processBookingData(bookings: any[], expenses: any[] = []) {
     }
 
     console.log('>>> Processing individual bookings...')
-    // Process bookings with better null handling
     processedData.bookings = bookings.map((booking, index) => {
       try {
-        // console.log(`Processing booking ${index + 1}/${bookings.length}:`, booking.id)
-
         const totalAmount = booking.bill?.totalAmount || 0
         const totalPaid = (booking.payments || []).reduce((sum: number, payment: any) => {
           return sum + Number(payment?.amount || 0)
@@ -288,13 +300,10 @@ function processBookingData(bookings: any[], expenses: any[] = []) {
     })
 
     console.log('>>> Calculating payment totals...')
-    // Calculate payment totals (income from bookings)
-    processedData.bookings.forEach((booking, index) => {
+    processedData.bookings.forEach(booking => {
       try {
         processedData.summary.totalIncome += booking.totalPaid
         processedData.summary.totalRooms += booking.roomsCount
-
-        // Count payment methods
         ;(booking.payments || []).forEach((payment: { method: any; amount: number }) => {
           switch (payment.method) {
             case 0:
@@ -314,7 +323,6 @@ function processBookingData(bookings: any[], expenses: any[] = []) {
     })
 
     console.log('>>> Processing expenses...')
-    // Process all expense entries
     expenses.forEach((expense, index) => {
       try {
         const amount = Number(expense.amount || 0)
@@ -329,7 +337,6 @@ function processBookingData(bookings: any[], expenses: any[] = []) {
     })
 
     console.log('>>> Calculating net revenue...')
-    // Calculate net revenue
     processedData.summary.netRevenue =
       processedData.summary.totalIncome + processedData.summary.otherIncome - processedData.summary.totalExpenses
 
@@ -341,10 +348,8 @@ function processBookingData(bookings: any[], expenses: any[] = []) {
         : 0
 
     console.log('>>> Creating daily summary...')
-    // Create daily summary
     const dailySummary: Record<string, any> = {}
 
-    // Process bookings (income)
     processedData.bookings.forEach(booking => {
       try {
         const date = new Date(booking.date).toISOString().split('T')[0]
@@ -367,7 +372,6 @@ function processBookingData(bookings: any[], expenses: any[] = []) {
       }
     })
 
-    // Process all expense entries
     expenses.forEach(expense => {
       try {
         const date = new Date(expense.date).toISOString().split('T')[0]
@@ -382,7 +386,6 @@ function processBookingData(bookings: any[], expenses: any[] = []) {
             rooms: 0
           }
         }
-
         const amount = Number(expense.amount || 0)
         if (expense.entrytype) {
           dailySummary[date].otherIncome += amount
@@ -394,7 +397,6 @@ function processBookingData(bookings: any[], expenses: any[] = []) {
       }
     })
 
-    // Calculate daily net revenue
     Object.keys(dailySummary).forEach(date => {
       dailySummary[date].netRevenue =
         dailySummary[date].income + dailySummary[date].otherIncome - dailySummary[date].expenses
