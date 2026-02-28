@@ -47,7 +47,7 @@ model booking {
   is_full_checkin    Boolean?
   bookingReferenceId Int?
   purposeOfVisitId   Int?
-  bookingstatus      Int // 0-checkout, 1- checked out, 2 - advance , 3- cancelled
+  bookingstatus      Int // 0-checkout, 1- checked in, 2 - advance , 3- cancelled
   services           service[]
   purposeOfVisit     purposeOfVisit?   @relation(fields: [purposeOfVisitId], references: [id])
   user               user?             @relation("BookingUser", fields: [userId], references: [id])
