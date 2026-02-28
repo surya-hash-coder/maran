@@ -165,7 +165,7 @@ const Menu: ForwardRefRenderFunction<HTMLMenuElement, MenuProps> = (props, ref) 
 
   useEffect(() => {
     setOpenSubmenu([...openSubmenusRef.current])
-    openSubmenusRef.current = []
+    // openSubmenusRef.current = []
   }, [pathname])
 
   // UseEffect, update verticalNav state to set initial values and update values on change

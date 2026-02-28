@@ -104,39 +104,6 @@ export default function BookingPage() {
   // Calculate remaining balance AFTER existing payments
   const remainingBalance = Math.max(0, grossTotal - totalExistingPayments)
 
-  // Calculate final amount due AFTER new advance (if entered)
-  const newAdvanceAmount = isAdvance ? parseFloat(advanceamount) || 0 : 0
-  const finalAmountDue = Math.max(0, remainingBalance - newAdvanceAmount)
-  // Add this state at the top of your component
-
-  // Calculate total existing advance paid
-  const totalExistingAdvance = existingPayments.reduce(
-    (sum, payment) => sum + (payment.isAdvance ? payment.amount : 0),
-    0
-  )
-  // const taxableAmount = selectedRooms.reduce((sum, room) => {
-  //   const base = isonline
-  //     ? room.acSelected
-  //       ? Number(room.online_acPrice)
-  //       : Number(room.online_nonAcPrice)
-  //     : room.acSelected
-  //       ? Number(room.acPrice)
-  //       : Number(room.nonAcPrice)
-  //   const extra = room.extraBed ? Number(room.extraBedPrice || 0) : 0
-  //   return sum + (base + extra) * stay // Multiply by stayDays
-  // }, 0)
-
-  // const taxAmount = includeTax ? taxableAmount * (parseFloat(taxper) / 100) : 0
-  // const grossTotal = totalRoomPrice + taxAmount
-
-  // // Calculate total existing payments (including non-advance)
-  // const totalExistingPayments = existingPayments.reduce((sum, payment) => sum + payment.amount, 0)
-
-  // // Update your grand total calculation
-  // const grandTotal = Math.max(0, totalRoomPrice + taxAmount - totalExistingPayments)
-
-  // // Or if you want to only deduct advance payments:
-  // const grandTotalAfterAdvance = Math.max(0, totalRoomPrice + taxAmount - totalExistingAdvance)
   const getDateTimeString = (date, time) => {
     const [hours, minutes] = time.split(':')
     const newDate = new Date(date)
@@ -338,12 +305,6 @@ export default function BookingPage() {
     const year = date.getFullYear()
     return `${day}-${month}-${year}`
   }
-  const formatDate = date => {
-    const day = date.getDate().toString().padStart(2, '0')
-    const month = (date.getMonth() + 1).toString().padStart(2, '0')
-    const year = date.getFullYear()
-    return `${day}-${month}-${year}`
-  }
 
   const handleManualDateChange = e => {
     try {
@@ -502,12 +463,14 @@ export default function BookingPage() {
         }
 
         // Room arrays
-        selectedRooms.forEach((room, index) => {
+        const newRoomsOnly = selectedRooms.filter(room => !room.alreadyCheckedIn)
+        newRoomsOnly.forEach((room, index) => {
           formData.append(`roomIds[${index}]`, room.id)
           formData.append(`extraBeds[${index}]`, room.extraBed ? 1 : 0)
           formData.append(`adults[${index}]`, room.adults)
           formData.append(`children[${index}]`, room.children)
           formData.append(`isAcs[${index}]`, room.acSelected)
+          formData.append(`isCheckInNow[${index}]`, room.isCheckInNow ?? false)
         })
 
         // Occupancy details (only for rooms that have them)
@@ -617,6 +580,9 @@ export default function BookingPage() {
     setSelectedRooms(updatedRooms)
   }
 
+  const handleCheckInNowChange = (index, value) => {
+    setSelectedRooms(prev => prev.map((room, i) => (i === index ? { ...room, isCheckInNow: value } : room)))
+  }
   const handleExtraBedChange = (index, checked) => {
     setSelectedRooms(prev => prev.map((room, i) => (i === index ? { ...room, extraBed: checked } : room)))
   }
@@ -693,7 +659,9 @@ export default function BookingPage() {
 
       // Map rooms
       const bookingRooms = booking.rooms
-        .map(roomNumber => {
+        .map((roomItem, i) => {
+          const roomNumber = typeof roomItem === 'object' ? roomItem.roomNumber : roomItem
+          const isAlreadyCheckedIn = typeof roomItem === 'object' ? roomItem.isCheckIn : false
           const roomObj = rooms.find(r => r.roomNumber === roomNumber)
           if (roomObj) {
             return {
@@ -701,7 +669,9 @@ export default function BookingPage() {
               acSelected: true,
               adults: 1,
               children: 0,
-              extraBed: false
+              extraBed: false,
+              isCheckInNow: !isAlreadyCheckedIn, // don't auto-check-in already checked rooms
+              alreadyCheckedIn: isAlreadyCheckedIn // lock the UI for these rooms
             }
           }
           return null
@@ -829,12 +799,9 @@ export default function BookingPage() {
 
                           <div className='mt-3'>
                             <div className='flex flex-wrap gap-1'>
-                              {booking.rooms.slice(0, 3).map(roomNumber => (
-                                <span
-                                  key={roomNumber}
-                                  className='bg-white border border-gray-200 text-xs px-2 py-1 rounded'
-                                >
-                                  {roomNumber}
+                              {booking.rooms.slice(0, 3).map((room, i) => (
+                                <span key={i} className='bg-white border border-gray-200 text-xs px-2 py-1 rounded'>
+                                  {typeof room === 'object' ? room.roomNumber : room}
                                 </span>
                               ))}
                               {booking.rooms.length > 3 && (
@@ -879,7 +846,8 @@ export default function BookingPage() {
                             acSelected: true,
                             adults: 1,
                             children: 0,
-                            extraBed: false
+                            extraBed: false,
+                            isCheckInNow: true
                           }
                         ])
                       }
@@ -988,6 +956,7 @@ export default function BookingPage() {
                   Online Booking
                 </label>
               </div>
+
               {/* Selected Rooms Details Accordion */}
               {selectedRooms.map((room, index) => {
                 const basePrice = isonline
@@ -1000,39 +969,118 @@ export default function BookingPage() {
                 const extraBedPrice = room.extraBed ? Number(room.extraBedPrice || 0) : 0
                 const totalPrice = basePrice + extraBedPrice
                 const maxOccupancy = room.occupancy
+                const isLocked = room.alreadyCheckedIn === true
 
                 return (
-                  <div key={room.id} className='border rounded-xl p-4 mt-4 shadow-lg bg-white'>
+                  <div
+                    key={room.id}
+                    className={`border rounded-xl p-4 mt-4 shadow-lg bg-white transition-all ${
+                      isLocked ? 'border-green-300 bg-green-50 opacity-80' : 'border-gray-200'
+                    }`}
+                  >
+                    {/* Header */}
                     <div
-                      className='flex items-center justify-between cursor-pointer'
-                      onClick={() => toggleAccordion(index)}
+                      className='flex items-center justify-between'
+                      onClick={() => !isLocked && toggleAccordion(index)}
                     >
-                      <div>
-                        <h4 className='text-lg font-semibold text-gray-800'>Room #{room.roomNumber}</h4>
-                        <div className='flex gap-10'>
-                          <p className='text-sm text-gray-500'>Total: ₹{totalPrice}</p>
-                          <p>Maximum occupancy : {maxOccupancy}</p>
+                      <div className='flex items-center gap-3'>
+                        <div className={`p-2 rounded-lg ${isLocked ? 'bg-green-100' : 'bg-blue-50'}`}>
+                          <BedDouble className={`w-5 h-5 ${isLocked ? 'text-green-600' : 'text-blue-500'}`} />
+                        </div>
+                        <div>
+                          <div className='flex items-center gap-2'>
+                            <h4 className='text-lg font-semibold text-gray-800'>Room #{room.roomNumber}</h4>
+                            {isLocked && (
+                              <span className='flex items-center gap-1 text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full font-medium'>
+                                <Lock className='w-3 h-3' /> Checked In
+                              </span>
+                            )}
+                          </div>
+                          <div className='flex gap-4 mt-0.5'>
+                            <p className='text-sm text-gray-500'>₹{totalPrice}</p>
+                            <p className='text-sm text-gray-400'>Max {maxOccupancy} guests</p>
+                          </div>
                         </div>
                       </div>
-                      <div className='flex items-center gap-4'>
-                        <button
-                          onClick={e => {
-                            e.stopPropagation()
-                            handleRemoveRoom(index)
-                          }}
-                          className='text-red-500 text-sm hover:underline'
-                        >
-                          Remove
-                        </button>
-                        <button className='text-sm text-blue-600 hover:underline'>
-                          {expandedRooms[index] ? 'Hide' : 'Details'}
-                        </button>
+
+                      <div className='flex items-center gap-3'>
+                        {/* Check-in Now toggle — hidden if already checked in */}
+                        {!isLocked && (
+                          <label
+                            className='flex items-center gap-2 cursor-pointer select-none'
+                            onClick={e => e.stopPropagation()}
+                          >
+                            <div className='relative'>
+                              <input
+                                type='checkbox'
+                                checked={room.isCheckInNow ?? true}
+                                onChange={e => handleCheckInNowChange(index, e.target.checked)}
+                                id={`checkin-${room.id}`}
+                                className='sr-only'
+                              />
+                              <div
+                                className={`w-10 h-5 rounded-full transition-colors ${
+                                  room.isCheckInNow ? 'bg-blue-500' : 'bg-gray-300'
+                                }`}
+                              />
+                              <div
+                                className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${
+                                  room.isCheckInNow ? 'translate-x-5' : 'translate-x-0'
+                                }`}
+                              />
+                            </div>
+                            <span className='text-sm font-medium text-gray-700'>Check-in Now</span>
+                          </label>
+                        )}
+
+                        {!isLocked && (
+                          <div className='flex items-center gap-2'>
+                            <button
+                              onClick={e => {
+                                e.stopPropagation()
+                                handleRemoveRoom(index)
+                              }}
+                              className='flex items-center justify-center gap-1 text-red-400 hover:text-red-600 transition-colors p-1 rounded min-w-[70px]'
+                            >
+                              <X className='w-4 h-4' />
+                              <span className='text-sm'>Remove</span>
+                            </button>
+
+                            <button
+                              onClick={e => {
+                                e.stopPropagation()
+                                toggleAccordion(index)
+                              }}
+                              className='flex items-center justify-center gap-1 text-gray-400 hover:text-gray-600 transition-colors p-1 rounded min-w-[60px]'
+                            >
+                              {expandedRooms[index] ? (
+                                <>
+                                  <ChevronUp className='w-4 h-4' />
+                                  <span className='text-sm'>Hide</span>
+                                </>
+                              ) : (
+                                <>
+                                  <ChevronDown className='w-4 h-4' />
+                                  <span className='text-sm'>Details</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        )}
                       </div>
                     </div>
 
-                    {/* Accordion Body */}
-                    {expandedRooms[index] && (
-                      <div className='grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4'>
+                    {/* Locked room info strip */}
+                    {isLocked && (
+                      <div className='mt-3 flex items-center gap-2 text-sm text-green-700 bg-green-100 rounded-lg px-3 py-2'>
+                        <Clock className='w-4 h-4 shrink-0' />
+                        <span>This room was checked in earlier and cannot be modified.</span>
+                      </div>
+                    )}
+
+                    {/* Accordion Body — hidden for locked rooms */}
+                    {!isLocked && expandedRooms[index] && (
+                      <div className='grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4 pt-4 border-t'>
                         {/* Adults */}
                         <div>
                           <label className='block text-sm font-medium mb-1'>Adults</label>
@@ -1040,12 +1088,9 @@ export default function BookingPage() {
                             type='number'
                             min='1'
                             value={room.adults}
-                            onChange={e => {
-                              const newAdults = Math.max(1, Number(e.target.value))
-                              handleGuestChange(index, 'adults', newAdults)
-                            }}
-                            className={`w-full px-3 py-2 border rounded-lg ${
-                              room.adults + room.children > maxOccupancy ? 'border-red-500' : ''
+                            onChange={e => handleGuestChange(index, 'adults', Math.max(1, Number(e.target.value)))}
+                            className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-300 ${
+                              room.adults + room.children > maxOccupancy ? 'border-red-500' : 'border-gray-300'
                             }`}
                           />
                         </div>
@@ -1057,67 +1102,61 @@ export default function BookingPage() {
                             type='number'
                             min='0'
                             value={room.children}
-                            onChange={e => {
-                              const newChildren = Math.max(0, Number(e.target.value))
-                              handleGuestChange(index, 'children', newChildren)
-                            }}
-                            className={`w-full px-3 py-2 border rounded-lg ${
-                              room.adults + room.children > maxOccupancy ? 'border-red-500' : ''
+                            onChange={e => handleGuestChange(index, 'children', Math.max(0, Number(e.target.value)))}
+                            className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-300 ${
+                              room.adults + room.children > maxOccupancy ? 'border-red-500' : 'border-gray-300'
                             }`}
                           />
                         </div>
 
-                        {/* Occupancy Error Message */}
                         {parseInt(room.adults) + parseInt(room.children) > maxOccupancy && (
-                          <div className='col-span-2'>
-                            <p className='text-red-500 text-sm'>
-                              Total guests exceed room capacity. Max allowed: {maxOccupancy}.
-                            </p>
+                          <div className='col-span-2 flex items-center gap-2 text-red-500 text-sm bg-red-50 rounded-lg px-3 py-2'>
+                            <AlertTriangle className='w-4 h-4 shrink-0' />
+                            Total guests exceed capacity. Max allowed: {maxOccupancy}.
                           </div>
                         )}
 
                         {/* AC Selection */}
-                        <div className='col-span-2 flex items-center gap-2 mt-2'>
+                        <div className='col-span-2 flex items-center gap-3 p-3 bg-gray-50 rounded-lg'>
                           <input
                             type='checkbox'
                             checked={room.acSelected || false}
                             onChange={e => handleAcChange(index, e.target.checked)}
-                            id={`ac-${index}`}
-                            className='form-checkbox'
+                            id={`ac-${room.id}`}
+                            className='w-4 h-4 text-blue-600 rounded'
                           />
-                          <label htmlFor={`ac-${index}`} className='text-sm font-medium'>
-                            AC Room (₹{isonline ? room.online_acPrice : room.acPrice}) / Non-AC (₹
-                            {isonline ? room.online_nonAcPrice : room.nonAcPrice})
+                          <label htmlFor={`ac-${room.id}`} className='text-sm font-medium cursor-pointer'>
+                            AC Room
+                            <span className='ml-2 text-gray-500 font-normal'>
+                              AC ₹{isonline ? room.online_acPrice : room.acPrice} / Non-AC ₹
+                              {isonline ? room.online_nonAcPrice : room.nonAcPrice}
+                            </span>
                           </label>
                         </div>
 
                         {/* Extra Bed */}
-                        <div className='col-span-2 flex items-center gap-2'>
+                        <div className='col-span-2 flex items-center gap-3 p-3 bg-gray-50 rounded-lg'>
                           <input
                             type='checkbox'
                             checked={room.extraBed || false}
                             onChange={e => handleExtraBedChange(index, e.target.checked)}
-                            id={`extraBed-${index}`}
-                            className='form-checkbox'
+                            id={`extraBed-${room.id}`}
+                            className='w-4 h-4 text-blue-600 rounded'
                           />
-                          <label htmlFor={`extraBed-${index}`} className='text-sm font-medium'>
-                            Extra Bed (+₹{room.extraBedPrice || 0})
+                          <label htmlFor={`extraBed-${room.id}`} className='text-sm font-medium cursor-pointer'>
+                            Extra Bed
+                            <span className='ml-2 text-gray-500 font-normal'>+₹{room.extraBedPrice || 0}</span>
                           </label>
                         </div>
 
-                        {/* Auto-calculated Price */}
-                        <div className='col-span-2'>
-                          <label className='block text-sm font-medium mb-1'>Total Price</label>
-                          <input
-                            type='number'
-                            value={totalPrice}
-                            disabled
-                            className='w-full px-3 py-2 border rounded-lg bg-gray-100 text-gray-700 cursor-not-allowed'
-                          />
+                        {/* Total Price */}
+                        <div className='col-span-2 flex items-center justify-between bg-blue-50 rounded-lg px-4 py-3'>
+                          <span className='text-sm font-medium text-blue-800'>Room Total</span>
+                          <span className='text-lg font-bold text-blue-900'>₹{totalPrice.toFixed(2)}</span>
                         </div>
 
-                        {/* NEW: Occupancy Details Toggle */}
-                        <div className='col-span-2 border-t pt-4 mt-4'>
+                        {/* Occupancy Details Toggle */}
+                        <div className='col-span-2 border-t pt-4'>
                           <button
                             type='button'
                             onClick={() => toggleOccupancyDetails(index)}
@@ -1134,77 +1173,68 @@ export default function BookingPage() {
                             )}
                           </button>
 
-                          {/* Occupancy Details Form */}
                           {room.showOccupancyDetails && (
                             <div className='mt-4 space-y-4 bg-gray-50 p-4 rounded-lg'>
-                              <h4 className='text-md font-medium text-gray-800'>
-                                Occupancy Details for Room #{room.roomNumber}
+                              <h4 className='text-sm font-semibold text-gray-800'>
+                                Occupancy Details — Room #{room.roomNumber}
                               </h4>
 
-                              {/* Occupant Name */}
                               <div>
-                                <label className='block text-sm font-medium mb-1'>Occupant Full Name</label>
+                                <label className='block text-sm font-medium mb-1'>Full Name</label>
                                 <input
                                   value={room.occupantName || ''}
                                   onChange={e => handleOccupancyChange(index, 'occupantName', e.target.value)}
-                                  className='w-full p-3 border rounded-lg'
-                                  placeholder='Enter occupant name'
+                                  className='w-full p-2.5 border border-gray-300 rounded-lg text-sm'
+                                  placeholder='Occupant name'
                                 />
                               </div>
 
-                              {/* Occupant Address */}
                               <div>
-                                <label className='block text-sm font-medium mb-1'>Occupant Address</label>
+                                <label className='block text-sm font-medium mb-1'>Address</label>
                                 <input
                                   value={room.occupantAddress || ''}
                                   onChange={e => handleOccupancyChange(index, 'occupantAddress', e.target.value)}
-                                  className='w-full p-3 border rounded-lg'
-                                  placeholder='Enter occupant address'
+                                  className='w-full p-2.5 border border-gray-300 rounded-lg text-sm'
+                                  placeholder='Occupant address'
                                 />
                               </div>
 
-                              {/* Occupant Phone */}
                               <div>
-                                <label className='block text-sm font-medium mb-1'>Occupant Phone</label>
+                                <label className='block text-sm font-medium mb-1'>Phone</label>
                                 <input
                                   value={room.occupantPhone || ''}
                                   onChange={e => handleOccupancyChange(index, 'occupantPhone', e.target.value)}
-                                  className='w-full p-3 border rounded-lg'
-                                  placeholder='Enter occupant phone number'
+                                  className='w-full p-2.5 border border-gray-300 rounded-lg text-sm'
+                                  placeholder='Occupant phone'
                                 />
                               </div>
 
-                              {/* Photo Capture */}
                               <div>
-                                <label className='block text-sm font-medium mb-1'>Occupant Photo</label>
-                                <div className='flex flex-col items-center gap-3'>
-                                  {room.capturedImage ? (
-                                    <div className='relative'>
-                                      <img
-                                        src={URL.createObjectURL(room.capturedImage)}
-                                        alt='Captured occupant'
-                                        className='w-32 h-32 object-cover rounded-lg border'
-                                      />
-                                      <button
-                                        type='button'
-                                        onClick={() => handleOccupancyChange(index, 'capturedImage', null)}
-                                        className='absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1'
-                                      >
-                                        <X className='w-4 h-4' />
-                                      </button>
-                                    </div>
-                                  ) : (
-                                    <div
-                                      className='border-2 border-dashed rounded-lg w-full p-8 text-center cursor-pointer bg-gray-50 hover:bg-gray-100 transition-colors'
-                                      onClick={() => openCameraForRoom(index)}
+                                <label className='block text-sm font-medium mb-1'>Photo</label>
+                                {room.capturedImage ? (
+                                  <div className='relative inline-block'>
+                                    <img
+                                      src={URL.createObjectURL(room.capturedImage)}
+                                      alt='Captured occupant'
+                                      className='w-32 h-32 object-cover rounded-lg border'
+                                    />
+                                    <button
+                                      type='button'
+                                      onClick={() => handleOccupancyChange(index, 'capturedImage', null)}
+                                      className='absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1'
                                     >
-                                      <div className='flex flex-col items-center justify-center gap-2'>
-                                        <Camera className='w-8 h-8 text-gray-400' />
-                                        <p className='text-sm text-gray-500'>Tap to take photo</p>
-                                      </div>
-                                    </div>
-                                  )}
-                                </div>
+                                      <X className='w-3 h-3' />
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <div
+                                    className='border-2 border-dashed border-gray-300 rounded-lg p-6 text-center cursor-pointer hover:bg-gray-100 transition-colors'
+                                    onClick={() => openCameraForRoom(index)}
+                                  >
+                                    <Camera className='w-6 h-6 text-gray-400 mx-auto mb-1' />
+                                    <p className='text-xs text-gray-500'>Tap to take photo</p>
+                                  </div>
+                                )}
                               </div>
                             </div>
                           )}

@@ -105,14 +105,14 @@ const StyledSubMenu = styled.li<StyledSubMenuProps>`
 
   > .${menuClasses.button} {
     ${({ level, disabled, active, children, isCollapsed, isPopoutWhenCollapsed }) =>
-      menuButtonStyles({
-        level,
-        active,
-        disabled,
-        children,
-        isCollapsed,
-        isPopoutWhenCollapsed
-      })};
+    menuButtonStyles({
+      level,
+      active,
+      disabled,
+      children,
+      isCollapsed,
+      isPopoutWhenCollapsed
+    })};
     ${({ buttonStyles }) => buttonStyles};
   }
 `
@@ -227,7 +227,7 @@ const SubMenu: ForwardRefRenderFunction<HTMLLIElement, SubMenuProps> = (props, r
 
     toggleOpenSubmenu?.({ level, label, active, id })
     onOpenChange?.(!isSubMenuOpen)
-    if (openSubmenusRef?.current && openSubmenusRef?.current.length > 0) openSubmenusRef.current = []
+    // if (openSubmenusRef?.current && openSubmenusRef?.current.length > 0) openSubmenusRef.current = []
   }
 
   const handleOnClick = (event: MouseEvent<HTMLAnchorElement, globalThis.MouseEvent>) => {
@@ -286,17 +286,28 @@ const SubMenu: ForwardRefRenderFunction<HTMLLIElement, SubMenuProps> = (props, r
     }
   }, [isCollapsed, level, active])
 
+  // useEffect(() => {
+  //   if (confirmUrlInChildren(children, pathname)) {
+  //     openSubmenusRef?.current.push({ level, label, active: true, id })
+  //   } else {
+  //     if (defaultOpen) {
+  //       openSubmenusRef?.current.push({ level, label, active: false, id })
+  //     }
+  //   }
+  //   // eslint-disable-next-line react-hooks/exhaustive-deps
+  // }, [pathname])
+
   useEffect(() => {
+    if (!openSubmenusRef?.current) return
+
+    const exists = openSubmenusRef.current.find(sub => sub.id === id)
+
     if (confirmUrlInChildren(children, pathname)) {
-      openSubmenusRef?.current.push({ level, label, active: true, id })
-    } else {
-      if (defaultOpen) {
-        openSubmenusRef?.current.push({ level, label, active: false, id })
+      if (!exists) {
+        openSubmenusRef.current.push({ level, label, active: true, id })
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
+  }, [pathname])
   // Change active state when the url changes
   useEffect(() => {
     // Check if the current url matches any of the children urls

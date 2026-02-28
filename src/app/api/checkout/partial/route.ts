@@ -244,7 +244,6 @@ export const POST = withLogger(async (request: NextRequest) => {
   }
 })
 
-// GET endpoint to fetch checkout-eligible rooms for a booking
 export const GET = withLogger(async (request: NextRequest) => {
   try {
     const { searchParams } = new URL(request.url)
@@ -273,8 +272,9 @@ export const GET = withLogger(async (request: NextRequest) => {
       return NextResponse.json({ success: false, error: 'Booking not found' }, { status: 404 })
     }
 
+    // Only filter rooms that have isCheckIn true AND are not checked out
     const eligibleRooms = booking.bookedRooms
-      .filter(br => !br.isCheckedOut)
+      .filter(br => br.isCheckIn === true && !br.isCheckedOut)
       .map(br => ({
         bookingRoomId: br.id,
         roomId: br.roomId,

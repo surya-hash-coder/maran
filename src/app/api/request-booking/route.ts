@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken'
 import { sendSMS } from '@/utils/sendsms'
 import { prisma } from '@/libs/prisma'
 import { withLogger } from '@/libs/withlogger'
+import { fromZonedTime, toZonedTime } from 'date-fns-tz'
 
 const DEFAULT_PAGE_SIZE = 10
 const JWT_SECRET = process.env.JWT_SECRET as string
@@ -15,6 +16,7 @@ function verifyToken(req: NextRequest) {
   if (!token) throw new Error('Missing token')
   return jwt.verify(token, JWT_SECRET) as { id: number; role: string }
 }
+const USER_TIMEZONE = 'Asia/Kolkata' // IST = UTC+5:30
 
 export const GET = withLogger(async (req: NextRequest) => {
   try {
@@ -29,11 +31,13 @@ export const GET = withLogger(async (req: NextRequest) => {
       return NextResponse.json({ message: 'Invalid pagination parameters' }, { status: 400 })
     }
 
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
+    const nowInUserTZ = toZonedTime(new Date(), USER_TIMEZONE)
+    const todayStartIST = new Date(nowInUserTZ.getFullYear(), nowInUserTZ.getMonth(), nowInUserTZ.getDate(), 0, 0, 0, 0)
+    const todayStartUTC = fromZonedTime(todayStartIST, USER_TIMEZONE)
+
     await prisma.booking.updateMany({
       where: {
-        date: { lt: today },
+        date: { lt: todayStartUTC },
         bookingstatus: 2,
         status: true
       },
@@ -42,51 +46,52 @@ export const GET = withLogger(async (req: NextRequest) => {
       }
     })
 
+    // ── Build where clause ───────────────────────────────────────────
     const where: any = {
       type: false,
       status: true
     }
 
-    // Customer phone filter
     if (searchPhone) {
       where.customer = {
-        phoneNumber: {
-          contains: searchPhone,
-          mode: 'insensitive'
-        }
+        phoneNumber: { contains: searchPhone, mode: 'insensitive' }
       }
     }
 
-    // Customer name filter
     if (searchName) {
-      if (where.customer) {
-        where.customer.name = {
-          contains: searchName,
-          mode: 'insensitive'
-        }
-      } else {
-        where.customer = {
-          name: {
-            contains: searchName,
-            mode: 'insensitive'
-          }
-        }
+      where.customer = {
+        ...where.customer,
+        name: { contains: searchName, mode: 'insensitive' }
       }
     }
 
-    // Date filter
     if (searchDate) {
-      const startDate = new Date(searchDate)
-      startDate.setHours(0, 0, 0, 0)
-      const endDate = new Date(searchDate)
-      endDate.setHours(23, 59, 59, 999)
+      const [year, month, day] = searchDate.split('-').map(Number)
+
+      if (!year || !month || !day) {
+        return NextResponse.json({ message: 'Invalid date format. Use YYYY-MM-DD.' }, { status: 400 })
+      }
+      const dayStartInUserTZ = new Date(year, month - 1, day, 0, 0, 0, 0)
+      const dayEndInUserTZ = new Date(year, month - 1, day, 23, 59, 59, 999)
+
+      const startUTC = fromZonedTime(dayStartInUserTZ, USER_TIMEZONE)
+      const endUTC = fromZonedTime(dayEndInUserTZ, USER_TIMEZONE)
+
+      console.log('Search date (user input):', searchDate)
+      console.log('Day start in IST:', dayStartInUserTZ.toString())
+      console.log('Day end   in IST:', dayEndInUserTZ.toString())
+      console.log('UTC range for DB query:', {
+        start: startUTC.toISOString(),
+        end: endUTC.toISOString()
+      })
 
       where.date = {
-        gte: startDate,
-        lte: endDate
+        gte: startUTC,
+        lte: endUTC
       }
     }
 
+    // ── Query ────────────────────────────────────────────────────────
     const [total, bookings] = await prisma.$transaction([
       prisma.booking.count({ where }),
       prisma.booking.findMany({
@@ -96,15 +101,9 @@ export const GET = withLogger(async (req: NextRequest) => {
         orderBy: { createdAt: 'desc' },
         include: {
           customer: true,
-          bookedBy: {
-            select: {
-              name: true
-            }
-          },
+          bookedBy: { select: { name: true } },
           payments: {
-            where: {
-              status: true
-            },
+            where: { status: true },
             select: {
               amount: true,
               method: true,
@@ -118,15 +117,17 @@ export const GET = withLogger(async (req: NextRequest) => {
     ])
 
     const totalPages = Math.ceil(total / pageSize)
-
-    // Format bookings with required fields including payment total
     const formattedBookings = bookings.map(booking => {
-      const paymentTotal = booking.payments.reduce((sum, payment) => sum + Number(payment.amount), 0)
+      const paymentTotal = booking.payments.reduce((sum, p) => sum + Number(p.amount), 0)
+
+      // Convert the stored UTC date → IST for display
+      const dateInUserTZ = toZonedTime(booking.date, USER_TIMEZONE)
 
       return {
         id: booking.id,
         bookingref: booking.bookingref,
-        date: booking.date,
+        date: dateInUserTZ.toISOString(),
+        dateUTC: booking.date,
         bookingstatus: booking.bookingstatus,
         customerName: booking.customer.name,
         customerPhone: booking.customer.phoneNumber,
@@ -134,8 +135,8 @@ export const GET = withLogger(async (req: NextRequest) => {
         status: booking.bookingstatus,
         rooms: booking.rooms,
         createdAt: booking.createdAt,
-        paymentTotal: paymentTotal,
-        payments: booking.payments // Include full payment details if needed
+        paymentTotal,
+        payments: booking.payments
       }
     })
 

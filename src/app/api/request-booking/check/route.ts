@@ -24,12 +24,28 @@ export const GET = withLogger(async (request: NextRequest) => {
     const endOfDay = new Date(startOfDay)
     endOfDay.setUTCMinutes(endOfDay.getUTCMinutes() + 24 * 60 - 1)
     const whereClause: any = {
-      OR: [{ bookingstatus: 2 }],
-      date: {
-        gte: startOfDay,
-        lte: endOfDay
-      },
-      status: true
+      AND: [
+        {
+          OR: [
+            { bookingstatus: 2 }, // advance
+            {
+              AND: [
+                { bookingstatus: 1 }, // checked-in
+                { is_full_checkin: false } // but not fully checked-in
+              ]
+            }
+          ]
+        },
+        {
+          date: {
+            gte: startOfDay,
+            lte: endOfDay
+          }
+        },
+        {
+          status: true
+        }
+      ]
     }
 
     if (excludeId && !isNaN(Number(excludeId))) {
@@ -54,6 +70,7 @@ export const GET = withLogger(async (request: NextRequest) => {
         },
         bookedRooms: {
           select: {
+            isCheckIn: true,
             room: {
               select: {
                 roomNumber: true
@@ -92,7 +109,10 @@ export const GET = withLogger(async (request: NextRequest) => {
         customerId: booking.customer?.id,
         customerName: booking.customer?.name,
         phoneNumber: booking.customer?.phoneNumber,
-        rooms: booking.bookedRooms.map(room => room.room.roomNumber),
+        rooms: booking.bookedRooms.map(room => ({
+          roomNumber: room.room.roomNumber,
+          isCheckIn: room.isCheckIn ?? false
+        })),
         payments: booking.payments.map(payment => ({
           id: payment.id,
           amount: parseFloat(payment.amount.toString()),

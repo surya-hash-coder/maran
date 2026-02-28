@@ -1,3 +1,4 @@
+
 'use client'
 
 // React Imports
@@ -17,7 +18,7 @@ import type { ChildrenType, MenuItemElement, MenuItemExactMatchUrlProps, RootSty
 
 // Component Imports
 import MenuButton from './MenuButton'
-import { TransparentLoader } from '@/components/transparent'// Import your TransparentLoader
+import { TransparentLoader } from '@/components/transparent'
 
 // Hook Imports
 import useVerticalNav from '../../hooks/useVerticalNav'
@@ -32,7 +33,6 @@ import StyledMenuLabel from '../../styles/StyledMenuLabel'
 import StyledMenuPrefix from '../../styles/StyledMenuPrefix'
 import StyledMenuSuffix from '../../styles/StyledMenuSuffix'
 import StyledVerticalMenuItem from '../../styles/vertical/StyledVerticalMenuItem'
-
 
 export type MenuItemProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'prefix'> &
   RootStylesType &
@@ -63,11 +63,12 @@ const MenuItem: ForwardRefRenderFunction<HTMLLIElement, MenuItemProps> = (props,
     suffix,
     level = 0,
     disabled = false,
-    exactMatch = true,
+    exactMatch = false,
     activeUrl,
     component,
     onActiveChange,
     rootStyles,
+    href,
     ...rest
   } = props
 
@@ -78,9 +79,79 @@ const MenuItem: ForwardRefRenderFunction<HTMLLIElement, MenuItemProps> = (props,
   // Hooks
   const pathname = usePathname()
   const { menuItemStyles, renderExpandedMenuItemIcon, textTruncate } = useVerticalMenu()
-
   const { isCollapsed, isHovered, isPopoutWhenCollapsed, toggleVerticalNav, isToggled, isBreakpointReached } =
     useVerticalNav()
+
+  // // Determine if this menu item should be active based on current path
+  // useEffect(() => {
+  //   const checkActive = () => {
+  //     const currentPath = pathname
+  //     const targetUrl = href || (component && typeof component !== 'string' && component.props.href)
+
+  //     if (!targetUrl) return
+
+  //     if (exactMatch) {
+  //       setActive(currentPath === targetUrl)
+  //     } else {
+  //       // For submenu items, check if current path starts with the target URL
+  //       // or if activeUrl is provided and matches
+  //       if (activeUrl) {
+  //         setActive(
+  //           currentPath === activeUrl ||
+  //           currentPath.startsWith(activeUrl + '/')
+  //         )
+  //       } else {
+  //         setActive(currentPath.startsWith(targetUrl) || currentPath === targetUrl)
+  //       }
+  //     }
+  //   }
+
+  //   checkActive()
+  // }, [pathname, href, component, exactMatch, activeUrl])
+
+  useEffect(() => {
+    const checkActive = () => {
+      const currentPath = pathname
+      const targetUrl = href || (component && typeof component !== 'string' && component.props.href)
+
+      if (!targetUrl) return
+
+      if (exactMatch) {
+        // Exact match - only active if paths are identical
+        setActive(currentPath === targetUrl)
+      } else {
+        // For submenu items, we need to match more precisely
+        if (activeUrl) {
+          // Use activeUrl if provided
+          setActive(currentPath === activeUrl)
+        } else {
+          // Split both paths into segments
+          const currentSegments = currentPath.split('/').filter(Boolean)
+          const targetSegments = targetUrl.split('/').filter(Boolean)
+
+          // Check if the target matches exactly the beginning segments
+          // AND the next segment doesn't exist (to avoid matching parent paths)
+          if (currentSegments.length >= targetSegments.length) {
+            const matches = targetSegments.every((segment, index) =>
+              segment === currentSegments[index]
+            )
+
+            // Only active if the target segments match exactly and 
+            // we're not matching a parent path
+            setActive(matches && currentSegments.length === targetSegments.length)
+          } else {
+            setActive(false)
+          }
+        }
+      }
+    }
+
+    checkActive()
+  }, [pathname, href, component, exactMatch, activeUrl])
+  // Notify parent of active state changes
+  useUpdateEffect(() => {
+    onActiveChange?.(active)
+  }, [active])
 
   // Get the styles for the specified element.
   const getMenuItemStyles = (element: MenuItemElement): CSSObject | undefined => {
@@ -93,41 +164,38 @@ const MenuItem: ForwardRefRenderFunction<HTMLLIElement, MenuItemProps> = (props,
     }
   }
 
-  const handleClick = (e: any) => {
+  const handleClick = async (e: any) => {
     if (disabled || loading) return
+
+    // e.preventDefault?.()
+
+    // Close mobile menu if open
     if (isToggled) {
       toggleVerticalNav()
     }
+
     setLoading(true)
+
+    // Call original onClick if provided
     if (rest.onClick) {
-      rest.onClick(e)
+      await rest.onClick(e)
     }
-    // Simulate navigation delay (remove this if you handle loading state elsewhere)
-    const href = rest.href || (component && typeof component !== 'string' && component.props.href)
-    if (href && href !== pathname) {
+
+    // Navigate if href exists and we're not already there
+    const targetUrl = href || (component && typeof component !== 'string' && component.props.href)
+    if (targetUrl && targetUrl !== pathname) {
+      // Let the navigation happen naturally through the anchor tag
+      // or through the router if using custom navigation
     } else {
-      setLoading(false)
+      // If no navigation needed, clear loading after a short delay
+      setTimeout(() => setLoading(false), 300)
     }
   }
-  useEffect(() => {
-    if (loading) {
-      setLoading(false)
-    }
-  }, [pathname])
-  useEffect(() => {
-    const href = rest.href || (component && typeof component !== 'string' && component.props.href)
-    if (href) {
-      if (exactMatch ? pathname === href : activeUrl && pathname.includes(activeUrl)) {
-        setActive(true)
-      } else {
-        setActive(false)
-      }
-    }
-  }, [pathname])
 
-  useUpdateEffect(() => {
-    onActiveChange?.(active)
-  }, [active])
+  // Clear loading when pathname changes (navigation completed)
+  useEffect(() => {
+    setLoading(false)
+  }, [pathname])
 
   return (
     <StyledVerticalMenuItem
@@ -151,6 +219,7 @@ const MenuItem: ForwardRefRenderFunction<HTMLLIElement, MenuItemProps> = (props,
         className={classnames(menuClasses.button, { [menuClasses.active]: active })}
         component={component}
         tabIndex={disabled || loading ? -1 : 0}
+        href={href}
         {...rest}
         onClick={handleClick}
       >

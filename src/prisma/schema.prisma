@@ -44,6 +44,7 @@ model booking {
   type               Boolean           @default(true)
   isadvance          Boolean           @default(false)
   is_mmt             Boolean?          @default(false)
+  is_full_checkin    Boolean?
   bookingReferenceId Int?
   purposeOfVisitId   Int?
   bookingstatus      Int // 0-checkout, 1- checked out, 2 - advance , 3- cancelled
@@ -93,6 +94,7 @@ model bookingRoom {
   tax            Decimal?    @db.Decimal(10, 2)
   tax_percentage Decimal?    @db.Decimal(10, 2)
   is_igst        Boolean?
+  isCheckIn      Boolean?
   stayed         Int?
   adults         Int?
   children       Int?

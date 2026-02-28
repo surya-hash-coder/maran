@@ -14,11 +14,11 @@ export type BreakpointType = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'xxl' | 'always'
 // Exact match for active URL in menu item
 export type MenuItemExactMatchUrlProps =
   | {
-      exactMatch: true
+      exactMatch?: true
       activeUrl?: never
     }
   | {
-      exactMatch: false
+      exactMatch?: false
       activeUrl: string
     }
   | {

@@ -8,6 +8,7 @@ import { DateTime } from 'luxon'
 import { sendSMS } from '@/utils/sendsms'
 import { prisma } from '@/libs/prisma'
 import { withLogger } from '@/libs/withlogger'
+import { is } from 'valibot'
 
 const JWT_SECRET = process.env.JWT_SECRET as string
 function verifyToken(req: NextRequest) {
@@ -17,7 +18,6 @@ function verifyToken(req: NextRequest) {
   if (!token) throw new Error('Missing token')
   return jwt.verify(token, JWT_SECRET) as { id: number; role: string }
 }
-
 export const POST = withLogger(async (req: NextRequest) => {
   try {
     const user = verifyToken(req)
@@ -27,7 +27,6 @@ export const POST = withLogger(async (req: NextRequest) => {
 
     const formData = await req.formData()
 
-    // Helper functions remain the same
     const getFormValue = (key: string) => formData.get(key)?.toString() || null
     const getFormArray = (keyPrefix: string) => {
       const values = []
@@ -39,7 +38,6 @@ export const POST = withLogger(async (req: NextRequest) => {
       return values
     }
 
-    // Extract form data (same as before)
     const roomIds = getFormArray('roomIds').map(Number)
     const isAcs = getFormArray('isAcs').map(val => val === 'true')
     const checkIn = getFormValue('checkIn') || ''
@@ -51,6 +49,7 @@ export const POST = withLogger(async (req: NextRequest) => {
     const adults = getFormArray('adults').map(Number)
     const children = getFormArray('children').map(Number)
     const extraBeds = getFormArray('extraBeds').map(Number)
+    const isCheckInNow = getFormArray('isCheckInNow').map(val => val === 'true')
     const extrabedprice = getFormValue('extrabedprice')
     const advance = getFormValue('advance')
     const advancePaymentMethod = getFormValue('advancePaymentMethod')
@@ -64,13 +63,13 @@ export const POST = withLogger(async (req: NextRequest) => {
     const type = formData.get('type') === 'true'
     const isonline = formData.get('isonline') === 'true'
 
-    // STEP 1: MOVE IMAGE PROCESSING OUTSIDE TRANSACTION
+    // STEP 1: PROCESS IMAGES OUTSIDE TRANSACTION
     const occupancyImages = await processImages(formData)
 
-    // STEP 2: EXTRACT AND VALIDATE OCCUPANCY DETAILS
+    // STEP 2: EXTRACT OCCUPANCY DETAILS
     const occupancyDetails = extractOccupancyDetails(formData)
 
-    // STEP 3: PRE-VALIDATE INPUT DATA
+    // STEP 3: VALIDATE INPUT DATA
     validateInputData(roomIds, adults, children, extraBeds, isAcs)
 
     // STEP 4: PREPARE DATE OBJECTS
@@ -100,10 +99,16 @@ export const POST = withLogger(async (req: NextRequest) => {
         where: { status: true },
         orderBy: { id: 'desc' }
       }),
+      // AFTER
       existingid
         ? prisma.booking.findUnique({
             where: { id: Number(existingid) },
-            include: { bookedRooms: true }
+            include: {
+              customer: true,
+              bookedRooms: {
+                include: { occupancies: true } // ← add this
+              }
+            }
           })
         : null
     ])
@@ -134,10 +139,10 @@ export const POST = withLogger(async (req: NextRequest) => {
 
     let totalAmount = 0
 
-    // STEP 8: OPTIMIZED TRANSACTION - ONLY CORE DB OPERATIONS
+    // STEP 8: TRANSACTION
     const result = await prisma.$transaction(
       async tx => {
-        // Check conflicts efficiently with single query
+        // ── Conflict check (skip rooms already belonging to this booking) ──
         const conflicts = await tx.bookingRoom.findFirst({
           where: {
             roomId: { in: roomIds.map(Number) },
@@ -158,21 +163,29 @@ export const POST = withLogger(async (req: NextRequest) => {
           throw new Error(`Room ${conflicts.room.roomNumber} already booked for selected dates`)
         }
 
-        let booking
+        let booking: any
         let isUpdatingExisting = false
 
-        if (existingid && existingBooking) {
-          // Update existing booking
-          const formattedNumber = activePrefix.number.toString().padStart(4, '0')
-          const bookingRef = `${activePrefix.prefix}${formattedNumber}`
+        // ── BUILD A MAP of already-checked-in rooms for this booking ──────
+        // Key: roomId → value: existing bookingRoom row
+        // This is used below to decide what to upsert vs skip touching checkIn
+        const alreadyCheckedInMap = new Map<number, any>()
+        if (existingBooking?.bookedRooms) {
+          existingBooking.bookedRooms.forEach(br => {
+            if (br.isCheckIn === true) {
+              alreadyCheckedInMap.set(br.roomId, br)
+            }
+          })
+        }
 
+        if (existingid && existingBooking) {
+          // ── UPDATE EXISTING BOOKING HEADER ────────────────────────────
           booking = await tx.booking.update({
             where: { id: Number(existingid) },
             data: {
-              bookingref: bookingRef,
               bookingstatus: 1,
               date: checkInDate,
-              rooms: rooms.length,
+              rooms: existingBooking.bookedRooms.length, // keep total room count from DB
               ...(arriveFrom && { arriveFrom }),
               ...(purposeOfVisitId && { purposeOfVisitId: Number(purposeOfVisitId) }),
               ...(bookingReferenceId && { bookingReferenceId: Number(bookingReferenceId) })
@@ -180,19 +193,23 @@ export const POST = withLogger(async (req: NextRequest) => {
             include: { customer: true }
           })
 
-          await tx.bookingprefix.update({
-            where: { id: activePrefix.id },
-            data: { number: activePrefix.number + 1 }
-          })
-
-          // Delete old booking rooms
-          await tx.bookingRoom.deleteMany({
-            where: { bookingId: Number(existingid) }
-          })
+          // Only increment prefix if this booking didn't already have a real ref
+          if (!existingBooking.bookingref || existingBooking.bookingref === '-' || existingBooking.bookingref === '') {
+            const formattedNumber = activePrefix.number.toString().padStart(4, '0')
+            const bookingRef = `${activePrefix.prefix}${formattedNumber}`
+            await tx.booking.update({
+              where: { id: Number(existingid) },
+              data: { bookingref: bookingRef }
+            })
+            await tx.bookingprefix.update({
+              where: { id: activePrefix.id },
+              data: { number: activePrefix.number + 1 }
+            })
+          }
 
           isUpdatingExisting = true
         } else {
-          // Create new booking
+          // ── CREATE NEW BOOKING ────────────────────────────────────────
           const formattedNumber = activePrefix.number.toString().padStart(4, '0')
           const bookingRef = type === false ? '-' : `${activePrefix.prefix}${formattedNumber}`
 
@@ -207,7 +224,6 @@ export const POST = withLogger(async (req: NextRequest) => {
               type: type,
               arriveFrom,
               date: checkInDate,
-
               rooms: rooms.length,
               isonline: isonline || false,
               ...(purposeOfVisitId && { purposeOfVisitId: Number(purposeOfVisitId) }),
@@ -224,12 +240,14 @@ export const POST = withLogger(async (req: NextRequest) => {
           }
         }
 
-        // Batch create booking rooms and occupancies
-        const bookingRoomData: any = []
-        const occupancyData: any = []
-        const roomUpdates: any = []
-
+        // ── UPSERT BOOKING ROOMS ──────────────────────────────────────────
+        // For each room coming in from the form:
+        //   • If already checked in  → only update isCheckIn = true, DO NOT touch checkIn datetime
+        //   • If not yet checked in  → update all fields including checkIn datetime
+        //   • If brand new room      → create the row fresh
         const parsedExtraBedPrice = parseFloat(extrabedprice || '0')
+        const bookingRoomUpserts: any[] = []
+        const roomUpdates: any[] = []
 
         rooms.forEach((room, index) => {
           const bookedPrice = isAcs[index]
@@ -247,11 +265,17 @@ export const POST = withLogger(async (req: NextRequest) => {
           const totalTaxAmount = roomTaxAmount + extraBedTaxAmount
 
           totalAmount += bookedPrice + extraBedPrice + totalTaxAmount
+
           const isIGST = roomTaxPercentage > 0 && booking.customer?.gst_no && !booking.customer.gst_no.startsWith('33')
-          bookingRoomData.push({
+
+          // Is this room already checked in from a previous request?
+          const wasAlreadyCheckedIn = alreadyCheckedInMap.has(room.id)
+
+          // Common fields for both create and non-checkedin update
+          const fullData = {
             bookingId: booking.id,
             roomId: room.id,
-            checkIn: checkInDate,
+            checkIn: checkInDate, // new checkIn time (only used if NOT already checked in)
             checkOut: checkOutDate,
             stayed: parseInt(stay),
             bookedPrice,
@@ -260,10 +284,44 @@ export const POST = withLogger(async (req: NextRequest) => {
             extraBeds: sanitizedExtraBeds[index],
             extraBedPrice: parsedExtraBedPrice.toFixed(2),
             isAc: isAcs[index],
+            isCheckIn: isCheckInNow[index] ?? false,
             tax: totalTaxAmount.toFixed(2),
             tax_percentage: roomTaxPercentage,
             is_igst: isIGST ?? false
-          })
+          }
+
+          bookingRoomUpserts.push(
+            tx.bookingRoom.upsert({
+              where: {
+                bookingId_roomId: {
+                  bookingId: booking.id,
+                  roomId: room.id
+                }
+              },
+              // ── CREATE: fresh row, set everything including checkIn ──
+              create: fullData,
+              // ── UPDATE: split logic based on prior check-in state ──
+              update: wasAlreadyCheckedIn
+                ? {
+                    isCheckIn: true,
+                    // Still update non-time fields that may have changed
+                    checkOut: checkOutDate,
+                    stayed: parseInt(stay),
+                    bookedPrice,
+                    adults: sanitizedAdults[index],
+                    children: sanitizedChildren[index],
+                    extraBeds: sanitizedExtraBeds[index],
+                    extraBedPrice: parsedExtraBedPrice.toFixed(2),
+                    isAc: isAcs[index],
+                    tax: totalTaxAmount.toFixed(2),
+                    tax_percentage: roomTaxPercentage,
+                    is_igst: isIGST ?? false
+                  }
+                : {
+                    ...fullData
+                  }
+            })
+          )
 
           if (type !== false || isUpdatingExisting) {
             roomUpdates.push({
@@ -276,17 +334,22 @@ export const POST = withLogger(async (req: NextRequest) => {
           }
         })
 
-        // Batch create booking rooms
-        const createdBookingRooms = await Promise.all(
-          bookingRoomData.map((data: any) => tx.bookingRoom.create({ data }))
+        // Execute all upserts
+        const upsertedBookingRooms = await Promise.all(bookingRoomUpserts)
+
+        // ── OCCUPANCY: only create for NEW rooms (not existing ones) ────
+        // Avoid duplicate occupancy rows for rooms that already have them
+        const existingOccupancyRoomIds = new Set(
+          (existingBooking?.bookedRooms || []).filter(br => br.occupancies?.length > 0).map(br => br.roomId)
         )
 
-        // Prepare occupancy data
-        createdBookingRooms.forEach((bookingRoom, index) => {
+        const occupancyData: any[] = []
+        upsertedBookingRooms.forEach((bookingRoom, index) => {
           const roomOccupancy = occupancyDetails.find(occ => occ.roomIndex === index)
           const roomImage = occupancyImages.find(img => img.index === index)
 
-          if (roomOccupancy || roomImage) {
+          // Only create occupancy if there's data AND room didn't already have occupancy
+          if ((roomOccupancy || roomImage) && !existingOccupancyRoomIds.has(bookingRoom.roomId)) {
             occupancyData.push({
               bookingRoomId: bookingRoom.id,
               name: roomOccupancy?.occupantName || 'Unknown',
@@ -297,8 +360,8 @@ export const POST = withLogger(async (req: NextRequest) => {
           }
         })
 
-        // Batch operations
-        const batchOperations = []
+        // ── BATCH FINAL OPERATIONS ───────────────────────────────────────
+        const batchOperations: any[] = []
 
         if (occupancyData.length > 0) {
           batchOperations.push(...occupancyData.map((data: any) => tx.occupancy.create({ data })))
@@ -309,7 +372,7 @@ export const POST = withLogger(async (req: NextRequest) => {
         }
 
         if (advance && advancePaymentMethod) {
-          const paymentNote = type === false ? `Advance` : notes || 'Payment'
+          const paymentNote = type === false ? 'Advance' : notes || 'Payment'
           batchOperations.push(
             tx.payment.create({
               data: {
@@ -326,24 +389,40 @@ export const POST = withLogger(async (req: NextRequest) => {
           )
         }
 
+        // ── is_full_checkin: re-fetch ALL rooms for this booking ─────────
+        // We cannot just check the rooms in this request because some rooms
+        // may have been checked in during a previous request and are not
+        // included in the current payload.
+        const allBookingRooms = await tx.bookingRoom.findMany({
+          where: { bookingId: booking.id },
+          select: { isCheckIn: true }
+        })
+        const allRoomsCheckedIn = allBookingRooms.every(r => r.isCheckIn === true)
+
+        batchOperations.push(
+          tx.booking.update({
+            where: { id: booking.id },
+            data: { is_full_checkin: allRoomsCheckedIn }
+          })
+        )
+
         await Promise.all(batchOperations)
 
-        return { booking, roomTaxPercentage, isUpdatingExisting }
+        return { booking, roomTaxPercentage, isUpdatingExisting, allRoomsCheckedIn }
       },
       {
-        maxWait: 20000, // Increased timeout
-        timeout: 15000 // Increased timeout
+        maxWait: 20000,
+        timeout: 15000
       }
     )
 
-    // STEP 9: POST-TRANSACTION OPERATIONS (ASYNC)
+    // STEP 9: POST-TRANSACTION
     const responseMessage = result.isUpdatingExisting
-      ? 'Advance booking confirmed successfully'
+      ? 'Booking updated successfully'
       : isFutureBooking
-        ? 'Advanced booking successful'
+        ? 'Advance booking successful'
         : 'Booking successful'
 
-    // Send SMS asynchronously (don't wait for it)
     sendBookingConfirmationSMS(Number(customerId), result.booking, totalAmount, Number(advance || 0)).catch(error =>
       console.error('SMS sending failed:', error)
     )
@@ -356,7 +435,8 @@ export const POST = withLogger(async (req: NextRequest) => {
         taxApplied: taxIncluded,
         taxPercentage: result.roomTaxPercentage,
         bookingType: type,
-        isUpdate: result.isUpdatingExisting
+        isUpdate: result.isUpdatingExisting,
+        isFullCheckIn: result.allRoomsCheckedIn
       },
       { status: 201 }
     )
@@ -365,6 +445,71 @@ export const POST = withLogger(async (req: NextRequest) => {
     throw error
   }
 })
+
+// ─────────────────────────────────────────────────────────────────────────────
+// HELPER FUNCTIONS
+// ─────────────────────────────────────────────────────────────────────────────
+
+// async function processImages(formData: FormData) {
+//   const imagePromises = []
+//   let imageIndex = 0
+//   while (formData.has(`occupancyImages[${imageIndex}]`)) {
+//     const imageFile = formData.get(`occupancyImages[${imageIndex}]`) as File
+//     if (imageFile && imageFile.size > 0) {
+//       imagePromises.push(
+//         saveImageFile(imageFile, `occupancy_${imageIndex}`).then(imageUrl => ({
+//           index: imageIndex,
+//           url: imageUrl,
+//           originalName: imageFile.name
+//         }))
+//       )
+//     }
+//     imageIndex++
+//   }
+//   return Promise.all(imagePromises)
+// }
+
+// function extractOccupancyDetails(formData: FormData) {
+//   const occupancyDetails = []
+//   const seenIndices = new Set()
+//   for (const key of formData.keys()) {
+//     const match = key.match(/^occupancyDetails\[(\d+)\]\[roomIndex\]$/)
+//     if (match) {
+//       const index = parseInt(match[1])
+//       if (seenIndices.has(index)) continue
+//       seenIndices.add(index)
+//       const roomIndex = parseInt(formData.get(`occupancyDetails[${index}][roomIndex]`)?.toString() || '0')
+//       const roomId = parseInt(formData.get(`occupancyDetails[${index}][roomId]`)?.toString() || '0')
+//       const occupantName = formData.get(`occupancyDetails[${index}][occupantName]`)?.toString() || null
+//       const occupantAddress = formData.get(`occupancyDetails[${index}][occupantAddress]`)?.toString() || null
+//       const occupantPhone = formData.get(`occupancyDetails[${index}][occupantPhone]`)?.toString() || null
+//       occupancyDetails.push({ roomIndex, roomId, occupantName, occupantAddress, occupantPhone })
+//     }
+//   }
+//   return occupancyDetails
+// }
+
+// function validateInputData(
+//   roomIds: number[],
+//   adults: number[],
+//   children: number[],
+//   extraBeds: number[],
+//   isAcs: boolean[]
+// ) {
+//   if (!Array.isArray(adults) || !Array.isArray(children) || !Array.isArray(extraBeds)) {
+//     throw new Error('Adults, children, and extraBeds must be arrays')
+//   }
+//   if (!Array.isArray(isAcs) || roomIds.length !== isAcs.length) {
+//     throw new Error('Mismatch between room count and isAc data')
+//   }
+//   if (
+//     roomIds.length !== adults.length ||
+//     roomIds.length !== children.length ||
+//     roomIds.length !== extraBeds.length
+//   ) {
+//     throw new Error('Mismatch between room count and occupancy data')
+//   }
+// }
 
 // HELPER FUNCTIONS MOVED OUTSIDE MAIN FUNCTION
 

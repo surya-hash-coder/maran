@@ -240,7 +240,7 @@ export default function MonthlyPaymentReport() {
                                         onChange={e => setSelectedYear(+e.target.value)}
                                     >
                                         {years.map(y => (
-                                            <option key={y} value={y}>{y}</option>
+                                            <option key={y} value={y}> {y} </option>
                                         ))}
                                     </select>
                                     <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400">
