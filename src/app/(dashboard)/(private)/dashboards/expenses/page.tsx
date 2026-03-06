@@ -16,14 +16,16 @@ import {
   ChevronRight,
   Upload, File,
   Calendar,
-  Eye
+  Eye,
+  Edit2
 } from 'lucide-react';
 import { toast } from 'react-toastify'
 import { SquarePen } from "lucide-react";
 import AddVendorModal from '@/components/vendormodal';
 import { TransparentLoader } from '@/components/transparent';
+
 interface Expense {
-  attachment: string;
+  attachment?: string;
   vendor: {
     id: number;
     name: string;
@@ -34,6 +36,7 @@ interface Expense {
   amount: number;
   description: string;
   paymentMethod: number;
+  transactionId?: string;
   category: {
     id: number;
     name: string;
@@ -41,24 +44,29 @@ interface Expense {
   date: string;
   status: number;
 }
+
 interface ExpenseCategory {
   id: number;
   name: string;
   description: string | null;
   status: number;
 }
+
 interface Vendor {
   id: number;
   name: string;
   phonenumber: string;
 }
+
 interface Files {
   name: string;
   type: string;
 }
+
 interface FileWithPreview extends File {
   preview?: string;
 }
+
 const paymentMethodMap: Record<number, string> = {
   1: 'Cash',
   2: 'Card',
@@ -80,7 +88,7 @@ export default function ExpenseTable() {
   const [totalItems, setTotalItems] = useState(0);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState(1); // Default to Cash
+  const [paymentMethod, setPaymentMethod] = useState(1);
   const [isExpanded, setIsExpanded] = useState(false);
   const [attachment, setAttachment] = useState<FileWithPreview | null>(null);
   const [filters, setFilters] = useState({
@@ -145,10 +153,11 @@ export default function ExpenseTable() {
         params: {
           page,
           limit: itemsPerPage,
-          ...filters, // spread filters here
+          ...filters,
         },
       });
       setExpenses(res.data.data);
+      console.log('total', res.data.pagination.totalItems)
       setTotalItems(res.data.pagination.totalItems);
     } catch {
       alert('Failed to fetch expenses');
@@ -211,6 +220,7 @@ export default function ExpenseTable() {
       seteditload(false)
     }
   };
+
   const handleAddExpense = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setexpenseload(true)
@@ -286,6 +296,7 @@ export default function ExpenseTable() {
 
     fetchCategories();
   }, []);
+
   const handleSubmit = (e: any) => {
     e.preventDefault();
     if (!validateFilters()) {
@@ -305,11 +316,20 @@ export default function ExpenseTable() {
     setCurrentPage(1);
     fetchExpenses(1);
   };
-  if (loading) return <div><TransparentLoader /></div>
 
+  useEffect(() => {
+    if (editingExpense) {
+      setPaymentMethod(editingExpense.paymentMethod);
+      if (editingExpense.vendor) {
+        setSelectedVendor(editingExpense.vendor);
+        setVendorSearch(`${editingExpense.vendor.name} (${editingExpense.vendor.phonenumber})`);
+      }
+    }
+  }, [editingExpense]);
   return (
     <div className="flex flex-col h-full bg-gray-50 p-4">
       {/* Header */}
+      {loading && <TransparentLoader />}
       <div className="flex justify-between items-center mb-4">
         <h1 className="text-xl font-semibold text-gray-800">Transactions</h1>
         <button
@@ -466,6 +486,9 @@ export default function ExpenseTable() {
           <table className="min-w-full divide-y divide-blue-200">
             <thead className="bg-blue-100/75 border-b border-blue-200">
               <tr>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-blue-800 uppercase tracking-wider w-16">
+                  S.No
+                </th>
                 <th className="px-6 py-3 text-left text-xs font-semibold text-blue-800 uppercase tracking-wider">
                   Type
                 </th>
@@ -490,80 +513,86 @@ export default function ExpenseTable() {
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-blue-100">
-              {expenses.map((exp) => (
-                <tr
-                  key={exp.id}
-                  className="hover:bg-blue-50/50 transition-colors duration-150"
-                >
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold ${exp.entrytype
-                      ? 'bg-green-100 text-green-800'
-                      : 'bg-red-100 text-red-800'
-                      }`}>
-                      {exp.entrytype ? 'Income' : 'Expense'}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 text-sm text-gray-800 max-w-[200px] truncate hover:text-clip">
-                    {exp.description}
-                  </td>
-                  <td className="px-6 py-4 text-sm text-gray-700">
-                    <span className="bg-blue-50 text-blue-700 px-2 py-1 rounded-md">
-                      {exp.category.name}
-                    </span>
-                  </td>
-                  <td className={`px-6 py-4 text-sm font-semibold ${exp.entrytype ? 'text-green-600' : 'text-red-600'
-                    }`}>
-                    ₹{exp.amount.toLocaleString('en-IN')}
-                  </td>
-                  <td className="px-6 py-4 text-sm text-gray-700">
-                    <div className="flex items-center">
-                      <span className="mr-2 text-blue-500">
-                        {exp.paymentMethod === 0 ? (
-                          <i className="ri-money-dollar-circle-line" />
-                        ) : (
-                          <i className="ri-bank-card-line" />
-                        )}
-                      </span>
-                      {paymentMethodMap[exp.paymentMethod]}
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 text-sm text-gray-700 whitespace-nowrap">
-                    {new Date(exp.date).toLocaleDateString('en-IN', {
-                      day: 'numeric',
-                      month: 'short',
-                      year: '2-digit',
-                    })}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="flex justify-end space-x-2">
-                      <button
-                        onClick={() => {
-                          setVendorSearch(exp.vendor.phonenumber);
-                          setVendorName(exp.vendor.name);
-                          setEditingExpense(exp);
-                        }}
-                        className="inline-flex items-center px-3 py-1.5 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-all duration-150"
-                      >
-                        <SquarePen className="-ml-0.5 mr-1.5 h-4 w-4" />
-                        Edit
-                      </button>
+              {expenses.map((exp, index) => {
+                // Calculate serial number based on current page and items per page
+                const serialNumber = (currentPage - 1) * itemsPerPage + index + 1;
 
-                      {/* Optional Delete Button */}
-                      {/* <button
-      onClick={() => handleDelete(exp.id)}
-      className="inline-flex items-center px-3 py-1.5 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 transition-all duration-150"
-    >
-      <TrashIcon className="-ml-0.5 mr-1.5 h-4 w-4" />
-      Delete
-    </button> */}
-                    </div>
-                  </td>
-                </tr>
-              ))}
+                return (
+                  <tr
+                    key={exp.id}
+                    className="hover:bg-blue-50/50 transition-colors duration-150"
+                  >
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 font-mono">
+                      {serialNumber.toString().padStart(2, '0')}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold ${exp.entrytype
+                        ? 'bg-green-100 text-green-800'
+                        : 'bg-red-100 text-red-800'
+                        }`}>
+                        {exp.entrytype ? 'Income' : 'Expense'}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 text-sm text-gray-800 max-w-[200px] truncate hover:text-clip">
+                      {exp.description}
+                    </td>
+                    <td className="px-6 py-4 text-sm text-gray-700">
+                      <span className="bg-blue-50 text-blue-700 px-2 py-1 rounded-md">
+                        {exp.category.name}
+                      </span>
+                    </td>
+                    <td className={`px-6 py-4 text-sm font-semibold ${exp.entrytype ? 'text-green-600' : 'text-red-600'
+                      }`}>
+                      ₹{exp.amount.toLocaleString('en-IN')}
+                    </td>
+                    <td className="px-6 py-4 text-sm text-gray-700">
+                      <div className="flex items-center">
+                        <span className="mr-2 text-blue-500">
+                          {exp.paymentMethod === 0 ? (
+                            <i className="ri-money-dollar-circle-line" />
+                          ) : (
+                            <i className="ri-bank-card-line" />
+                          )}
+                        </span>
+                        {paymentMethodMap[exp.paymentMethod]}
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 text-sm text-gray-700 whitespace-nowrap">
+                      {new Date(exp.date).toLocaleDateString('en-IN', {
+                        day: 'numeric',
+                        month: 'short',
+                        year: '2-digit',
+                      })}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="flex justify-end space-x-2">
+                        <button
+                          onClick={() => {
+                            console.log({ exp });
+                            setEditingExpense(exp);
+                            if (exp.vendor) {
+                              setSelectedVendor(exp.vendor);
+                              setVendorSearch(`${exp.vendor.name} (${exp.vendor.phonenumber})`);
+                            }
+                            setPaymentMethod(exp.paymentMethod);
+                            console.log(exp.paymentMethod)
+                            setAttachment(null);
+                          }}
+                          className="inline-flex items-center px-3 py-1.5 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-all duration-150"
+                        >
+                          <SquarePen className="-ml-0.5 mr-1.5 h-4 w-4" />
+                          Edit
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
       </div>
+
       {/* Pagination */}
       <div className="mt-3 flex justify-between items-center text-sm">
         <div className="text-gray-600">
@@ -586,143 +615,183 @@ export default function ExpenseTable() {
           </button>
         </div>
       </div>
-
-
-      {/* Edit Expense Modal */}
       {editingExpense && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 pt-24 p-4 overflow-y-auto">
-          <div className="bg-white rounded-lg p-6 w-full max-w-2xl shadow-lg">
-            <div className="flex justify-between items-start mb-4">
-              <h2 className="text-xl font-semibold">Edit Expense</h2>
+        <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-fadeIn">
+          <div
+            className="bg-white rounded-xl p-6 w-full max-w-4xl shadow-xl transform transition-all duration-300 ease-out animate-slideUp"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex justify-between items-start mb-6">
+              <div>
+                <h2 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+                  <Edit2 className="w-6 h-6 text-indigo-600" />
+                  Edit Transaction
+                </h2>
+                <p className="text-sm text-gray-500 mt-1">Update transaction details</p>
+              </div>
               <button
-                onClick={() => setEditingExpense(null)}
-                className="text-gray-500 hover:text-gray-700"
+                onClick={() => {
+                  setEditingExpense(null);
+                  setVendorSearch('');
+                  setSelectedVendor(null);
+                  setShowVendorSuggestions(false);
+                  setAttachment(null);
+                }}
+                className="text-gray-400 hover:text-gray-600 transition-colors p-1 -m-1"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleUpdate} className="space-y-4">
+            <form onSubmit={handleUpdate} className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {/* Left Column */}
-                <div className="space-y-4">
+                <div className="space-y-5">
                   {/* Type Field */}
-                  <div className="bg-gray-50 p-3 rounded-lg">
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Transaction Type</label>
-                    <div className="grid grid-cols-2 gap-3">
-                      <label className="flex items-center space-x-2 p-2 rounded hover:bg-gray-100">
+                  <div className="bg-gray-50 p-4 rounded-lg">
+                    <label className="block text-sm font-medium text-gray-700 mb-3">
+                      Transaction Type
+                    </label>
+                    <div className="flex gap-4">
+                      <label className="flex-1">
                         <input
                           type="radio"
                           name="entrytype"
                           value="true"
                           defaultChecked={editingExpense.entrytype}
-                          className="h-4 w-4 text-indigo-600"
+                          className="peer hidden"
                         />
-                        <span>Income</span>
+                        <div className="flex flex-col items-center justify-center p-3 border-2 border-gray-200 rounded-lg cursor-pointer transition-all peer-checked:border-indigo-500 peer-checked:bg-indigo-50 peer-checked:text-indigo-700 hover:border-gray-300">
+                          <ArrowDownCircle className="w-6 h-6 mb-1 text-green-500" />
+                          <span className="font-medium">Income</span>
+                        </div>
                       </label>
-                      <label className="flex items-center space-x-2 p-2 rounded hover:bg-gray-100">
+                      <label className="flex-1">
                         <input
                           type="radio"
                           name="entrytype"
                           value="false"
                           defaultChecked={!editingExpense.entrytype}
-                          className="h-4 w-4 text-indigo-600"
+                          className="peer hidden"
                         />
-                        <span>Expense</span>
+                        <div className="flex flex-col items-center justify-center p-3 border-2 border-gray-200 rounded-lg cursor-pointer transition-all peer-checked:border-indigo-500 peer-checked:bg-indigo-50 peer-checked:text-indigo-700 hover:border-gray-300">
+                          <ArrowUpCircle className="w-6 h-6 mb-1 text-red-500" />
+                          <span className="font-medium">Expense</span>
+                        </div>
                       </label>
+                    </div>
+                  </div>
+
+                  {/* Category */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Category
+                    </label>
+                    <div className="relative">
+                      <select
+                        name="categoryId"
+                        defaultValue={editingExpense.category.id}
+                        className="w-full pl-4 pr-10 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 appearance-none bg-white"
+                        required
+                      >
+                        <option value="">Select a category</option>
+                        {categories.map((category) => (
+                          <option key={category.id} value={category.id}>
+                            {category.name}
+                          </option>
+                        ))}
+                      </select>
+                      <List className="absolute right-3 top-3.5 h-5 w-5 text-gray-400 pointer-events-none" />
                     </div>
                   </div>
 
                   {/* Description */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
-                    <input
-                      name="description"
-                      defaultValue={editingExpense.description}
-                      className="w-full p-2 border rounded focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-                      placeholder="Description"
-                      required
-                    />
-                  </div>
-
-                  {/* Category Dropdown */}
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Category</label>
-                    <select
-                      name="categoryId"
-                      defaultValue={editingExpense.category.id}
-                      className="w-full p-2 border rounded focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-                      required
-                    >
-                      {categories.map((category) => (
-                        <option key={category.id} value={category.id}>
-                          {category.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {/* Vendor Phone */}
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Vendor Phone</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Description
+                    </label>
                     <div className="relative">
                       <input
-                        value={vendorSearch}
-                        onChange={async (e) => {
-                          const phone = e.target.value;
-                          setVendorSearch(phone);
-                          await searchVendors(phone);
-                          setAllowNameEdit(false);
-                        }}
-                        className="w-full p-2 border rounded focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-                        placeholder="Search by phone"
+                        name="description"
+                        defaultValue={editingExpense.description}
+                        className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                        placeholder="Enter description"
                         required
                       />
-                      {showVendorSuggestions && (
-                        <div className="absolute z-10 mt-1 w-full bg-white border border-gray-200 rounded-md shadow-lg max-h-60 overflow-auto">
-                          {vendorSuggestions.map((vendor) => (
-                            <div
-                              key={vendor.id}
-                              className="px-4 py-2 hover:bg-gray-100 cursor-pointer"
-                              onClick={() => {
-                                setVendorSearch(vendor.phonenumber);
-                                setVendorName(vendor.name);
-                                setShowVendorSuggestions(false);
-                                setAllowNameEdit(false);
-                              }}
-                            >
-                              <div className="font-medium">{vendor.name}</div>
-                              <div className="text-sm text-gray-500">{vendor.phonenumber}</div>
-                            </div>
-                          ))}
+                      <Text className="absolute left-3 top-3.5 h-5 w-5 text-gray-400" />
+                    </div>
+                  </div>
+
+                  {/* Vendor Field */}
+                  <div className="relative">
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Vendor
+                    </label>
+                    <div className="relative">
+                      <input
+                        type="text"
+                        value={selectedVendor ? `${selectedVendor.name} (${selectedVendor.phonenumber})` : vendorSearch}
+                        onChange={(e) => {
+                          setVendorSearch(e.target.value);
+                          setSelectedVendor(null);
+                          // Only search if user types at least 3 characters
+                          if (e.target.value.length >= 3) {
+                            searchVendors(e.target.value);
+                          } else {
+                            setShowVendorSuggestions(false);
+                          }
+                        }}
+                        onFocus={() => {
+                          // Only show suggestions if we have a search term with 3+ characters
+                          if (vendorSearch.length >= 3) {
+                            searchVendors(vendorSearch);
+                          }
+                        }}
+                        placeholder="Search by name or phone"
+                        className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                      />
+                      <User className="absolute left-3 top-3.5 h-5 w-5 text-gray-400" />
+                    </div>
+                    {showVendorSuggestions && (
+                      <div className="absolute z-50 mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-lg overflow-hidden">
+                        {vendorSuggestions.map((vendor) => (
                           <div
-                            className="px-4 py-2 text-sm text-blue-600 hover:bg-gray-100 cursor-pointer border-t"
+                            key={vendor.id}
+                            className="px-4 py-3 hover:bg-indigo-50 cursor-pointer transition-colors flex justify-between items-center"
                             onClick={() => {
-                              setAllowNameEdit(true);
+                              setSelectedVendor(vendor);
+                              setVendorSearch(`${vendor.name} (${vendor.phonenumber})`);
                               setShowVendorSuggestions(false);
                             }}
                           >
-                            Can't find vendor? Add manually
+                            <div>
+                              <div className="font-medium text-gray-900">{vendor.name}</div>
+                              <div className="text-sm text-gray-500">{vendor.phonenumber}</div>
+                            </div>
+                            <ChevronRight className="h-4 w-4 text-gray-400" />
                           </div>
-                        </div>
-                      )}
-                    </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
 
                 {/* Right Column */}
-                <div className="space-y-4">
+                <div className="space-y-5">
                   {/* Amount */}
-                  <div className="bg-gray-50 p-3 rounded-lg">
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Amount</label>
+                  <div className="bg-gray-50 p-4 rounded-lg">
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Amount
+                    </label>
                     <div className="relative">
-                      <span className="absolute left-3 top-2.5">₹</span>
+                      <span className="absolute left-3 top-3.5 text-lg font-bold text-gray-500">₹</span>
                       <input
                         name="amount"
                         type="number"
+                        min="0"
                         step="0.01"
                         defaultValue={editingExpense.amount}
-                        className="w-full pl-8 p-2 border-0 bg-white rounded focus:ring-2 focus:ring-indigo-500 text-lg font-semibold"
+                        className="w-full pl-10 pr-4 py-3 border-0 bg-white rounded-lg focus:ring-2 focus:ring-indigo-500 text-lg font-semibold"
                         placeholder="0.00"
                         required
                       />
@@ -731,69 +800,90 @@ export default function ExpenseTable() {
 
                   {/* Payment Method */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Payment Method</label>
-                    <select
-                      name="paymentMethod"
-                      defaultValue={editingExpense.paymentMethod}
-                      className="w-full p-2 border rounded focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-                      required
-                    >
-                      {Object.entries(paymentMethodMap).map(([val, label]) => (
-                        <option key={val} value={val}>{label}</option>
-                      ))}
-                    </select>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Payment Method
+                    </label>
+                    <div className="relative">
+                      <select
+                        name="paymentMethod"
+                        value={editingExpense.paymentMethod} // Change from defaultValue to value
+                        onChange={(e) => {
+                          const newPaymentMethod = parseInt(e.target.value);
+                          setEditingExpense({
+                            ...editingExpense,
+                            paymentMethod: newPaymentMethod,
+                            // Clear transactionId when switching to cash
+                            ...(newPaymentMethod === 1 && { transactionId: undefined })
+                          });
+                          setPaymentMethod(newPaymentMethod);
+                        }}
+                        className="w-full pl-10 pr-10 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 appearance-none bg-white"
+                        required
+                      >
+                        {Object.entries(paymentMethodMap).map(([val, label]) => (
+                          <option key={val} value={val}>{label}</option>
+                        ))}
+                      </select>
+                      <CreditCard className="absolute left-3 top-3.5 h-5 w-5 text-gray-400 pointer-events-none" />
+                    </div>
                   </div>
 
-                  {/* Vendor Name */}
+                  {/* File Attachment */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Vendor Name</label>
-                    <input
-                      name="vendorName"
-                      value={vendorName}
-                      onChange={(e) => allowNameEdit && setVendorName(e.target.value)}
-                      readOnly={!allowNameEdit}
-                      className={`w-full p-2 border rounded focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 ${!allowNameEdit ? 'bg-gray-100 cursor-not-allowed' : ''
-                        }`}
-                      placeholder="Vendor name"
-                      required
-                    />
-                    {!allowNameEdit && (
-                      <p className="mt-1 text-xs text-gray-500">
-                        Search by phone number first. Edit name only if vendor not found.
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Attachment */}
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Attachment</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Attachment (Receipt/Invoice)
+                    </label>
                     <div className="relative">
                       {attachment || editingExpense?.attachment ? (
                         <div className="border border-gray-200 rounded-lg p-3">
-                          {/* Existing attachment display */}
-                          {editingExpense?.attachment && !attachment ? (
-                            <div className="flex flex-col">
-                              {editingExpense.attachment.match(/\.(jpg|jpeg|png|gif)$/i) ? (
+                          {attachment ? (
+                            // New attachment preview
+                            <>
+                              {attachment.type.startsWith('image/') && attachment.preview && (
                                 <img
-                                  src={`/uploads/${editingExpense.attachment}`}
-                                  alt="Receipt"
-                                  className="h-40 w-full object-contain mb-3"
+                                  src={attachment.preview}
+                                  alt="Preview"
+                                  className="h-40 object-contain mb-2 rounded"
                                 />
-                              ) : null}
+                              )}
                               <div className="flex items-center justify-between">
                                 <div className="flex items-center">
                                   <File className="w-5 h-5 text-gray-400 mr-2" />
-                                  <span className="text-sm text-gray-600 truncate max-w-xs">
-                                    {editingExpense.attachment}
-                                  </span>
+                                  <span className="text-sm text-gray-600">{attachment.name}</span>
                                 </div>
-                                <div className="flex space-x-2">
+                                <button
+                                  type="button"
+                                  className="text-red-500 hover:text-red-700"
+                                  onClick={() => {
+                                    if (attachment.preview) URL.revokeObjectURL(attachment.preview);
+                                    setAttachment(null);
+                                  }}
+                                >
+                                  <X className="w-4 h-4" />
+                                </button>
+                              </div>
+                            </>
+                          ) : editingExpense.attachment && (
+                            // Existing attachment
+                            <>
+                              {editingExpense.attachment.match(/\.(jpg|jpeg|png|gif)$/i) && (
+                                <img
+                                  src={`/uploads/${editingExpense.attachment}`}
+                                  alt="Receipt"
+                                  className="h-40 object-contain mb-2 rounded"
+                                />
+                              )}
+                              <div className="flex items-center justify-between">
+                                <div className="flex items-center">
+                                  <File className="w-5 h-5 text-gray-400 mr-2" />
+                                  <span className="text-sm text-gray-600">{editingExpense.attachment}</span>
+                                </div>
+                                <div className="flex gap-2">
                                   <a
                                     href={`/uploads/${editingExpense.attachment}`}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="text-blue-500 hover:text-blue-700"
-                                    title="View"
                                   >
                                     <Eye className="w-4 h-4" />
                                   </a>
@@ -803,7 +893,7 @@ export default function ExpenseTable() {
                                     onClick={() => {
                                       setEditingExpense({
                                         ...editingExpense,
-                                        attachment: ''
+                                        attachment: undefined
                                       });
                                     }}
                                   >
@@ -811,45 +901,22 @@ export default function ExpenseTable() {
                                   </button>
                                 </div>
                               </div>
-                            </div>
-                          ) : (
-                            /* New attachment preview */
-                            <div className="flex flex-col">
-                              {attachment?.type.startsWith('image/') ? (
-                                <img
-                                  src={attachment.preview}
-                                  alt="Preview"
-                                  className="h-40 w-full object-contain mb-3"
-                                />
-                              ) : null}
-                              <div className="flex items-center justify-between">
-                                <div className="flex items-center">
-                                  <File className="w-5 h-5 text-gray-400 mr-2" />
-                                  <span className="text-sm text-gray-600 truncate max-w-xs">
-                                    {attachment?.name}
-                                  </span>
-                                </div>
-                                <button
-                                  type="button"
-                                  className="text-red-500 hover:text-red-700"
-                                  onClick={() => {
-                                    if (attachment?.preview) URL.revokeObjectURL(attachment.preview);
-                                    setAttachment(null);
-                                  }}
-                                >
-                                  <X className="w-4 h-4" />
-                                </button>
-                              </div>
-                            </div>
+                            </>
                           )}
                         </div>
                       ) : (
-                        <label className="flex flex-col items-center justify-center w-full p-4 border-2 border-gray-300 border-dashed rounded-lg cursor-pointer hover:bg-gray-50 transition-colors">
-                          <Upload className="w-6 h-6 mb-1 text-gray-500" />
-                          <p className="text-sm text-gray-600 text-center">
-                            <span className="font-medium text-indigo-600">Click to upload</span>
-                            <span className="block text-xs text-gray-500 mt-1">PDF, JPG, PNG up to 2MB</span>
-                          </p>
+                        <label className="flex flex-col items-center justify-center w-full p-6 border-2 border-gray-300 border-dashed rounded-lg cursor-pointer hover:bg-gray-50 transition-colors">
+                          <div className="flex flex-col items-center justify-center text-center">
+                            <Upload className="w-8 h-8 mb-2 text-gray-500" />
+                            <p className="text-sm text-gray-600">
+                              <span className="font-medium text-indigo-600 hover:text-indigo-500">
+                                Click to upload
+                              </span>
+                            </p>
+                            <p className="text-xs text-gray-500">
+                              PDF, JPG, PNG up to 2MB
+                            </p>
+                          </div>
                           <input
                             id="file-upload"
                             name="file-upload"
@@ -858,15 +925,22 @@ export default function ExpenseTable() {
                             accept=".pdf,.jpg,.jpeg,.png"
                             onChange={(e) => {
                               const file = e.target.files?.[0];
-                              if (file && file.size <= 2 * 1024 * 1024) {
+                              if (file) {
+                                if (file.size > 2 * 1024 * 1024) {
+                                  alert('File size exceeds 2MB limit');
+                                  return;
+                                }
+
                                 const fileWithPreview = file as FileWithPreview;
                                 if (file.type.startsWith('image/')) {
                                   fileWithPreview.preview = URL.createObjectURL(file);
                                 }
+
                                 setAttachment(fileWithPreview);
+                                // Clear the existing attachment when new file is selected
                                 setEditingExpense({
                                   ...editingExpense,
-                                  attachment: ''
+                                  attachment: undefined
                                 });
                               }
                             }}
@@ -878,12 +952,68 @@ export default function ExpenseTable() {
                 </div>
               </div>
 
+              {/* Bottom Row - Transaction ID and Date (moved from right column to bottom) */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-gray-100">
+                {/* Transaction ID if not Cash */}
+                {editingExpense.paymentMethod !== 1 && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Transaction Reference
+                    </label>
+                    <div className="relative">
+                      <input
+                        name="transactionId"
+                        value={editingExpense.transactionId || ''}
+                        onChange={(e) => {
+                          setEditingExpense({
+                            ...editingExpense,
+                            transactionId: e.target.value
+                          });
+                        }}
+                        className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                        placeholder="Enter transaction reference"
+                      />
+                      <Hash className="absolute left-3 top-3.5 h-5 w-5 text-gray-400" />
+                    </div>
+                  </div>
+                )}
+
+                {/* Date Picker - Always visible */}
+                <div className={paymentMethod !== 1 ? '' : 'md:col-start-1'}>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Transaction Date
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="date"
+                      name="transactionDate"
+                      value={editingExpense.date ? new Date(editingExpense.date).toISOString().split('T')[0] : ''}
+                      onChange={(e) => {
+                        setEditingExpense({
+                          ...editingExpense,
+                          date: new Date(e.target.value).toISOString()
+                        });
+                      }}
+                      className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                      required
+                    />
+                    <Calendar className="absolute left-3 top-3.5 h-5 w-5 text-gray-400" />
+                  </div>
+                </div>
+              </div>
+
               {/* Form Actions */}
               <div className="flex justify-end gap-3 pt-6 border-t border-gray-200">
                 <button
                   type="button"
-                  onClick={() => setEditingExpense(null)}
-                  className="px-4 py-2 border border-gray-300 rounded-md text-sm font-medium hover:bg-gray-50"
+                  onClick={() => {
+                    setEditingExpense(null);
+                    setVendorSearch('');
+                    setSelectedVendor(null);
+                    setShowVendorSuggestions(false);
+                    setAttachment(null);
+                  }}
+                  className="px-5 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors text-gray-700 font-medium"
                 >
                   Cancel
                 </button>
@@ -924,7 +1054,6 @@ export default function ExpenseTable() {
                     </>
                   )}
                 </button>
-
               </div>
             </form>
           </div>

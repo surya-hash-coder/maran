@@ -816,7 +816,234 @@ export default function BookingCalendar() {
     }
 
     // Updated Booking Details Modal Component
+    // const BookingDetailsModal = ({ booking, type, isOverstay, displayDate, roomNumbers, onClose }) => {
+    //   // Helper function to get detailed room information
+    //   const getRoomDetails = () => {
+    //     if (booking.bookedRooms?.length > 0) {
+    //       return booking.bookedRooms.map((room, index) => (
+    //         <div key={index} className='flex justify-between py-1'>
+    //           <span>Room {index + 1}:</span>
+    //           <span className='font-medium'>{room.room?.roomNumber || 'N/A'}</span>
+    //         </div>
+    //       ))
+    //     }
+    //     return (
+    //       <div className='flex justify-between py-1'>
+    //         <span>Room:</span>
+    //         <span className='font-medium'>{roomNumbers}</span>
+    //       </div>
+    //     )
+    //   }
+
+    //   // Helper function to get check-in date
+    //   const getCheckInDate = () => {
+    //     if (booking.bookedRooms?.[0]?.checkIn) {
+    //       return format(
+    //         new Date(new Date(booking.bookedRooms[0].checkIn).getTime() + 5.5 * 60 * 60 * 1000),
+    //         'MMM d, yyyy'
+    //       )
+    //     }
+    //     return booking.checkInDate ? format(new Date(booking.checkInDate), 'MMM d, yyyy') : 'N/A'
+    //   }
+
+    //   // Helper function to get check-out date
+    //   const getCheckOutDate = () => {
+    //     if (booking.bookedRooms?.[0]?.checkOut) {
+    //       return format(
+    //         new Date(new Date(booking.bookedRooms[0].checkOut).getTime() + 5.5 * 60 * 60 * 1000),
+    //         'MMM d, yyyy'
+    //       )
+    //     }
+    //     return booking.checkOutDate ? format(new Date(booking.checkOutDate), 'MMM d, yyyy') : 'N/A'
+    //   }
+
+    //   const checkInDate = getCheckInDate()
+    //   const checkOutDate = getCheckOutDate()
+
+    //   return (
+    //     <div className='fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4'>
+    //       <div className='bg-white rounded-lg w-full max-w-md max-h-[90vh] overflow-y-auto'>
+    //         <div className='sticky top-0 bg-white border-b p-4 flex justify-between items-center'>
+    //           <h3 className='text-lg font-semibold'>Booking Details</h3>
+    //           <button onClick={onClose} className='text-gray-600 hover:text-gray-900 text-2xl font-bold'>
+    //             ×
+    //           </button>
+    //         </div>
+
+    //         <div className='p-4 space-y-4'>
+    //           {/* Customer Info */}
+    //           <div className='bg-gray-50 rounded-lg p-4'>
+    //             <h4 className='font-semibold text-gray-800 mb-2'>Customer Information</h4>
+    //             <div className='space-y-2 text-sm'>
+    //               <div className='flex justify-between'>
+    //                 <span className='text-gray-600'>Name:</span>
+    //                 <span className='font-medium'>{booking.customer?.name || 'N/A'}</span>
+    //               </div>
+    //               <div className='flex justify-between'>
+    //                 <span className='text-gray-600'>Phone:</span>
+    //                 <span className='font-medium'>{booking.customer?.phoneNumber || 'N/A'}</span>
+    //               </div>
+    //               <div className='flex justify-between'>
+    //                 <span className='text-gray-600'>Email:</span>
+    //                 <span className='font-medium'>{booking.customer?.email || 'N/A'}</span>
+    //               </div>
+    //             </div>
+    //           </div>
+
+    //           {/* Booking Info */}
+    //           <div className='bg-gray-50 rounded-lg p-4'>
+    //             <h4 className='font-semibold text-gray-800 mb-2'>Booking Information</h4>
+    //             <div className='space-y-2 text-sm'>
+    //               <div className='flex justify-between'>
+    //                 <span className='text-gray-600'>Booking Ref:</span>
+    //                 <span className='font-medium'>{booking.bookingref || 'N/A'}</span>
+    //               </div>
+
+    //               {/* Room Information */}
+    //               <div className='border-t pt-2 mt-2'>
+    //                 <div className='font-medium text-gray-700 mb-1'>Room Information:</div>
+    //                 {getRoomDetails()}
+    //               </div>
+
+    //               <div className='flex justify-between'>
+    //                 <span className='text-gray-600'>Check-in:</span>
+    //                 <span className='font-medium'>{checkInDate}</span>
+    //               </div>
+    //               <div className='flex justify-between'>
+    //                 <span className='text-gray-600'>Check-out:</span>
+    //                 <span className='font-medium'>{checkOutDate}</span>
+    //               </div>
+
+    //               {booking.totalAmount && (
+    //                 <div className='flex justify-between border-t pt-2 mt-2'>
+    //                   <span className='text-gray-600 font-medium'>Total Amount:</span>
+    //                   <span className='font-semibold text-green-600'>₹{booking.totalAmount}</span>
+    //                 </div>
+    //               )}
+    //             </div>
+    //           </div>
+
+    //           {/* Status */}
+    //           <div className='flex justify-between items-center p-4 bg-blue-50 rounded-lg'>
+    //             <span className='text-gray-700 font-medium'>Status:</span>
+    //             <span
+    //               className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${
+    //                 isOverstay
+    //                   ? 'bg-red-100 text-red-800'
+    //                   : type === 'checkin'
+    //                     ? 'bg-green-100 text-green-800'
+    //                     : type === 'checkout'
+    //                       ? 'bg-blue-100 text-blue-800'
+    //                       : 'bg-gray-100 text-gray-800'
+    //               }`}
+    //             >
+    //               {isOverstay
+    //                 ? '🚨 Overstay'
+    //                 : type === 'checkin'
+    //                   ? '✅ Today Check-in'
+    //                   : type === 'checkout'
+    //                     ? '🚪 Checked Out'
+    //                     : '🏨 Currently Staying'}
+    //             </span>
+    //           </div>
+
+    //           {/* Additional booking details if available */}
+    //           {(booking.paymentStatus || booking.bookingSource) && (
+    //             <div className='bg-gray-50 rounded-lg p-4'>
+    //               <h4 className='font-semibold text-gray-800 mb-2'>Additional Information</h4>
+    //               <div className='space-y-2 text-sm'>
+    //                 {booking.paymentStatus && (
+    //                   <div className='flex justify-between'>
+    //                     <span className='text-gray-600'>Payment Status:</span>
+    //                     <span
+    //                       className={`font-medium ${
+    //                         booking.paymentStatus === 'paid'
+    //                           ? 'text-green-600'
+    //                           : booking.paymentStatus === 'pending'
+    //                             ? 'text-yellow-600'
+    //                             : 'text-red-600'
+    //                       }`}
+    //                     >
+    //                       {booking.paymentStatus}
+    //                     </span>
+    //                   </div>
+    //                 )}
+    //                 {booking.bookingSource && (
+    //                   <div className='flex justify-between'>
+    //                     <span className='text-gray-600'>Booking Source:</span>
+    //                     <span className='font-medium'>{booking.bookingSource}</span>
+    //                   </div>
+    //                 )}
+    //               </div>
+    //             </div>
+    //           )}
+    //         </div>
+
+    //         <div className='sticky bottom-0 bg-white border-t p-4'>
+    //           <button
+    //             onClick={onClose}
+    //             className='w-full bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 transition-colors'
+    //           >
+    //             Close
+    //           </button>
+    //         </div>
+    //       </div>
+    //     </div>
+    //   )
+    // }
+
     const BookingDetailsModal = ({ booking, type, isOverstay, displayDate, roomNumbers, onClose }) => {
+      // Helper function to get payment method name
+      const getPaymentMethodName = method => {
+        switch (method) {
+          case 0:
+            return 'Cash'
+          case 1:
+            return 'Card'
+          case 2:
+            return 'G Pay'
+          default:
+            return 'Unknown'
+        }
+      }
+
+      // Helper function to format currency
+      const formatCurrency = amount => {
+        return new Intl.NumberFormat('en-IN', {
+          style: 'currency',
+          currency: 'INR',
+          minimumFractionDigits: 2
+        }).format(amount)
+      }
+
+      // Calculate total payments
+      const calculateTotalPayments = () => {
+        if (!booking.payments || booking.payments.length === 0) return 0
+        return booking.payments.reduce((sum, payment) => sum + Number(payment.amount), 0)
+      }
+
+      // Get payment summary
+      const getPaymentSummary = () => {
+        if (!booking.payments || booking.payments.length === 0) {
+          return <span className='text-red-600'>No payment recorded</span>
+        }
+
+        const total = calculateTotalPayments()
+        const advanceCount = booking.payments.filter(p => p.isadvance).length
+        const finalCount = booking.payments.filter(p => !p.isadvance).length
+
+        return (
+          <div>
+            <div className='font-semibold text-green-600'>{formatCurrency(total)}</div>
+            <div className='text-xs text-gray-500'>
+              {advanceCount > 0 && `${advanceCount} advance payment${advanceCount > 1 ? 's' : ''}`}
+              {advanceCount > 0 && finalCount > 0 && ' + '}
+              {finalCount > 0 && `${finalCount} final payment${finalCount > 1 ? 's' : ''}`}
+            </div>
+          </div>
+        )
+      }
+
       // Helper function to get detailed room information
       const getRoomDetails = () => {
         if (booking.bookedRooms?.length > 0) {
@@ -859,6 +1086,7 @@ export default function BookingCalendar() {
 
       const checkInDate = getCheckInDate()
       const checkOutDate = getCheckOutDate()
+      const totalPaid = calculateTotalPayments()
 
       return (
         <div className='fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4'>
@@ -883,10 +1111,24 @@ export default function BookingCalendar() {
                     <span className='text-gray-600'>Phone:</span>
                     <span className='font-medium'>{booking.customer?.phoneNumber || 'N/A'}</span>
                   </div>
-                  <div className='flex justify-between'>
-                    <span className='text-gray-600'>Email:</span>
-                    <span className='font-medium'>{booking.customer?.email || 'N/A'}</span>
-                  </div>
+                  {booking.customer?.idNumber && (
+                    <div className='flex justify-between'>
+                      <span className='text-gray-600'>ID Number:</span>
+                      <span className='font-medium'>{booking.customer.idNumber}</span>
+                    </div>
+                  )}
+                  {booking.customer?.address && (
+                    <div className='flex justify-between'>
+                      <span className='text-gray-600'>Address:</span>
+                      <span className='font-medium'>{booking.customer.address}</span>
+                    </div>
+                  )}
+                  {booking.customer?.companyName && (
+                    <div className='flex justify-between'>
+                      <span className='text-gray-600'>Company:</span>
+                      <span className='font-medium'>{booking.customer.companyName}</span>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -913,14 +1155,66 @@ export default function BookingCalendar() {
                     <span className='text-gray-600'>Check-out:</span>
                     <span className='font-medium'>{checkOutDate}</span>
                   </div>
-
-                  {booking.totalAmount && (
-                    <div className='flex justify-between border-t pt-2 mt-2'>
-                      <span className='text-gray-600 font-medium'>Total Amount:</span>
-                      <span className='font-semibold text-green-600'>₹{booking.totalAmount}</span>
-                    </div>
-                  )}
                 </div>
+              </div>
+
+              {/* Payment Information - Updated to match API data */}
+              <div className='bg-gray-50 rounded-lg p-4'>
+                <h4 className='font-semibold text-gray-800 mb-2'>Payment Information</h4>
+
+                {/* Total Paid */}
+                <div className='flex justify-between items-center mb-3 pb-2 border-b'>
+                  <span className='text-gray-600 font-medium'>Total Paid:</span>
+                  <span className='font-bold text-green-600'>{formatCurrency(totalPaid)}</span>
+                </div>
+
+                {/* Payment List */}
+                {booking.payments && booking.payments.length > 0 ? (
+                  <div className='space-y-3'>
+                    {booking.payments.map((payment, index) => (
+                      <div key={payment.id || index} className='bg-white rounded-lg p-3 border border-gray-200'>
+                        <div className='flex justify-between items-start mb-2'>
+                          <div>
+                            <span className='font-semibold text-green-600'>{formatCurrency(payment.amount)}</span>
+                            <span
+                              className={`ml-2 px-2 py-0.5 text-xs rounded-full ${
+                                payment.isadvance ? 'bg-blue-100 text-blue-800' : 'bg-green-100 text-green-800'
+                              }`}
+                            >
+                              {payment.isadvance ? 'Advance' : 'Final'}
+                            </span>
+                          </div>
+                          <span className='text-xs text-gray-500'>
+                            {format(new Date(payment.date), 'dd/MM/yy HH:mm')}
+                          </span>
+                        </div>
+
+                        <div className='grid grid-cols-2 gap-1 text-xs'>
+                          <div>
+                            <span className='text-gray-500'>Method:</span>{' '}
+                            <span className='font-medium'>{getPaymentMethodName(payment.method)}</span>
+                          </div>
+
+                          {payment.method !== 0 && payment.transactionid && (
+                            <div className='col-span-2'>
+                              <span className='text-gray-500'>Transaction ID:</span>{' '}
+                              <span className='font-medium text-xs break-all'>{payment.transactionid}</span>
+                            </div>
+                          )}
+
+                          {payment.note && (
+                            <div className='col-span-2 mt-1'>
+                              <span className='text-gray-500'>Note:</span>{' '}
+                              <span className='text-gray-700'>{payment.note}</span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className='text-center py-4 text-gray-500 text-sm'>No payment records found</div>
+                )}
               </div>
 
               {/* Status */}
@@ -946,37 +1240,6 @@ export default function BookingCalendar() {
                         : '🏨 Currently Staying'}
                 </span>
               </div>
-
-              {/* Additional booking details if available */}
-              {(booking.paymentStatus || booking.bookingSource) && (
-                <div className='bg-gray-50 rounded-lg p-4'>
-                  <h4 className='font-semibold text-gray-800 mb-2'>Additional Information</h4>
-                  <div className='space-y-2 text-sm'>
-                    {booking.paymentStatus && (
-                      <div className='flex justify-between'>
-                        <span className='text-gray-600'>Payment Status:</span>
-                        <span
-                          className={`font-medium ${
-                            booking.paymentStatus === 'paid'
-                              ? 'text-green-600'
-                              : booking.paymentStatus === 'pending'
-                                ? 'text-yellow-600'
-                                : 'text-red-600'
-                          }`}
-                        >
-                          {booking.paymentStatus}
-                        </span>
-                      </div>
-                    )}
-                    {booking.bookingSource && (
-                      <div className='flex justify-between'>
-                        <span className='text-gray-600'>Booking Source:</span>
-                        <span className='font-medium'>{booking.bookingSource}</span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
             </div>
 
             <div className='sticky bottom-0 bg-white border-t p-4'>
@@ -991,7 +1254,6 @@ export default function BookingCalendar() {
         </div>
       )
     }
-
     // Simple Chevron Right Icon component
     const ChevronRightIcon = ({ className }) => (
       <svg className={className} fill='none' stroke='currentColor' viewBox='0 0 24 24'>

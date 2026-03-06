@@ -56,6 +56,19 @@ export const GET = withLogger(async (request: NextRequest) => {
                 address: true,
                 companyName: true
               }
+            },
+            payments: {
+              where: { status: true },
+              select: {
+                id: true,
+                amount: true,
+                method: true,
+                date: true,
+                isadvance: true,
+                transactionid: true,
+                note: true
+              },
+              orderBy: { date: 'desc' }
             }
           }
         },
@@ -109,9 +122,23 @@ export const GET = withLogger(async (request: NextRequest) => {
             room: true,
             roomId: true
           }
+        },
+        payments: {
+          where: { status: true },
+          select: {
+            id: true,
+            amount: true,
+            method: true,
+            date: true,
+            isadvance: true,
+            transactionid: true,
+            note: true
+          },
+          orderBy: { date: 'desc' }
         }
       }
     })
+
     // Get checked out rooms for today only
     let checkedOutToday: ({
       booking: {
@@ -123,6 +150,15 @@ export const GET = withLogger(async (request: NextRequest) => {
           address: string | null
           companyName: string | null
         }
+        payments: {
+          id: number
+          amount: Decimal
+          method: number
+          date: Date
+          isadvance: boolean
+          transactionid: string | null
+          note: string | null
+        }[]
       }
       room: { type: { name: string }; roomNumber: string }
     } & {
@@ -143,6 +179,7 @@ export const GET = withLogger(async (request: NextRequest) => {
       isCheckedOut: boolean
       status: boolean
     })[] = []
+
     if (format(requestedDateOnly, 'yyyy-MM-dd') === format(todayDateOnly, 'yyyy-MM-dd')) {
       checkedOutToday = await prisma.bookingRoom.findMany({
         where: {
@@ -166,6 +203,19 @@ export const GET = withLogger(async (request: NextRequest) => {
                   address: true,
                   companyName: true
                 }
+              },
+              payments: {
+                where: { status: true },
+                select: {
+                  id: true,
+                  amount: true,
+                  method: true,
+                  date: true,
+                  isadvance: true,
+                  transactionid: true,
+                  note: true
+                },
+                orderBy: { date: 'desc' }
               }
             }
           },

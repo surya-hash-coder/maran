@@ -41,7 +41,8 @@ export const POST = withLogger(async (request: NextRequest) => {
     const amount = parseFloat(formData.get('amount') as string)
     const paymentMethod = parseInt(formData.get('paymentMethod') as string)
     const entrytype = formData.get('entrytype') === 'true'
-    const transactionId = formData.get('transactionId')?.toString() || undefined
+    // Get transactionId but we'll conditionally set it based on payment method
+    const transactionId = formData.get('transactionId')?.toString().trim()
     const vendorid = Number(formData.get('vendorId'))
     const transactionDate = formData.get('transactionDate')?.toString()
 
@@ -52,8 +53,11 @@ export const POST = withLogger(async (request: NextRequest) => {
     if (!paymentMethod || isNaN(paymentMethod)) throw new Error('Payment method is required')
     if (!vendorid || isNaN(vendorid)) throw new Error('Vendor is required')
     if (!transactionDate) throw new Error('Transaction date is required')
-    if (paymentMethod !== 1 && !transactionId)
+
+    // Only validate transactionId for non-cash payments
+    if (paymentMethod !== 1 && !transactionId) {
       throw new Error('Transaction reference is required for non-cash payments')
+    }
 
     // Handle file upload
     let attachment: string | null = null
@@ -84,7 +88,8 @@ export const POST = withLogger(async (request: NextRequest) => {
         amount,
         paymentMethod,
         entrytype,
-        transactionId,
+        // Set transactionId to null for cash payments, otherwise use the provided value
+        transactionId: paymentMethod === 1 ? null : transactionId || null,
         vendorid,
         recordedBy: user.id,
         date: new Date(transactionDate),
@@ -105,7 +110,7 @@ export const GET = withLogger(async (request: NextRequest) => {
 
     // Filter parameters
     const categoryId = searchParams.get('categoryId')
-    const vendorId = searchParams.get('vendorId') // Added vendorId filter
+    const vendorId = searchParams.get('vendorId')
     const startDate = searchParams.get('startDate')
     const endDate = searchParams.get('endDate')
     const status = searchParams.get('status')
@@ -118,7 +123,7 @@ export const GET = withLogger(async (request: NextRequest) => {
     // Build where clause
     const where = {
       categoryId: categoryId ? Number(categoryId) : undefined,
-      vendorid: vendorId ? Number(vendorId) : undefined, // Added vendor filter
+      vendorid: vendorId ? Number(vendorId) : undefined,
       date: {
         gte: startDate ? new Date(startDate) : undefined,
         lte: endDate ? new Date(endDate) : undefined
@@ -179,7 +184,8 @@ export const PUT = withLogger(async (request: NextRequest) => {
     const amount = parseFloat(formData.get('amount') as string)
     const paymentMethod = parseInt(formData.get('paymentMethod') as string)
     const entrytype = formData.get('entrytype') === 'true'
-    const transactionId = formData.get('transactionId')?.toString() || undefined
+    // Get transactionId but we'll conditionally set it based on payment method
+    const transactionId = formData.get('transactionId')?.toString()
     const vendorid = Number(formData.get('vendorId'))
     const transactionDate = formData.get('transactionDate')?.toString()
     const removeAttachment = formData.get('removeAttachment') === 'true'
@@ -192,18 +198,18 @@ export const PUT = withLogger(async (request: NextRequest) => {
     if (!paymentMethod || isNaN(paymentMethod)) throw new Error('Payment method is required')
     if (!vendorid || isNaN(vendorid)) throw new Error('Vendor is required')
     if (!transactionDate) throw new Error('Transaction date is required')
+
+    // Only validate transactionId for non-cash payments
     if (paymentMethod !== 1 && !transactionId) {
       throw new Error('Transaction reference is required for non-cash payments')
     }
 
-    // Handle file upload/removal
     let attachment: string | null | undefined = undefined
     const file = formData.get('file-upload') as File | null
 
     if (removeAttachment) {
-      attachment = null // Explicitly set to null to remove attachment
+      attachment = null
     } else if (file && file.size > 0) {
-      // New file uploaded
       if (file.size > 2 * 1024 * 1024) {
         throw new Error('Attachment file size exceeds 2MB limit')
       }
@@ -220,7 +226,6 @@ export const PUT = withLogger(async (request: NextRequest) => {
 
       attachment = savedFileName
     }
-    // If no file action, attachment remains undefined (won't be updated)
 
     const expense = await prisma.expense.update({
       where: { id },
@@ -230,10 +235,10 @@ export const PUT = withLogger(async (request: NextRequest) => {
         amount,
         paymentMethod,
         entrytype,
-        transactionId,
+        transactionId: paymentMethod === 1 ? null : transactionId || null,
         vendorid,
         date: new Date(transactionDate),
-        ...(attachment !== undefined && { attachment }) // Only update if explicitly set
+        ...(attachment !== undefined && { attachment })
       }
     })
 
