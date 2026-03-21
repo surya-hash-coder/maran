@@ -3,6 +3,7 @@ import React, { useState, useEffect, Suspense } from 'react'
 import { Save, Edit3, Plus, X } from 'lucide-react'
 export const dynamic = 'force-dynamic'
 import { toast } from 'react-toastify'
+import OfficeLocationManager from '@/components/officelocation'
 const HotelSettingsPage = () => {
   const [data, setData] = useState({
     purposes: [],
@@ -288,6 +289,7 @@ const HotelSettingsPage = () => {
             </div>
           </div>
         </div>
+        <OfficeLocationManager />
       </div>
     </Suspense>
   )

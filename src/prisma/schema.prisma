@@ -348,10 +348,58 @@ model bankaccount {
 model sms_template {
   id          Int      @id @default(autoincrement())
   name        String   @unique
-  template_id String   @map("template_id") // Map camelCase to snake_case
+  template_id String   @map("template_id")
   message     String   @db.Text
   created_at  DateTime @default(now()) @map("created_at")
   updated_at  DateTime @default(now()) @updatedAt @map("updated_at")
 
   @@map("sms_template")
+}
+
+model Employee {
+  id          Int          @id @default(autoincrement())
+  name        String       @db.VarChar(255)
+  phone       String       @unique @db.VarChar(20)
+  password    String       @db.VarChar(255)
+  isActive    Boolean      @default(true)
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+  status      Boolean      @default(true)
+  token       String?
+  attendances Attendance[]
+
+  @@map("employees")
+}
+
+model Attendance {
+  id           Int       @id @default(autoincrement())
+  employeeId   Int       @map("employee_id")
+  checkInTime  DateTime  @map("check_in_time")
+  checkOutTime DateTime? @map("check_out_time")
+  date         DateTime  @map("date")
+  checkInLat   Float?    @map("check_in_lat")
+  checkInLng   Float?    @map("check_in_lng")
+  checkOutLat  Float?    @map("check_out_lat")
+  checkOutLng  Float?    @map("check_out_lng")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  employee Employee @relation(fields: [employeeId], references: [id])
+
+  @@unique([employeeId, date])
+  @@map("attendances")
+}
+
+model OfficeLocation {
+  id        Int      @id @default(autoincrement())
+  name      String   @db.VarChar(255)
+  latitude  Float
+  longitude Float
+  radius    Float    @default(100)
+  address   String?  @db.VarChar(500)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("office_locations")
 }
