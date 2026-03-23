@@ -372,17 +372,19 @@ model Employee {
 }
 
 model Attendance {
-  id           Int       @id @default(autoincrement())
-  employeeId   Int       @map("employee_id")
-  checkInTime  DateTime  @map("check_in_time")
-  checkOutTime DateTime? @map("check_out_time")
-  date         DateTime  @map("date")
-  checkInLat   Float?    @map("check_in_lat")
-  checkInLng   Float?    @map("check_in_lng")
-  checkOutLat  Float?    @map("check_out_lat")
-  checkOutLng  Float?    @map("check_out_lng")
-  createdAt    DateTime  @default(now()) @map("created_at")
-  updatedAt    DateTime  @updatedAt @map("updated_at")
+  id            Int       @id @default(autoincrement())
+  employeeId    Int       @map("employee_id")
+  checkInTime   DateTime  @map("check_in_time")
+  checkOutTime  DateTime? @map("check_out_time")
+  checkInPhoto  String?   @map("check_in_photo")
+  checkOutPhoto String?   @map("check_out_photo")
+  date          DateTime  @map("date")
+  checkInLat    Float?    @map("check_in_lat")
+  checkInLng    Float?    @map("check_in_lng")
+  checkOutLat   Float?    @map("check_out_lat")
+  checkOutLng   Float?    @map("check_out_lng")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
 
   employee Employee @relation(fields: [employeeId], references: [id])
 

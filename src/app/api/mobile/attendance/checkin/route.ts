@@ -2,6 +2,15 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/libs/prisma'
 import { checkGeofence, getReadableDistance } from '@/libs/location'
 import { employeeAuthMiddleware } from '@/libs/employeauth'
+import { ImageValidator } from '@/libs/imagevalidator'
+import * as fs from 'fs'
+import * as path from 'path'
+
+export const config = {
+  api: {
+    bodyParser: false
+  }
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -10,8 +19,14 @@ export async function POST(request: NextRequest) {
     if (auth instanceof NextResponse) return auth
 
     const { employeeId } = auth
-    const { latitude, longitude, accuracy } = await request.json()
-    console.log({ latitude, longitude })
+
+    // Parse FormData
+    const formData = await request.formData()
+
+    const latitude = formData.get('latitude')
+    const longitude = formData.get('longitude')
+    const accuracy = formData.get('accuracy')
+    const imageFile = formData.get('image') as File
 
     // Validate location data
     if (!latitude || !longitude) {
@@ -19,6 +34,34 @@ export async function POST(request: NextRequest) {
         {
           error: 'Location data is required',
           code: 'MISSING_LOCATION'
+        },
+        { status: 400 }
+      )
+    }
+
+    // Validate image
+    if (!imageFile) {
+      return NextResponse.json(
+        {
+          error: 'Photo is required for check-in',
+          code: 'MISSING_PHOTO'
+        },
+        { status: 400 }
+      )
+    }
+
+    // Convert File to Buffer
+    const arrayBuffer = await imageFile.arrayBuffer()
+    const imageBuffer = Buffer.from(arrayBuffer)
+
+    // Validate image with face detection
+    const validation = await ImageValidator.validateCheckInImage(imageBuffer)
+
+    if (!validation.isValid) {
+      return NextResponse.json(
+        {
+          error: validation.message,
+          code: 'INVALID_IMAGE'
         },
         { status: 400 }
       )
@@ -40,9 +83,13 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Perform geofence check with accuracy requirements
+    // Perform geofence check
     const geofenceCheck = checkGeofence(
-      { latitude, longitude, accuracy },
+      {
+        latitude: parseFloat(latitude as string),
+        longitude: parseFloat(longitude as string),
+        accuracy: accuracy ? parseFloat(accuracy as string) : 0
+      },
       officeLocations.map(office => ({
         id: office.id,
         name: office.name,
@@ -89,24 +136,15 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Get today's date in UTC to avoid timezone issues
+    // Get today's date in UTC
     const now = new Date()
-
-    // Create UTC date without time component
     const utcToday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0, 0))
 
-    // Also create start and end of day for querying
     const startOfToday = new Date(utcToday)
     const endOfToday = new Date(utcToday)
     endOfToday.setUTCDate(endOfToday.getUTCDate() + 1)
 
-    console.log('Current time (local):', now.toLocaleString())
-    console.log('Current time (UTC):', now.toUTCString())
-    console.log('Today (UTC midnight):', utcToday.toISOString())
-    console.log('Start of today:', startOfToday.toISOString())
-    console.log('End of today:', endOfToday.toISOString())
-
-    // Check if already checked in today using date range
+    // Check if already checked in today
     const existingAttendance = await prisma.attendance.findFirst({
       where: {
         employeeId: employeeId,
@@ -118,12 +156,6 @@ export async function POST(request: NextRequest) {
     })
 
     if (existingAttendance) {
-      console.log('Existing attendance found:', {
-        id: existingAttendance.id,
-        date: existingAttendance.date,
-        checkInTime: existingAttendance.checkInTime
-      })
-
       return NextResponse.json(
         {
           error: 'Already checked in today',
@@ -137,22 +169,61 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Create check-in record with UTC date
+    // Get employee details for folder structure
+    const employee = await prisma.employee.findUnique({
+      where: { id: employeeId },
+      select: { name: true, id: true }
+    })
+
+    if (!employee) {
+      return NextResponse.json(
+        {
+          error: 'Employee not found',
+          code: 'EMPLOYEE_NOT_FOUND'
+        },
+        { status: 404 }
+      )
+    }
+
+    // Create directory structure: public/uploads/employee/{employeeId}/
+    const uploadDir = path.join(process.cwd(), 'public', 'uploads', 'employee', employeeId.toString())
+
+    // Create directory if it doesn't exist
+    if (!fs.existsSync(uploadDir)) {
+      fs.mkdirSync(uploadDir, { recursive: true })
+    }
+
+    // Generate filename with datetime format: YYYYMMDD_HHMMSS_employeeName_checkin.jpg
+    const dateTime = new Date()
+    const year = dateTime.getFullYear()
+    const month = String(dateTime.getMonth() + 1).padStart(2, '0')
+    const day = String(dateTime.getDate()).padStart(2, '0')
+    const hours = String(dateTime.getHours()).padStart(2, '0')
+    const minutes = String(dateTime.getMinutes()).padStart(2, '0')
+    const seconds = String(dateTime.getSeconds()).padStart(2, '0')
+
+    // Sanitize employee name for filename (remove special characters)
+    const sanitizedName = employee.name.replace(/[^a-zA-Z0-9]/g, '_')
+
+    const filename = `${year}${month}${day}_${hours}${minutes}${seconds}_${sanitizedName}_checkin.jpg`
+    const filePath = path.join(uploadDir, filename)
+
+    // Save the image to disk
+    await fs.promises.writeFile(filePath, validation.processedBuffer!)
+
+    // Create relative path for database storage
+    const relativePath = `/uploads/employee/${employeeId}/${filename}`
+
+    // Create check-in record with file path
     const attendance = await prisma.attendance.create({
       data: {
         employeeId,
-        checkInTime: new Date(), // Current time
-        date: utcToday, // UTC midnight date
-        checkInLat: latitude,
-        checkInLng: longitude
+        checkInTime: new Date(),
+        date: utcToday,
+        checkInLat: parseFloat(latitude as string),
+        checkInLng: parseFloat(longitude as string),
+        checkInPhoto: relativePath
       }
-    })
-
-    console.log('Check-in created:', {
-      id: attendance.id,
-      date: attendance.date,
-      checkInTime: attendance.checkInTime,
-      dateISO: attendance.date.toISOString()
     })
 
     return NextResponse.json({
@@ -162,6 +233,9 @@ export async function POST(request: NextRequest) {
         checkInTime: attendance.checkInTime,
         officeLocation: geofenceCheck.officeLocation?.name,
         distanceFromOffice: getReadableDistance(geofenceCheck.distance),
+        photoValidated: true,
+        photoPath: relativePath,
+        faceConfidence: validation.faceConfidence,
         message: `Check-in successful at ${geofenceCheck.officeLocation?.name}`
       }
     })
