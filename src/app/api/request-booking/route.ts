@@ -126,7 +126,7 @@ export const GET = withLogger(async (req: NextRequest) => {
       return {
         id: booking.id,
         bookingref: booking.bookingref,
-        date: dateInUserTZ.toISOString(),
+        date: dateInUserTZ,
         dateUTC: booking.date,
         bookingstatus: booking.bookingstatus,
         customerName: booking.customer.name,

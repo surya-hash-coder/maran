@@ -1072,6 +1072,7 @@ export default function RequestBookingPage() {
                         <tbody>
                             {sortedBookings.map((booking) => {
                                 // Status mapping configuration
+                                // console.log(booking.date)
                                 const statusConfig: any = {
                                     0: { text: 'Checkout', class: 'bg-blue-200 text-blue-800' },
                                     1: { text: 'Checkin', class: 'bg-green-200 text-green-800' },
