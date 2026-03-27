@@ -1449,7 +1449,7 @@ export default function BookingPage() {
                           <div className='flex items-center justify-between text-sm text-gray-700'>
                             <label className='mb-1 font-medium'>Bank Account</label>
                             <select
-                              value={selectedMethod}
+                              value={selectedMethod || ''}
                               onChange={e => setSelectedMethod(e.target.value)}
                               className='w-full md:w-64 px-4 py-2 border border-gray-300 rounded-md bg-white shadow-sm focus:ring-2 focus:ring-[#C59F56] focus:border-[#C59F56]'
                             >

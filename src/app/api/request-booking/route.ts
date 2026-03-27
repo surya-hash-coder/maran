@@ -256,6 +256,7 @@ export const POST = withLogger(async (req: NextRequest) => {
               checkIn: checkInDate,
               checkOut: new Date(checkInDate.getTime() + 24 * 60 * 60 * 1000), // +1 day
               bookedPrice: new Prisma.Decimal(room.price),
+              isCheckIn: false,
               isAc: room.isAc,
               adults: 1,
               children: 0,
