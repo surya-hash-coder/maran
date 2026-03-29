@@ -186,7 +186,6 @@ export const POST = withLogger(async (req: NextRequest) => {
     if (!customerName || !checkIn || !numberOfRooms || !selectedRooms) {
       return NextResponse.json({ message: 'Missing required fields' }, { status: 400 })
     }
-
     if (selectedRooms.length !== numberOfRooms) {
       return NextResponse.json(
         {
@@ -257,7 +256,7 @@ export const POST = withLogger(async (req: NextRequest) => {
               checkOut: new Date(checkInDate.getTime() + 24 * 60 * 60 * 1000), // +1 day
               bookedPrice: new Prisma.Decimal(room.price),
               isCheckIn: false,
-              isAc: room.isAc,
+              isAc: true,
               adults: 1,
               children: 0,
               status: true

@@ -191,8 +191,8 @@ const RoomsPage = () => {
             isAC: false,
             floorId: matchedFloor?.id.toString() || '',
             occupancy: room.occupancy,
-            online_nonAcPrice: room.online_acPrice,
-            online_acPrice: room.online_nonAcPrice
+            online_acPrice: room.online_acPrice,
+            online_nonAcPrice: room.online_nonAcPrice
         })
         setShowAddModal(true)
     }

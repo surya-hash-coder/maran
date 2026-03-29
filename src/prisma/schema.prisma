@@ -103,7 +103,7 @@ model bookingRoom {
   occupancies    occupancy[]
   booking        booking     @relation(fields: [bookingId], references: [id])
   room           room        @relation(fields: [roomId], references: [id])
-  isAc           Boolean     @default(false)
+  isAc           Boolean     @default(true)
   ExtraBed       extraBed[]
   isCheckedOut   Boolean     @default(false)
   stayedBy       user?       @relation("BookingStayedBy", fields: [stayedById], references: [id])
