@@ -20,7 +20,8 @@ import {
   BarChart3,
   TrendingUp,
   BarChart,
-  Calendar
+  Calendar,
+  Building
 } from "lucide-react";
 
 type RenderExpandIconProps = {
@@ -211,6 +212,22 @@ const VerticalMenu = ({ scrollMenu }: Props) => {
                 Availability
               </MenuItem>
             </SubMenu>
+            {/* <SubMenu label='Party-Hall' icon={<Building size={18} />}>
+              <MenuItem
+                icon={<CalendarPlus size={18} />}
+                href='/dashboards/party-hall-booking'
+                activeUrl='/dashboards/party-hall-booking'
+                exactMatch={false}
+              >
+                Booking
+              </MenuItem>
+
+              {user?.role !== 'STAFF' && user?.role !== 'MANAGER' && (
+                <MenuItem icon={<Edit3 size={18} />} href='/dashboards/halls/edit' activeUrl='/dashboards/halls/edit'>
+                  Edit Halls
+                </MenuItem>
+              )}
+            </SubMenu> */}
 
             <MenuItem
               icon={<ClipboardPen size={18} />}
@@ -273,6 +290,14 @@ const VerticalMenu = ({ scrollMenu }: Props) => {
                 exactMatch={false}
               >
                 General Report
+              </MenuItem>
+              <MenuItem
+                icon={<Wallet size={18} />}
+                href='/dashboards/payments-report'
+                activeUrl='/dashboards/payments-report'
+                exactMatch={false}
+              >
+                Monthly Payments Report
               </MenuItem>
             </SubMenu>
 

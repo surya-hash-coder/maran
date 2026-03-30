@@ -336,13 +336,14 @@ model vendor {
 }
 
 model bankaccount {
-  id             Int       @id @default(autoincrement())
-  name           String    @unique
-  account_number String    @unique
-  status         Boolean   @default(true)
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
-  payments       payment[]
+  id                Int                  @id @default(autoincrement())
+  name              String               @unique
+  account_number    String               @unique
+  status            Boolean              @default(true)
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+  payments          payment[]
+  paymentPartyHalls payment_party_hall[]
 }
 
 model sms_template {
@@ -357,16 +358,17 @@ model sms_template {
 }
 
 model Employee {
-  id          Int          @id @default(autoincrement())
-  name        String       @db.VarChar(255)
-  phone       String       @unique @db.VarChar(20)
-  password    String       @db.VarChar(255)
-  isActive    Boolean      @default(true)
-  createdAt   DateTime     @default(now()) @map("created_at")
-  updatedAt   DateTime     @updatedAt @map("updated_at")
-  status      Boolean      @default(true)
-  token       String?
-  attendances Attendance[]
+  id            Int          @id @default(autoincrement())
+  name          String       @db.VarChar(255)
+  phone         String       @unique @db.VarChar(20)
+  password      String       @db.VarChar(255)
+  isActive      Boolean      @default(true)
+  monthlySalary Float?
+  createdAt     DateTime     @default(now()) @map("created_at")
+  updatedAt     DateTime     @updatedAt @map("updated_at")
+  status        Boolean      @default(true)
+  token         String?
+  attendances   Attendance[]
 
   @@map("employees")
 }
@@ -404,4 +406,64 @@ model OfficeLocation {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("office_locations")
+}
+
+model party_hall_booking {
+  id             Int      @id @default(autoincrement())
+  name           String
+  mobile         String
+  date           DateTime
+  startDateTime  DateTime @map("start_date_time")
+  endDateTime    DateTime @map("end_date_time")
+  function_name  String
+  booked_price   Float
+  tax            Float
+  tax_percentage Float
+  booking_status Int // 0-checkout,1-checkin,2-advance,3-cancel
+  isadvance      Boolean  @default(true)
+  is_igst        Boolean
+  status         Boolean  @default(true)
+
+  createdAt DateTime             @default(now())
+  payments  payment_party_hall[] //relation field
+
+  hallId Int
+  hall   party_hall @relation(fields: [hallId], references: [id])
+}
+
+model party_hall {
+  id                Int                  @id @default(autoincrement())
+  hallNumber        String
+  description       String?
+  acPrice           Float
+  nonAcPrice        Float
+  isAc              Boolean              @default(false)
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime
+  status            Boolean              @default(true)
+  hallstatus        Int                  @default(0) // 0- available 1-occupied, 2- maintenance 3- reserved
+  paymentPartyHalls payment_party_hall[]
+  partyHallBookings party_hall_booking[]
+}
+
+model payment_party_hall {
+  id            Int          @id @default(autoincrement())
+  amount        Decimal      @db.Decimal(10, 2)
+  method        Int // 0- cash, 1 - card, 2- online
+  date          DateTime     @default(now())
+  isadvance     Boolean      @default(true)
+  transactionid String?
+  note          String?
+  createdAt     DateTime     @default(now())
+  bankAccountId Int? // Reference to bank account for online/card payments
+  bankAccount   bankaccount? @relation(fields: [bankAccountId], references: [id])
+  status        Boolean      @default(true)
+
+  partyHallId          Int
+  partyHall            party_hall          @relation(fields: [partyHallId], references: [id])
+  partyHallBooking     party_hall_booking? @relation(fields: [party_hall_bookingId], references: [id])
+  party_hall_bookingId Int?
+
+  @@index([partyHallId])
+  @@index([bankAccountId], name: "payment_bankAccountId_index")
 }

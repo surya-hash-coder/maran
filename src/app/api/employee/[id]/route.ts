@@ -47,7 +47,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     const { id: idParam } = await params
     const id = parseInt(idParam)
 
-    const { name, phone, password, isActive, status } = await request.json()
+    const { name, phone, password, isActive, status, monthlySalary } = await request.json()
 
     // Check if employee exists
     const existingEmployee = await prisma.employee.findUnique({
@@ -73,7 +73,8 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       name,
       phone,
       isActive,
-      status
+      status,
+      monthlySalary
     }
 
     // Update password if provided

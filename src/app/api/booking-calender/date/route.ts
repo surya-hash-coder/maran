@@ -194,6 +194,12 @@ export const GET = withLogger(async (request: NextRequest) => {
       }
     })
 
+    const taxData = await prisma.tax.findUnique({
+      where: {
+        name: 'room'
+      }
+    })
+
     // Create maps for different statuses
     const occupiedMap = new Map<number, { checkOut: Date; status: 'occupied' }>()
     const blockedMap = new Map<number, { checkIn: Date; checkOut: Date; status: 'blocked' }>()
@@ -293,6 +299,7 @@ export const GET = withLogger(async (request: NextRequest) => {
       },
       totalRooms,
       occupied: occupiedCount,
+      taxData,
       blocked: blockedCount,
       booked: bookedCount,
       available: availableCount,

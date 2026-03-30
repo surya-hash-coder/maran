@@ -100,28 +100,37 @@ export const PUT = withLogger(async (req: NextRequest) => {
 
       // Process each room (update existing or create new)
       for (const room of bookedRooms) {
-        const roomData = {
-          bookingId: bookingId,
-          roomId: room.roomId,
-          checkIn: new Date(room.checkIn),
-          checkOut: new Date(room.checkOut),
-          adults: room.adults,
-          children: room.children,
-          extraBeds: room.extraBeds,
-          isAc: room.isAc,
-          bookedPrice: room.bookedPrice
-        }
-
         if (room.id) {
           // Update existing room
           await tx.bookingRoom.update({
             where: { id: room.id },
-            data: roomData
+            data: {
+              roomId: room.roomId,
+              checkIn: new Date(room.checkIn),
+              checkOut: new Date(room.checkOut),
+              adults: room.adults,
+              children: room.children,
+              isCheckIn: room.isCheckIn,
+              extraBeds: room.extraBeds,
+              isAc: room.isAc,
+              bookedPrice: room.bookedPrice
+            }
           })
         } else {
-          // Create new room
+          // Create new room - use both roomId and booking relation
           await tx.bookingRoom.create({
-            data: roomData
+            data: {
+              roomId: room.roomId,
+              bookingId: bookingId,
+              checkIn: new Date(room.checkIn),
+              checkOut: new Date(room.checkOut),
+              adults: room.adults,
+              children: room.children,
+              isCheckIn: room.isCheckIn,
+              extraBeds: room.extraBeds,
+              isAc: room.isAc,
+              bookedPrice: room.bookedPrice
+            }
           })
         }
       }
@@ -133,24 +142,27 @@ export const PUT = withLogger(async (req: NextRequest) => {
           where: { bookingId: bookingId }
         })
 
-        const paymentData = {
-          bookingId: bookingId,
-          amount: parseFloat(amount),
-          method: method,
-          transactionid: transaction || null,
-          bankAccountId: bank && bank !== '0' ? parseInt(bank) : null
-        }
-
         if (existingPayment) {
           // Update existing payment
           await tx.payment.update({
             where: { id: existingPayment.id },
-            data: paymentData
+            data: {
+              amount: parseFloat(amount),
+              method: method,
+              transactionid: transaction || null,
+              bankAccountId: bank && bank !== '0' ? parseInt(bank) : null
+            }
           })
         } else {
           // Create new payment
           await tx.payment.create({
-            data: paymentData
+            data: {
+              bookingId: bookingId, // Use bookingId directly for unchecked input
+              amount: parseFloat(amount),
+              method: method,
+              transactionid: transaction || null,
+              bankAccountId: bank && bank !== '0' ? parseInt(bank) : null
+            }
           })
         }
       }

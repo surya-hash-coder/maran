@@ -21,11 +21,14 @@ const USER_TIMEZONE = 'Asia/Kolkata' // IST = UTC+5:30
 export const GET = withLogger(async (req: NextRequest) => {
   try {
     const { searchParams } = new URL(req.url)
+
     const page = parseInt(searchParams.get('page') || '1')
     const pageSize = parseInt(searchParams.get('pageSize') || DEFAULT_PAGE_SIZE.toString())
     const searchPhone = searchParams.get('searchPhone') || ''
     const searchName = searchParams.get('searchName') || ''
     const searchDate = searchParams.get('searchDate') || ''
+    const searchFromDate = searchParams.get('searchFromDate') || ''
+    const searchToDate = searchParams.get('searchToDate') || ''
 
     if (isNaN(page) || page < 1 || isNaN(pageSize) || pageSize < 1) {
       return NextResponse.json({ message: 'Invalid pagination parameters' }, { status: 400 })
@@ -46,7 +49,7 @@ export const GET = withLogger(async (req: NextRequest) => {
       }
     })
 
-    // ── Build where clause ───────────────────────────────────────────
+    // ── WHERE ─────────────────────────────────────────────
     const where: any = {
       type: false,
       status: true
@@ -65,25 +68,76 @@ export const GET = withLogger(async (req: NextRequest) => {
       }
     }
 
-    if (searchDate) {
+    // Handle date filtering with priority: searchFromDate/searchToDate > searchDate
+    if (searchFromDate || searchToDate) {
+      // Case 1: Both from and to dates provided
+      if (searchFromDate && searchToDate) {
+        const [fromYear, fromMonth, fromDay] = searchFromDate.split('-').map(Number)
+        const [toYear, toMonth, toDay] = searchToDate.split('-').map(Number)
+
+        if (!fromYear || !fromMonth || !fromDay || !toYear || !toMonth || !toDay) {
+          return NextResponse.json({ message: 'Invalid date format. Use YYYY-MM-DD.' }, { status: 400 })
+        }
+
+        const fromStartInUserTZ = new Date(fromYear, fromMonth - 1, fromDay, 0, 0, 0, 0)
+        const toEndInUserTZ = new Date(toYear, toMonth - 1, toDay, 23, 59, 59, 999)
+
+        const fromStartUTC = fromZonedTime(fromStartInUserTZ, USER_TIMEZONE)
+        const toEndUTC = fromZonedTime(toEndInUserTZ, USER_TIMEZONE)
+
+        where.date = {
+          gte: fromStartUTC,
+          lte: toEndUTC
+        }
+      }
+      // Case 2: Only from date provided
+      else if (searchFromDate && !searchToDate) {
+        const [year, month, day] = searchFromDate.split('-').map(Number)
+
+        if (!year || !month || !day) {
+          return NextResponse.json({ message: 'Invalid date format. Use YYYY-MM-DD.' }, { status: 400 })
+        }
+
+        const dayStartInUserTZ = new Date(year, month - 1, day, 0, 0, 0, 0)
+        const dayEndInUserTZ = new Date(year, month - 1, day, 23, 59, 59, 999)
+
+        const startUTC = fromZonedTime(dayStartInUserTZ, USER_TIMEZONE)
+        const endUTC = fromZonedTime(dayEndInUserTZ, USER_TIMEZONE)
+
+        where.date = {
+          gte: startUTC,
+          lte: endUTC
+        }
+      }
+      // Case 3: Only to date provided (search for bookings up to this date)
+      else if (!searchFromDate && searchToDate) {
+        const [year, month, day] = searchToDate.split('-').map(Number)
+
+        if (!year || !month || !day) {
+          return NextResponse.json({ message: 'Invalid date format. Use YYYY-MM-DD.' }, { status: 400 })
+        }
+
+        const dayEndInUserTZ = new Date(year, month - 1, day, 23, 59, 59, 999)
+        const endUTC = fromZonedTime(dayEndInUserTZ, USER_TIMEZONE)
+
+        where.date = {
+          lte: endUTC
+        }
+      }
+    }
+    // Fallback to single date search (maintains backward compatibility)
+    else if (searchDate) {
       const [year, month, day] = searchDate.split('-').map(Number)
 
       if (!year || !month || !day) {
         return NextResponse.json({ message: 'Invalid date format. Use YYYY-MM-DD.' }, { status: 400 })
       }
+
       const dayStartInUserTZ = new Date(year, month - 1, day, 0, 0, 0, 0)
       const dayEndInUserTZ = new Date(year, month - 1, day, 23, 59, 59, 999)
 
       const startUTC = fromZonedTime(dayStartInUserTZ, USER_TIMEZONE)
       const endUTC = fromZonedTime(dayEndInUserTZ, USER_TIMEZONE)
-
-      console.log('Search date (user input):', searchDate)
-      console.log('Day start in IST:', dayStartInUserTZ.toString())
-      console.log('Day end   in IST:', dayEndInUserTZ.toString())
-      console.log('UTC range for DB query:', {
-        start: startUTC.toISOString(),
-        end: endUTC.toISOString()
-      })
 
       where.date = {
         gte: startUTC,
@@ -91,7 +145,7 @@ export const GET = withLogger(async (req: NextRequest) => {
       }
     }
 
-    // ── Query ────────────────────────────────────────────────────────
+    // ── QUERY ─────────────────────────────────────────────
     const [total, bookings] = await prisma.$transaction([
       prisma.booking.count({ where }),
       prisma.booking.findMany({
@@ -111,16 +165,48 @@ export const GET = withLogger(async (req: NextRequest) => {
               transactionid: true,
               bankAccountId: true
             }
+          },
+          bookedRooms: {
+            select: {
+              checkIn: true,
+              checkOut: true,
+              bookedPrice: true
+            }
           }
         }
       })
     ])
 
-    const totalPages = Math.ceil(total / pageSize)
-    const formattedBookings = bookings.map(booking => {
-      const paymentTotal = booking.payments.reduce((sum, p) => sum + Number(p.amount), 0)
+    // ── TAX ───────────────────────────────────────────────
+    const taxData = await prisma.tax.findUnique({
+      where: { name: 'room' },
+      select: { percentage: true }
+    })
 
-      // Convert the stored UTC date → IST for display
+    const taxPercent = Number(taxData?.percentage || 0)
+
+    const totalPages = Math.ceil(total / pageSize)
+
+    // ── FORMAT ────────────────────────────────────────────
+    const formattedBookings = bookings.map(booking => {
+      // ✅ Payments total
+      const paidAmount = booking.payments.reduce((sum: number, p) => sum + Number(p.amount || 0), 0)
+
+      // ✅ Room total (already includes all days)
+      const totalRoomAmount = booking.bookedRooms.reduce((sum, room) => {
+        const price = room.bookedPrice ?? 0
+        return sum + Number(price)
+      }, 0)
+
+      // ✅ Tax
+      const taxAmount = (totalRoomAmount * (taxPercent ?? 0)) / 100
+
+      // ✅ Final total
+      const finalAmount = totalRoomAmount + taxAmount
+
+      // ✅ Pending
+      const pendingAmount = Math.max(0, finalAmount - paidAmount)
+
       const dateInUserTZ = toZonedTime(booking.date, USER_TIMEZONE)
 
       return {
@@ -129,13 +215,23 @@ export const GET = withLogger(async (req: NextRequest) => {
         date: booking.date,
         dateUTC: booking.date,
         bookingstatus: booking.bookingstatus,
+
         customerName: booking.customer.name,
         customerPhone: booking.customer.phoneNumber,
         bookedBy: booking.bookedBy?.name || null,
-        status: booking.bookingstatus,
         rooms: booking.rooms,
+
+        status: booking.bookingstatus,
         createdAt: booking.createdAt,
-        paymentTotal,
+
+        // ✅ Correct financials
+        totalRoomAmount,
+        taxAmount,
+        totalAmount: finalAmount,
+        paidAmount,
+        pendingAmount,
+
+        paymentTotal: paidAmount,
         payments: booking.payments
       }
     })
@@ -176,11 +272,23 @@ export const POST = withLogger(async (req: NextRequest) => {
       numberOfRooms,
       selectedRooms,
       isadvance,
+      numberOfDays,
       amount,
       method,
       bank,
       transaction
     } = body
+
+    const [tax] = await Promise.all([
+      prisma.tax.findUnique({
+        where: {
+          name: 'room'
+        },
+        select: {
+          percentage: true
+        }
+      })
+    ])
 
     // ✅ Validate required fields
     if (!customerName || !checkIn || !numberOfRooms || !selectedRooms) {
@@ -247,22 +355,29 @@ export const POST = withLogger(async (req: NextRequest) => {
 
       // ✅ Create booking rooms
       const bookingRooms = await Promise.all(
-        selectedRooms.map((room: any) =>
-          tx.bookingRoom.create({
+        selectedRooms.map((room: any) => {
+          const taxPercent = Number(tax?.percentage ?? 0)
+          const baseAmount = Number(room.price) * numberOfDays
+          const taxAmount = (baseAmount * taxPercent) / 100
+          const totalAmount = baseAmount + taxAmount
+
+          return tx.bookingRoom.create({
             data: {
               bookingId: booking.id,
               roomId: room.roomId,
               checkIn: checkInDate,
-              checkOut: new Date(checkInDate.getTime() + 24 * 60 * 60 * 1000), // +1 day
-              bookedPrice: new Prisma.Decimal(room.price),
+              checkOut: new Date(checkInDate.getTime() + numberOfDays * (24 * 60 * 60 * 1000)),
               isCheckIn: false,
               isAc: true,
+              bookedPrice: new Prisma.Decimal(baseAmount),
+              tax: new Prisma.Decimal(taxAmount),
+              tax_percentage: new Prisma.Decimal(taxPercent),
               adults: 1,
               children: 0,
               status: true
             }
           })
-        )
+        })
       )
 
       // ✅ Handle advance payment
