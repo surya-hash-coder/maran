@@ -399,6 +399,10 @@ export default function BookingPage() {
         alert('Please type where the customer is arrived from')
         return
       }
+      if (!selectedBookingType || selectedBookingType === 0) {
+        alert('Please select a booking type.')
+        return
+      }
       if (isAdvance) {
         if (!advancePaymentMethod) {
           alert('Please select a payment method for advance')
@@ -444,6 +448,7 @@ export default function BookingPage() {
         formData.append('checkOut', formatDateForAPI(checkOut))
         formData.append('stay', stay)
         formData.append('customerId', Number(customerid))
+        formData.append('customerphone', customerphone)
         // formData.append('occupancy', selectedRooms.length)
         formData.append('bookingTypeId', selectedBookingType?.toString() || '')
         formData.append('purposeOfVisitId', selectedPurpose?.toString() || '')
