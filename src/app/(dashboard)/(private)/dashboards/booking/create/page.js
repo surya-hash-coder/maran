@@ -53,6 +53,7 @@ export default function BookingPage() {
   const [selectedPurpose, setSelectedPurpose] = useState(null)
   const [selectedBookingType, setSelectedBookingType] = useState(null)
   const [isonline, setisonline] = useState(false)
+  const [mmt, setmmt] = useState(false)
   const [extrabedprice, setextrabedprice] = useState('')
   const [isLoading, setisLoading] = useState(false)
   const [numberOfRooms, setNumberOfRooms] = useState(1)
@@ -376,6 +377,22 @@ export default function BookingPage() {
     setCurrentRoomIndex(null)
   }
 
+  const handleOnlineChange = e => {
+    const isChecked = e.target.checked
+    setisonline(isChecked)
+    if (isChecked) {
+      setmmt(false)
+    }
+  }
+
+  const handleMmtChange = e => {
+    const isChecked = e.target.checked
+    setmmt(isChecked)
+    if (isChecked) {
+      setisonline(false)
+    }
+  }
+
   const handleSubmit1 = async e => {
     e.preventDefault()
     try {
@@ -460,6 +477,7 @@ export default function BookingPage() {
         formData.append('bank', advancePaymentMethod !== '0' ? selectedMethod : null)
         formData.append('type', true)
         formData.append('isonline', isonline)
+        formData.append('ismmt', mmt)
         formData.append('taxIncluded', includeTax)
         formData.append('requestbookingid', requestbookid)
         if (parseInt(advanceamount) > 0) {
@@ -948,20 +966,26 @@ export default function BookingPage() {
                   })}
                 </div>
               </div>
-
-              <div className='col-span-2 flex items-center gap-2 mt-2'>
-                <input
-                  type='checkbox'
-                  checked={isonline}
-                  onChange={e => setisonline(!isonline)}
-                  id={`online`}
-                  className='form-checkbox'
-                />
-                <label htmlFor={`online`} className='text-sm font-medium'>
-                  Online Booking
-                </label>
+              <div className='col-span-2 flex items-center gap-16 mt-4'>
+                <div className='col-span-2 flex items-center gap-2 mt-2'>
+                  <input
+                    type='checkbox'
+                    checked={isonline}
+                    onChange={handleOnlineChange}
+                    id='online'
+                    className='form-checkbox'
+                  />
+                  <label htmlFor='online' className='text-sm font-medium'>
+                    Online Booking
+                  </label>
+                </div>
+                <div className='col-span-2 flex items-center gap-2 mt-2'>
+                  <input type='checkbox' checked={mmt} onChange={handleMmtChange} id='mmt' className='form-checkbox' />
+                  <label htmlFor='mmt' className='text-sm font-medium'>
+                    Make my trip Booking
+                  </label>
+                </div>
               </div>
-
               {/* Selected Rooms Details Accordion */}
               {selectedRooms.map((room, index) => {
                 const basePrice = isonline

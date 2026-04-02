@@ -78,7 +78,7 @@ export default function PaymentModal({
         }
 
         if ((method === 'CARD' || method === 'ONLINE') && note.trim() === '') {
-            setError('Transaction ID is required for CARD or ONLINE payments');
+            setError('Transaction ID is required for CARD or ONLINE payments and add notes ');
             return;
         }
 

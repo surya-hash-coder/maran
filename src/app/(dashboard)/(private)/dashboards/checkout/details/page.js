@@ -290,7 +290,28 @@ export default function CheckoutPage() {
                 </button>
 
                 <div className='ml-16'>
-                  <h2 className='text-2xl font-bold text-gray-800'>Checkout Summary</h2>
+                  <h2 className='text-2xl font-bold text-gray-800'>
+                    Checkout Summary{' '}
+                    {billingData.ismmt && (
+                      <span className='ml-2 text-xs font-medium text-orange-600 bg-orange-50 px-2 py-1 rounded-full'>
+                        Make My Trip
+                      </span>
+                    )}
+                    {(() => {
+                      const hasTax = billingData?.roomCharges?.some(
+                        room => room.tax !== undefined && room.tax !== null && Number(room.tax) > 0
+                      )
+
+                      if (!hasTax) {
+                        return (
+                          <span className='text-xs font-medium text-purple-600 bg-purple-50 px-2 py-1 rounded-full'>
+                            Non Tax Bill
+                          </span>
+                        )
+                      }
+                      return null
+                    })()}
+                  </h2>
                   <div className='text-sm text-gray-500 mt-1'>
                     Booking ID: <span className='font-medium'>#{billingData.bookingref}</span>
                   </div>

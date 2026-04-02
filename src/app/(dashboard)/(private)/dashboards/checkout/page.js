@@ -35,42 +35,42 @@ export default function CheckoutPage() {
     fetchActiveBookings()
   }, [])
 
-  const refreshBookings = async () => {
-    try {
-      // Refresh active bookings list
-      const bookingsResponse = await fetch('/api/checkout/active-bookings')
-      const bookingsResult = await bookingsResponse.json()
+  // const refreshBookings = async () => {
+  //   try {
+  //     // Refresh active bookings list
+  //     const bookingsResponse = await fetch('/api/checkout/active-bookings')
+  //     const bookingsResult = await bookingsResponse.json()
 
-      if (bookingsResult.success) {
-        setActiveBookings(bookingsResult.data)
+  //     if (bookingsResult.success) {
+  //       setActiveBookings(bookingsResult.data)
 
-        // Refresh billing data if a booking is currently selected
-        if (selectedBookingId) {
-          try {
-            setBillingLoading(true)
-            const billingResponse = await fetch(`/api/checkout/billing?bookingId=${selectedBookingId}`)
-            const billingResult = await billingResponse.json()
+  //       // Refresh billing data if a booking is currently selected
+  //       if (selectedBookingId) {
+  //         try {
+  //           setBillingLoading(true)
+  //           const billingResponse = await fetch(`/api/checkout/billing?bookingId=${selectedBookingId}`)
+  //           const billingResult = await billingResponse.json()
 
-            if (billingResult.success) {
-              setBillingData(billingResult.data)
-            } else {
-              setBillingError(billingResult.error || 'Failed to refresh billing details')
-            }
-          } catch (billingErr) {
-            setBillingError('Error refreshing billing data')
-            console.error(billingErr)
-          } finally {
-            setBillingLoading(false)
-          }
-        }
-      } else {
-        setError(bookingsResult.error || 'Failed to refresh bookings')
-      }
-    } catch (err) {
-      setError('Error refreshing bookings')
-      console.error(err)
-    }
-  }
+  //           if (billingResult.success) {
+  //             setBillingData(billingResult.data)
+  //           } else {
+  //             setBillingError(billingResult.error || 'Failed to refresh billing details')
+  //           }
+  //         } catch (billingErr) {
+  //           setBillingError('Error refreshing billing data')
+  //           console.error(billingErr)
+  //         } finally {
+  //           setBillingLoading(false)
+  //         }
+  //       }
+  //     } else {
+  //       setError(bookingsResult.error || 'Failed to refresh bookings')
+  //     }
+  //   } catch (err) {
+  //     setError('Error refreshing bookings')
+  //     console.error(err)
+  //   }
+  // }
 
   if (loading) {
     return <TransparentLoader />
@@ -130,7 +130,14 @@ export default function CheckoutPage() {
             >
               {/* Header */}
               <div className='flex justify-between items-center mb-3'>
-                <h2 className='text-lg font-semibold text-gray-800'>{booking.customer.name}</h2>
+                <h2 className='text-lg font-semibold text-gray-800'>
+                  {booking.customer.name}{' '}
+                  {booking.is_mmt && (
+                    <span className='ml-2 text-xs font-medium text-orange-600 bg-orange-50 px-2 py-1 rounded-full'>
+                      Make My Trip
+                    </span>
+                  )}
+                </h2>
                 <span className='bg-blue-100 text-blue-700 text-xs font-medium px-3 py-1 rounded-full'>
                   {booking.bookedRooms.length} Room{booking.bookedRooms.length > 1 ? 's' : ''}
                 </span>

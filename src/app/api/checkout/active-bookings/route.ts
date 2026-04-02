@@ -48,7 +48,7 @@ export const GET = withLogger(async (request: NextRequest) => {
     })
 
     const filteredBookings = activeBookings.filter(b => b.bookedRooms.length > 0)
-
+    console.log(`Fetched ${filteredBookings.length} active bookings with checked-in rooms.`)
     return NextResponse.json({
       success: true,
       data: filteredBookings,

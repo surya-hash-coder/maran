@@ -193,7 +193,7 @@ export const GET = withLogger(async (request: NextRequest) => {
         },
         checkIn: bookedRoom.checkIn,
         checkOut: bookedRoom.checkOut,
-        isCheckedOut: true // Flag to show in UI
+        isCheckedOut: true
       }
     })
 
@@ -223,6 +223,7 @@ export const GET = withLogger(async (request: NextRequest) => {
       customer: booking.customer,
       checkIn: checkIn.toISOString(),
       checkOut: checkOut.toISOString(),
+      ismmt: booking.is_mmt || false,
       stayDuration: stayDurationDays,
       roomCharges: [...checkedOutRoomCharges, ...roomCharges], // Combine both
       activeRoomCharges: roomCharges, // Separate for clarity
