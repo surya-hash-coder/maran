@@ -197,10 +197,14 @@ export default function BillingTable() {
                 throw new Error('Generated PDF is empty');
             }
 
+            const contentDisposition = response.headers.get('Content-Disposition');
+            const filenameMatch = contentDisposition?.match(/filename="?([^"]+)"?/);
+            const filename = filenameMatch?.[1] ?? `invoice-${bookingId}.pdf`;
+                    
             const url = window.URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `invoice-${bookingId}.pdf`;
+            a.download = filename; // ✅ Now uses "MR-24-25-0467.pdf"
             a.style.display = 'none';
 
             document.body.appendChild(a);
