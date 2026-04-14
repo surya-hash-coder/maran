@@ -9,26 +9,32 @@ export const GET = withLogger(async (request: NextRequest) => {
     const todayStart = new Date(today.setHours(0, 0, 0, 0))
     const todayEnd = new Date(today.setHours(23, 59, 59, 999))
 
+    const employees = await prisma.employee.findMany({
+      where: { status: true },
+      select: {
+        id: true,
+        name: true
+      }
+    })
+
     const attendances = await prisma.attendance.findMany({
       where: {
         date: {
           gte: todayStart,
           lte: todayEnd
         }
-      },
-      include: {
-        employee: {
-          select: { name: true }
-        }
       }
     })
 
-    const attendanceData = attendances.map(att => ({
-      id: att.id,
-      employeeName: att.employee.name,
-      checkinTime: att.checkInTime,
-      checkoutTime: att.checkOutTime
-    }))
+    const attendanceData = employees.map(emp => {
+      const record = attendances.find(a => a.employeeId === emp.id)
+      return {
+        id: record?.id ?? `emd-${emp.id}`,
+        employeeName: emp.name,
+        checkinTime: record?.checkInTime ?? null,
+        checkoutTime: record?.checkOutTime ?? null
+      }
+    })
 
     return NextResponse.json({ attendanceData })
   } catch (error) {

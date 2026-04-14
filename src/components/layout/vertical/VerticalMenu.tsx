@@ -1,4 +1,4 @@
-'use client';
+'use client'
 
 import { useTheme } from '@mui/material/styles'
 import PerfectScrollbar from 'react-perfect-scrollbar'
@@ -13,16 +13,35 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useAuth } from '@/contexts/AuthContext'
 import { TransparentLoader } from '@/components/transparent'
 import {
-  Home, CalendarCheck, CalendarDays, CalendarPlus, CalendarRange,
-  BedSingle, LogOut, Edit3, Hotel, Cog, Users, User, FileText,
-  Wallet, PieChart, ReceiptText, Briefcase, Settings, ChevronRight,
-  UserCog, ClipboardList, ClipboardPen,
+  Home,
+  CalendarCheck,
+  CalendarDays,
+  CalendarPlus,
+  CalendarRange,
+  BedSingle,
+  LogOut,
+  Edit3,
+  Hotel,
+  Cog,
+  Users,
+  User,
+  FileText,
+  Wallet,
+  PieChart,
+  ReceiptText,
+  Briefcase,
+  Settings,
+  ChevronRight,
+  UserCog,
+  ClipboardList,
+  ClipboardPen,
   BarChart3,
   TrendingUp,
   BarChart,
   Calendar,
-  Building
-} from "lucide-react";
+  Building,
+  CalendarClock
+} from 'lucide-react'
 
 type RenderExpandIconProps = {
   open?: boolean
@@ -42,7 +61,7 @@ const RenderExpandIcon = ({ open, transitionDuration }: RenderExpandIconProps) =
 const VerticalMenu = ({ scrollMenu }: Props) => {
   // Hooks
   const theme = useTheme()
-  const { user } = useAuth();
+  const { user } = useAuth()
   const verticalNavOptions = useVerticalNav()
   // Vars
   const { isBreakpointReached, transitionDuration } = verticalNavOptions
@@ -85,40 +104,40 @@ const VerticalMenu = ({ scrollMenu }: Props) => {
   const handleLogout = async () => {
     try {
       setShowLoader(true)
-      const token = localStorage.getItem('token');
+      const token = localStorage.getItem('token')
 
       const res = await fetch('/api/auth/logout', {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`
         }
-      });
+      })
 
       if (res.ok) {
-        localStorage.clear();
-        window.location.href = '/auth/login';
+        localStorage.clear()
+        window.location.href = '/auth/login'
       } else {
-        console.error('Logout failed');
+        console.error('Logout failed')
       }
     } catch (error) {
-      console.error('Logout error:', error);
+      console.error('Logout error:', error)
     } finally {
       setShowLoader(false)
     }
-  };
+  }
 
   return (
     <>
       <ScrollWrapper
         {...(isBreakpointReached
           ? {
-            className: 'bs-full overflow-y-auto overflow-x-hidden ',
-            onScroll: container => scrollMenu(container, false)
-          }
+              className: 'bs-full overflow-y-auto overflow-x-hidden ',
+              onScroll: container => scrollMenu(container, false)
+            }
           : {
-            options: { wheelPropagation: false, suppressScrollX: true },
-            onScrollY: container => scrollMenu(container, true)
-          })}
+              options: { wheelPropagation: false, suppressScrollX: true },
+              onScrollY: container => scrollMenu(container, true)
+            })}
       >
         {(showLoader || loading) && <TransparentLoader />}
         <Menu
@@ -128,40 +147,31 @@ const VerticalMenu = ({ scrollMenu }: Props) => {
           renderExpandedMenuItemIcon={{ icon: <CalendarRange size={10} /> }}
           menuSectionStyles={menuSectionStyles(verticalNavOptions, theme)}
         >
-
           {/* ================= Dashboard ================ */}
-          <MenuSection label="Dashboard">
-            <MenuItem
-              icon={<Home size={18} />}
-              href="/dashboards/home"
-              activeUrl="/dashboards/home"
-              exactMatch={false}
-            >
+          <MenuSection label='Dashboard'>
+            <MenuItem icon={<Home size={18} />} href='/dashboards/home' activeUrl='/dashboards/home' exactMatch={false}>
               Home
             </MenuItem>
           </MenuSection>
 
           {/* ================= Booking =================== */}
-          <MenuSection label="Booking">
+          <MenuSection label='Booking'>
             <MenuItem
               icon={<CalendarCheck size={18} />}
               href='/dashboards/booking-calender'
-              activeUrl="/dashboards/booking-calender"
+              activeUrl='/dashboards/booking-calender'
               exactMatch={false}
             >
               Booking Calendar
             </MenuItem>
 
-            <SubMenu
-              label="Booking"
-              icon={<CalendarDays size={18} />}
-            >
+            <SubMenu label='Booking' icon={<CalendarDays size={18} />}>
               <MenuItem
                 icon={<CalendarCheck size={18} />}
                 // onClick={() => handleNavigation('/dashboards/booking')}
                 href='/dashboards/booking'
-                activeUrl="/dashboards/booking"
-              // exactMatch={false}
+                activeUrl='/dashboards/booking'
+                // exactMatch={false}
               >
                 Bookings Master
               </MenuItem>
@@ -169,22 +179,19 @@ const VerticalMenu = ({ scrollMenu }: Props) => {
                 icon={<CalendarPlus size={18} />}
                 // onClick={() => handleNavigation('/dashboards/booking/request-booking')}
                 href='/dashboards/booking/request-booking'
-                activeUrl="/dashboards/booking/request-booking"
-              // exactMatch={true}
+                activeUrl='/dashboards/booking/request-booking'
+                // exactMatch={true}
               >
                 Advance Bookings
               </MenuItem>
             </SubMenu>
 
-            <SubMenu
-              label="Rooms"
-              icon={<BedSingle size={18} />}
-            >
+            <SubMenu label='Rooms' icon={<BedSingle size={18} />}>
               <MenuItem
                 icon={<LogOut size={18} />}
                 // onClick={() => handleNavigation('/dashboards/checkout')}
                 href='/dashboards/checkout'
-                activeUrl="/dashboards/checkout"
+                activeUrl='/dashboards/checkout'
                 exactMatch={false}
               >
                 Check Out
@@ -195,8 +202,8 @@ const VerticalMenu = ({ scrollMenu }: Props) => {
                   icon={<Edit3 size={18} />}
                   // onClick={() => handleNavigation('/dashboards/rooms/edit')}
                   href='/dashboards/rooms/edit'
-                  activeUrl="/dashboards/rooms/edit"
-                // exactMatch={true}
+                  activeUrl='/dashboards/rooms/edit'
+                  // exactMatch={true}
                 >
                   Edit Rooms
                 </MenuItem>
@@ -206,8 +213,8 @@ const VerticalMenu = ({ scrollMenu }: Props) => {
                 icon={<Hotel size={18} />}
                 // onClick={() => handleNavigation('/dashboards/rooms')}
                 href='/dashboards/rooms'
-                activeUrl="/dashboards/rooms"
-              // exactMatch={true}
+                activeUrl='/dashboards/rooms'
+                // exactMatch={true}
               >
                 Availability
               </MenuItem>
@@ -233,7 +240,7 @@ const VerticalMenu = ({ scrollMenu }: Props) => {
               icon={<ClipboardPen size={18} />}
               // onClick={() => handleNavigation('/dashboards/service')}
               href='/dashboards/service'
-              activeUrl="/dashboards/service"
+              activeUrl='/dashboards/service'
               exactMatch={false}
             >
               Manage Services
@@ -243,7 +250,7 @@ const VerticalMenu = ({ scrollMenu }: Props) => {
               icon={<User size={18} />}
               // onClick={() => handleNavigation('/dashboards/customers')}
               href='/dashboards/customers'
-              activeUrl="/dashboards/customers"
+              activeUrl='/dashboards/customers'
               exactMatch={false}
             >
               Customers
@@ -253,22 +260,19 @@ const VerticalMenu = ({ scrollMenu }: Props) => {
               icon={<FileText size={18} />}
               // onClick={() => handleNavigation('/dashboards/invoices')}
               href='/dashboards/invoices'
-              activeUrl="/dashboards/invoices"
+              activeUrl='/dashboards/invoices'
               exactMatch={false}
             >
               Invoices
             </MenuItem>
 
             {/* ================= Reports SubMenu =================== */}
-            <SubMenu
-              label="Reports"
-              icon={<BarChart3 size={18} />}
-            >
+            <SubMenu label='Reports' icon={<BarChart3 size={18} />}>
               <MenuItem
                 icon={<BarChart3 size={18} />}
                 // onClick={() => handleNavigation('/dashboards/report/monthly')}
                 href='/dashboards/report/monthly'
-                activeUrl="/dashboards/report/monthly"
+                activeUrl='/dashboards/report/monthly'
                 exactMatch={false}
               >
                 Monthly Tax Revenue
@@ -277,7 +281,7 @@ const VerticalMenu = ({ scrollMenu }: Props) => {
                 icon={<BarChart3 size={18} />}
                 // onClick={() => handleNavigation('/dashboards/report/payment')}
                 href='/dashboards/report/payment'
-                activeUrl="/dashboards/report/payment"
+                activeUrl='/dashboards/report/payment'
                 exactMatch={false}
               >
                 Payment Report
@@ -286,7 +290,7 @@ const VerticalMenu = ({ scrollMenu }: Props) => {
                 icon={<TrendingUp size={18} />}
                 // onClick={() => handleNavigation('/dashboards/report')}
                 href='/dashboards/report'
-                activeUrl="/dashboards/report"
+                activeUrl='/dashboards/report'
                 exactMatch={false}
               >
                 General Report
@@ -305,7 +309,7 @@ const VerticalMenu = ({ scrollMenu }: Props) => {
               icon={<Wallet size={18} />}
               // onClick={() => handleNavigation('/dashboards/expenses')}
               href='/dashboards/expenses'
-              activeUrl="/dashboards/expenses"
+              activeUrl='/dashboards/expenses'
               exactMatch={false}
             >
               Add Payments
@@ -314,12 +318,12 @@ const VerticalMenu = ({ scrollMenu }: Props) => {
 
           {/* ================= Staff / Settings ================= */}
           {user?.role !== 'STAFF' && user?.role !== 'MANAGER' && (
-            <MenuSection label="Staff">
-              <SubMenu label="Staff Management" icon={<Users size={18} />}>
+            <MenuSection label='Staff'>
+              <SubMenu label='Staff Management' icon={<Users size={18} />}>
                 <MenuItem
-                  icon={<User size={18} />}  // Changed to User icon for Employee
+                  icon={<User size={18} />} // Changed to User icon for Employee
                   href='/dashboards/employee'
-                  activeUrl="/dashboards/employee"
+                  activeUrl='/dashboards/employee'
                   exactMatch={false}
                 >
                   Employee
@@ -327,23 +331,31 @@ const VerticalMenu = ({ scrollMenu }: Props) => {
                 <MenuItem
                   icon={<Calendar size={18} />}
                   href='/dashboards/attendance'
-                  activeUrl="/dashboards/attendance"
+                  activeUrl='/dashboards/attendance'
                   exactMatch={false}
                 >
                   Employee attendance
                 </MenuItem>
+                {/* <MenuItem
+                  icon={<CalendarClock size={18} />}
+                  href='/dashboards/staff/leave-request'
+                  activeUrl='/dashboards/staff/leave-request'
+                  exactMatch={false}
+                >
+                  Leave Request
+                </MenuItem> */}
                 <MenuItem
                   icon={<BarChart size={18} />}
                   href='/dashboards/staff'
-                  activeUrl="/dashboards/staff"
+                  activeUrl='/dashboards/staff'
                   exactMatch={false}
                 >
                   Staff Dashboard
                 </MenuItem>
                 <MenuItem
-                  icon={<UserCog size={18} />}  // Keeping UserCog for Manage Staff
+                  icon={<UserCog size={18} />} // Keeping UserCog for Manage Staff
                   href='/dashboards/staff/manage'
-                  activeUrl="/dashboards/staff/manage"
+                  activeUrl='/dashboards/staff/manage'
                   exactMatch={false}
                 >
                   Manage Staff
@@ -351,9 +363,9 @@ const VerticalMenu = ({ scrollMenu }: Props) => {
               </SubMenu>
 
               <MenuItem
-                icon={<Settings size={18} />}  // Keeping Settings
+                icon={<Settings size={18} />} // Keeping Settings
                 href='/dashboards/settings'
-                activeUrl="/dashboards/settings"
+                activeUrl='/dashboards/settings'
                 exactMatch={false}
               >
                 Settings
@@ -362,15 +374,14 @@ const VerticalMenu = ({ scrollMenu }: Props) => {
           )}
 
           {/* ============== Logout Button ================= */}
-          <div className="mt-8 bg-red-500 rounded-md">
+          <div className='mt-8 bg-red-500 rounded-md'>
             <MenuItem
-              icon={<LogOut size={18} className="text-white" />}
+              icon={<LogOut size={18} className='text-white' />}
               onClick={() => window.confirm('Logout?') && handleLogout()}
             >
-              <p className="text-white">Logout</p>
+              <p className='text-white'>Logout</p>
             </MenuItem>
           </div>
-
         </Menu>
       </ScrollWrapper>
     </>
