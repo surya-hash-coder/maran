@@ -6,12 +6,6 @@ import { ImageValidator } from '@/libs/imagevalidator'
 import * as fs from 'fs'
 import * as path from 'path'
 
-export const config = {
-  api: {
-    bodyParser: false
-  }
-}
-
 export async function POST(request: NextRequest) {
   try {
     // Authenticate employee

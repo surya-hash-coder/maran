@@ -449,18 +449,17 @@ model party_hall {
 }
 
 model payment_party_hall {
-  id            Int          @id @default(autoincrement())
-  amount        Decimal      @db.Decimal(10, 2)
-  method        Int // 0- cash, 1 - card, 2- online
-  date          DateTime     @default(now())
-  isadvance     Boolean      @default(true)
-  transactionid String?
-  note          String?
-  createdAt     DateTime     @default(now())
-  bankAccountId Int? // Reference to bank account for online/card payments
-  bankAccount   bankaccount? @relation(fields: [bankAccountId], references: [id])
-  status        Boolean      @default(true)
-
+  id                   Int                 @id @default(autoincrement())
+  amount               Decimal             @db.Decimal(10, 2)
+  method               Int // 0- cash, 1 - card, 2- online
+  date                 DateTime            @default(now())
+  isadvance            Boolean             @default(true)
+  transactionid        String?
+  note                 String?
+  createdAt            DateTime            @default(now())
+  bankAccountId        Int? // Reference to bank account for online/card payments
+  bankAccount          bankaccount?        @relation(fields: [bankAccountId], references: [id])
+  status               Boolean             @default(true)
   partyHallId          Int
   partyHall            party_hall          @relation(fields: [partyHallId], references: [id])
   partyHallBooking     party_hall_booking? @relation(fields: [party_hall_bookingId], references: [id])
@@ -471,20 +470,16 @@ model payment_party_hall {
 }
 
 model request_leave {
-  id         Int @id @default(autoincrement())
-  employeeId Int @map("employee_id")
-
-  startDate    DateTime @map("start_date")
-  numberOfDays Int      @map("number_of_days")
-  reason       String   @db.VarChar(500)
-
-  userId        Int? @map("approved_by") // user id
-  requestStatus Int  @default(0) @map("request_status") // 0 -pending, 1- approved, 2 - rejected
-
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
-  status    Boolean  @default(true)
-
-  employee Employee @relation(fields: [employeeId], references: [id])
-  user     user?    @relation("LeaveApprovedBy", fields: [userId], references: [id])
+  id            Int      @id @default(autoincrement())
+  employeeId    Int      @map("employee_id")
+  startDate     DateTime @map("start_date")
+  numberOfDays  Int      @map("number_of_days")
+  reason        String   @db.VarChar(500)
+  userId        Int?     @map("approved_by") // user id
+  requestStatus Int      @default(0) @map("request_status") // 0 -pending, 1- approved, 2 - rejected
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+  status        Boolean  @default(true)
+  employee      Employee @relation(fields: [employeeId], references: [id])
+  user          user?    @relation("LeaveApprovedBy", fields: [userId], references: [id])
 }
