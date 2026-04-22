@@ -1042,13 +1042,15 @@ export const POST = withLogger(async (req: NextRequest) => {
       margin: { top: '40px', bottom: '60px', left: '40px', right: '40px' }
     })
 
+    const formattedInvoiceId = invoice.invoiceid.replace(/[\\/:*?"<>|/]/g, '-');
+
     await browser.close()
 
     return new NextResponse(pdfBuffer, {
       status: 200,
       headers: {
         'Content-Type': 'application/pdf',
-        'Content-Disposition': `attachment; filename="invoice-${invoice.invoiceid}.pdf"`
+        'Content-Disposition': `attachment; filename="${formattedInvoiceId}.pdf"`
       }
     })
   } catch (err) {

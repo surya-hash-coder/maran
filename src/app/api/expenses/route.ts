@@ -114,6 +114,11 @@ export const GET = withLogger(async (request: NextRequest) => {
     const startDate = searchParams.get('startDate')
     const endDate = searchParams.get('endDate')
     const status = searchParams.get('status')
+    const entrytype = searchParams.get('entrytype')
+    const paymentMethod =
+      searchParams.getAll('paymentMethod[]').length > 0
+        ? searchParams.getAll('paymentMethod[]')
+        : searchParams.getAll('paymentMethod')
 
     // Pagination parameters
     const page = Number(searchParams.get('page')) || 1
@@ -124,6 +129,8 @@ export const GET = withLogger(async (request: NextRequest) => {
     const where = {
       categoryId: categoryId ? Number(categoryId) : undefined,
       vendorid: vendorId ? Number(vendorId) : undefined,
+      entrytype: entrytype !== null && entrytype !== '' ? entrytype === 'true' : undefined,
+      paymentMethod: paymentMethod.length > 0 ? { in: paymentMethod.map(Number) } : undefined,
       date: {
         gte: startDate ? new Date(startDate) : undefined,
         lte: endDate ? new Date(endDate) : undefined

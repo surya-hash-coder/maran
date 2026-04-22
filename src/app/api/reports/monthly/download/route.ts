@@ -466,6 +466,28 @@ export const GET = withLogger(async (request: NextRequest) => {
       0
     )
 
+    // Create a map for payment breakdown per bookingId
+const paymentBreakdownMap = new Map()
+
+bills.forEach(bill => {
+  let cash = 0
+  let card = 0
+  let upi = 0
+  
+  bill.booking.payments.forEach(payment => {
+    const amount = Number(payment.amount)
+    if (payment.method === 0) {
+      cash += amount
+    } else if (payment.method === 1) {
+      card += amount
+    } else if (payment.method === 2) {
+      upi += amount
+    }
+  })
+  
+  paymentBreakdownMap.set(bill.bookingId, { cash, card, upi })
+})
+
     // Create a new workbook and worksheet
     const workbook = new ExcelJS.Workbook()
     const worksheet = workbook.addWorksheet('Monthly Report')
@@ -475,13 +497,15 @@ export const GET = withLogger(async (request: NextRequest) => {
       { width: 8 }, // id
       { width: 25 }, // Invoice Date
       { width: 20 }, // invoiceId
+      { width: 15 }, // Customer Name
       { width: 15 }, // Customer type
       { width: 12 }, // GST TYPE
       { width: 22 }, // orginal taxable value
       { width: 15 }, // Orginal tax
       { width: 18 }, // OG Invoice Value
       { width: 12 }, // paytype
-      { width: 18 } // Extra Bed Charges
+      { width: 18 }, // Extra Bed Charges
+      { width: 28 } // Payment breakdown
     ]
 
     // Add title
@@ -501,7 +525,7 @@ export const GET = withLogger(async (request: NextRequest) => {
     ]
     const monthName = monthNames[parseInt(month) - 1]
 
-    worksheet.mergeCells('A1:J1')
+    worksheet.mergeCells('A1:K1')
     const titleRow = worksheet.getCell('A1')
     titleRow.value = `Monthly Report - ${monthName} ${year} (${taxFilter === 'tax' ? 'Taxable Only' : taxFilter === 'non-tax' ? 'Non-Taxable Only' : 'Both Tax & Non-Tax'})`
     titleRow.font = { size: 16, bold: true }
@@ -589,13 +613,15 @@ export const GET = withLogger(async (request: NextRequest) => {
       'id',
       'Invoice Date',
       'invoiceId',
+      'Customer Name',
       'Customer type',
       'GST TYPE',
       'orginal taxable value',
       'Orginal tax',
       'OG Invoice Value',
       'paytype',
-      'Extra Bed Charges'
+      'Extra Bed Charges',
+      'Payment Breakdown',
     ]
 
     // Add header row
@@ -669,30 +695,47 @@ export const GET = withLogger(async (request: NextRequest) => {
         })
         .replace(',', '')
 
+      const paymentBreakdown = paymentBreakdownMap.get(bill.bookingId) || { cash: 0, card: 0, upi: 0 }
+
+      // Create multi-line breakdown text
+      let breakdownText = ''
+      const breakdownParts = []
+      if (paymentBreakdown.cash > 0) breakdownParts.push(`Cash: ₹${paymentBreakdown.cash.toFixed(2)}`)
+      if (paymentBreakdown.card > 0) breakdownParts.push(`Card: ₹${paymentBreakdown.card.toFixed(2)}`)
+      if (paymentBreakdown.upi > 0) breakdownParts.push(`UPI: ₹${paymentBreakdown.upi.toFixed(2)}`)
+      breakdownText = breakdownParts.join('\n')
+
       // Create a new row
       const newRow = worksheet.addRow([
         index + 1, // id
         formattedDate, // Invoice Date
         bill.invoiceId || 'N/A', // invoiceId
+        customer.name || 'N/A',
         customerType, // Customer type
         gstType, // GST TYPE
         serviceAmountWithExtraBeds, // orginal taxable value
         taxAmount, // Orginal tax
         totalAmount, // OG Invoice Value
         payType, // paytype
-        extraBedCharges // Extra Bed Charges
+        extraBedCharges, // Extra Bed Charges
+        breakdownText // Payment Breakdown
       ])
 
       // Style the row
       newRow.eachCell((cell, colNumber) => {
         // Right align numeric columns (6,7,8,10)
-        if ([6, 7, 8, 10].includes(colNumber)) {
-          cell.alignment = { vertical: 'middle', horizontal: 'right' }
+        if ([7, 8, 9, 11].includes(colNumber)) {
+          cell.alignment = { vertical: 'middle', horizontal: 'right', wrapText: false }
           if (typeof cell.value === 'number') {
             cell.numFmt = '#,##0.00'
           }
-        } else {
-          cell.alignment = { vertical: 'middle', horizontal: 'left' }
+        } 
+        // For Payment Breakdown column (colNumber 12) - enable wrap text
+        else if (colNumber === 12) {
+          cell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true }
+        }
+        else {
+          cell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: false }
         }
 
         // Add borders
@@ -704,6 +747,7 @@ export const GET = withLogger(async (request: NextRequest) => {
         }
       })
 
+      newRow.height = 45
       newRow.commit() // Commit the row
     })
 
@@ -715,11 +759,13 @@ export const GET = withLogger(async (request: NextRequest) => {
       '',
       '',
       '',
-      { formula: `SUM(F${currentRow + 1}:F${lastDataRow})` },
+      '',
       { formula: `SUM(G${currentRow + 1}:G${lastDataRow})` },
       { formula: `SUM(H${currentRow + 1}:H${lastDataRow})` },
+      { formula: `SUM(I${currentRow + 1}:I${lastDataRow})` },
       '',
-      { formula: `SUM(J${currentRow + 1}:J${lastDataRow})` }
+      { formula: `SUM(K${currentRow + 1}:K${lastDataRow})` },
+      ''
     ])
 
     // Style totals row
@@ -736,7 +782,7 @@ export const GET = withLogger(async (request: NextRequest) => {
         bottom: { style: 'thin' },
         right: { style: 'thin' }
       }
-      if ([6, 7, 8, 10].includes(colNumber)) {
+      if ([7, 8, 9, 11].includes(colNumber)) {
         cell.alignment = { vertical: 'middle', horizontal: 'right' }
       } else {
         cell.alignment = { vertical: 'middle', horizontal: colNumber === 1 ? 'left' : 'center' }

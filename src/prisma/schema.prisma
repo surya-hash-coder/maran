@@ -168,6 +168,7 @@ model user {
   bookedBookings booking[]          @relation("BookingBookedBy")
   stayedBookings bookingRoom[]      @relation("BookingStayedBy")
   updatedRooms   room[]             @relation("RoomLastUpdatedBy")
+  approvedLeaves request_leave[]    @relation("LeaveApprovedBy")
   activityLogs   userActivityLog[]
   bookingStats   userBookingStats[]
   status         Boolean            @default(true)
@@ -302,7 +303,7 @@ model expense {
   description   String?
   date          DateTime        @default(now())
   transactionId String?
-  paymentMethod Int
+  paymentMethod Int // 1 - cash, 2- card, 3 - online
   recordedBy    Int
   attachment    String?         @db.Text
   vendorid      Int
@@ -358,17 +359,18 @@ model sms_template {
 }
 
 model Employee {
-  id            Int          @id @default(autoincrement())
-  name          String       @db.VarChar(255)
-  phone         String       @unique @db.VarChar(20)
-  password      String       @db.VarChar(255)
-  isActive      Boolean      @default(true)
+  id            Int             @id @default(autoincrement())
+  name          String          @db.VarChar(255)
+  phone         String          @unique @db.VarChar(20)
+  password      String          @db.VarChar(255)
+  isActive      Boolean         @default(true)
   monthlySalary Float?
-  createdAt     DateTime     @default(now()) @map("created_at")
-  updatedAt     DateTime     @updatedAt @map("updated_at")
-  status        Boolean      @default(true)
+  createdAt     DateTime        @default(now()) @map("created_at")
+  updatedAt     DateTime        @updatedAt @map("updated_at")
+  status        Boolean         @default(true)
   token         String?
   attendances   Attendance[]
+  requestLeaves request_leave[]
 
   @@map("employees")
 }
@@ -466,4 +468,24 @@ model payment_party_hall {
 
   @@index([partyHallId])
   @@index([bankAccountId], name: "payment_bankAccountId_index")
+}
+
+model request_leave {
+  id         Int @id @default(autoincrement())
+  employeeId Int @map("employee_id")
+
+  startDate    DateTime @map("start_date")
+  numberOfDays Int      @map("number_of_days")
+  reason       String   @db.VarChar(500)
+
+  userId        Int? @map("approved_by") // user id
+  requestStatus Int  @default(0) @map("request_status") // 0 -pending, 1- approved, 2 - rejected
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  employee Employee @relation(fields: [employeeId], references: [id])
+  user     user?    @relation("LeaveApprovedBy", fields: [userId], references: [id])
+
+  @@map("request_leaves")
 }
