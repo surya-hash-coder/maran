@@ -483,9 +483,8 @@ model request_leave {
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
+  status    Boolean  @default(true)
 
   employee Employee @relation(fields: [employeeId], references: [id])
   user     user?    @relation("LeaveApprovedBy", fields: [userId], references: [id])
-
-  @@map("request_leaves")
 }

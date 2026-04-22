@@ -336,14 +336,14 @@ const VerticalMenu = ({ scrollMenu }: Props) => {
                 >
                   Employee attendance
                 </MenuItem>
-                {/* <MenuItem
+                <MenuItem
                   icon={<CalendarClock size={18} />}
-                  href='/dashboards/staff/leave-request'
-                  activeUrl='/dashboards/staff/leave-request'
+                  href='/dashboards/staff/leave-requests'
+                  activeUrl='/dashboards/staff/leave-requests'
                   exactMatch={false}
                 >
                   Leave Request
-                </MenuItem> */}
+                </MenuItem>
                 <MenuItem
                   icon={<BarChart size={18} />}
                   href='/dashboards/staff'
