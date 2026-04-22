@@ -41,7 +41,8 @@ export async function POST(request: NextRequest) {
         phone: true,
         password: true,
         isActive: true,
-        status: true
+        status: true,
+        monthlySalary: true
       }
     })
 
@@ -94,6 +95,13 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    if (!employee.monthlySalary) {
+      return NextResponse.json(
+        { success: false, error: 'Invalid monthly salary', code: 'INVALID MONTHLY SALARY' },
+        { status: 403 }
+      )
+    }
+
     // Generate employee token
     const token = generateEmployeeToken({
       id: employee.id,
@@ -118,7 +126,8 @@ export async function POST(request: NextRequest) {
           name: employee.name,
           phone: employee.phone,
           isActive: employee.isActive,
-          status: employee.status
+          status: employee.status,
+          monthlySalary: employee.monthlySalary
         }
       },
       message: 'Login successful'

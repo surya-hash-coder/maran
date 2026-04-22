@@ -76,9 +76,10 @@ export async function GET(request: NextRequest) {
       const currentDate = new Date(Date.UTC(yearNum, monthNum - 1, day))
 
       const isFutureDate = currentDate > todayUTC
+      const isToday = currentDate.getTime() === todayUTC.getTime()
       const isBeforeJoin = currentDate < joinDateUTC
       // ✅ future date → no color
-      if (isFutureDate || isBeforeJoin) {
+      if (isFutureDate || isToday || isBeforeJoin) {
         dailyStatus[day] = 'none'
         continue
       }
