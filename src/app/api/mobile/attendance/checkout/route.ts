@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/libs/prisma'
 import { checkGeofence, getReadableDistance } from '@/libs/location'
 import { employeeAuthMiddleware } from '@/libs/employeauth'
-import { ImageValidator } from '@/libs/imagevalidator'
 import * as fs from 'fs'
 import * as path from 'path'
 
@@ -47,19 +46,6 @@ export async function POST(request: NextRequest) {
     // Convert File to Buffer
     const arrayBuffer = await imageFile.arrayBuffer()
     const imageBuffer = Buffer.from(arrayBuffer)
-
-    // Validate image with face detection
-    const validation = await ImageValidator.validateCheckInImage(imageBuffer)
-
-    if (!validation.isValid) {
-      return NextResponse.json(
-        {
-          error: validation.message,
-          code: 'INVALID_IMAGE'
-        },
-        { status: 400 }
-      )
-    }
 
     // Get today's date in UTC
     const now = new Date()
@@ -224,7 +210,7 @@ export async function POST(request: NextRequest) {
     const filePath = path.join(uploadDir, filename)
 
     // Save the image to disk
-    await fs.promises.writeFile(filePath, validation.processedBuffer!)
+    await fs.promises.writeFile(filePath, imageBuffer)
 
     // Create relative path for database storage
     const relativePath = `/uploads/employee/${employeeId}/${filename}`
@@ -256,8 +242,6 @@ export async function POST(request: NextRequest) {
         officeLocation: geofenceCheck.officeLocation?.name,
         distanceFromOffice: getReadableDistance(geofenceCheck.distance),
         photoPath: relativePath,
-        faceDetected: true,
-        faceConfidence: validation.faceConfidence,
         message: `Check-out successful. You worked for ${workingHoursFormatted} hours.`
       }
     })
@@ -272,196 +256,3 @@ export async function POST(request: NextRequest) {
     )
   }
 }
-
-// import { NextRequest, NextResponse } from 'next/server'
-// import { prisma } from '@/libs/prisma'
-// import { checkGeofence, getReadableDistance } from '@/libs/location'
-// import { employeeAuthMiddleware } from '@/libs/employeauth'
-
-// export async function POST(request: NextRequest) {
-//   try {
-//     // Authenticate employee
-//     const auth = await employeeAuthMiddleware(request)
-//     if (auth instanceof NextResponse) return auth
-
-//     const { employeeId } = auth
-
-//     // Parse JSON body
-//     const body = await request.json()
-
-//     const { latitude, longitude, accuracy } = body
-
-//     // Validate location data
-//     if (!latitude || !longitude) {
-//       return NextResponse.json(
-//         {
-//           error: 'Location data is required',
-//           code: 'MISSING_LOCATION'
-//         },
-//         { status: 400 }
-//       )
-//     }
-
-//     // Get today's date in UTC
-//     const now = new Date()
-//     const utcToday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0, 0))
-
-//     const startOfToday = new Date(utcToday)
-//     const endOfToday = new Date(utcToday)
-//     endOfToday.setUTCDate(endOfToday.getUTCDate() + 1)
-
-//     // Find today's attendance
-//     let attendance = await prisma.attendance.findFirst({
-//       where: {
-//         employeeId: employeeId,
-//         date: {
-//           gte: startOfToday,
-//           lt: endOfToday
-//         }
-//       }
-//     })
-
-//     // If not found, try to find any active session
-//     if (!attendance) {
-//       attendance = await prisma.attendance.findFirst({
-//         where: {
-//           employeeId: employeeId,
-//           checkOutTime: null
-//         },
-//         orderBy: {
-//           checkInTime: 'desc'
-//         }
-//       })
-//     }
-
-//     if (!attendance) {
-//       return NextResponse.json(
-//         {
-//           error: 'No check-in found. Please check in first.',
-//           code: 'NO_CHECKIN_FOUND'
-//         },
-//         { status: 400 }
-//       )
-//     }
-
-//     if (attendance.checkOutTime) {
-//       return NextResponse.json(
-//         {
-//           error: 'Already checked out today',
-//           code: 'ALREADY_CHECKED_OUT',
-//           data: {
-//             checkOutTime: attendance.checkOutTime
-//           }
-//         },
-//         { status: 400 }
-//       )
-//     }
-
-//     // Get active office locations
-//     const officeLocations = await prisma.officeLocation.findMany({
-//       where: { isActive: true }
-//     })
-
-//     if (officeLocations.length === 0) {
-//       return NextResponse.json(
-//         {
-//           error: 'No office locations configured',
-//           code: 'NO_OFFICE_CONFIGURED'
-//         },
-//         { status: 500 }
-//       )
-//     }
-
-//     // Perform geofence check
-//     const geofenceCheck = checkGeofence(
-//       {
-//         latitude: parseFloat(latitude),
-//         longitude: parseFloat(longitude),
-//         accuracy: accuracy ? parseFloat(accuracy) : 0
-//       },
-//       officeLocations.map(office => ({
-//         id: office.id,
-//         name: office.name,
-//         latitude: office.latitude,
-//         longitude: office.longitude,
-//         radius: office.radius
-//       })),
-//       {
-//         requireAccuracy: true,
-//         maxAccuracy: 150,
-//         bufferRadius: 20
-//       }
-//     )
-
-//     // Check if accuracy is too low
-//     if (geofenceCheck.needsBetterAccuracy) {
-//       return NextResponse.json(
-//         {
-//           error: geofenceCheck.message,
-//           code: 'POOR_GPS_ACCURACY',
-//           data: {
-//             currentAccuracy: accuracy,
-//             requiredAccuracy: 150,
-//             suggestion: 'Enable high accuracy mode or move to an open area'
-//           }
-//         },
-//         { status: 400 }
-//       )
-//     }
-
-//     // Check if within office geofence
-//     if (!geofenceCheck.isWithin) {
-//       return NextResponse.json(
-//         {
-//           error: geofenceCheck.message,
-//           code: 'OUTSIDE_GEOFENCE',
-//           data: {
-//             distance: getReadableDistance(geofenceCheck.distance),
-//             nearestOffice: geofenceCheck.officeLocation?.name,
-//             requiredRadius: geofenceCheck.officeLocation?.radius
-//           }
-//         },
-//         { status: 400 }
-//       )
-//     }
-
-//     // Calculate working hours
-//     const checkInTime = new Date(attendance.checkInTime)
-//     const checkOutTime = new Date()
-//     const workingHours = (checkOutTime.getTime() - checkInTime.getTime()) / (1000 * 60 * 60)
-//     const workingHoursFormatted = workingHours.toFixed(2)
-
-//     // Update check-out without photo
-//     const updatedAttendance = await prisma.attendance.update({
-//       where: { id: attendance.id },
-//       data: {
-//         checkOutTime: new Date(),
-//         checkOutLat: parseFloat(latitude),
-//         checkOutLng: parseFloat(longitude)
-//         // checkOutPhoto is omitted since we're not handling photos
-//       }
-//     })
-
-//     return NextResponse.json({
-//       success: true,
-//       data: {
-//         id: updatedAttendance.id,
-//         checkInTime: updatedAttendance.checkInTime,
-//         checkOutTime: updatedAttendance.checkOutTime,
-//         workingHours: `${workingHoursFormatted} hours`,
-//         officeLocation: geofenceCheck.officeLocation?.name,
-//         distanceFromOffice: getReadableDistance(geofenceCheck.distance),
-//         message: `Check-out successful. You worked for ${workingHoursFormatted} hours.`
-//       }
-//     })
-//   } catch (error) {
-//     console.error('Check-out error:', error)
-//     return NextResponse.json(
-//       {
-//         error: 'Internal server error',
-//         code: 'INTERNAL_ERROR'
-//       },
-//       { status: 500 }
-//     )
-//   }
-// }
