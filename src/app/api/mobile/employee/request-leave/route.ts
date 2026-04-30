@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/libs/prisma'
 import { employeeAuthMiddleware } from '@/libs/employeauth'
+import { withLogger } from '@/libs/withlogger'
 
-export async function POST(request: NextRequest) {
+export const POST = withLogger(async (request: NextRequest) => {
   try {
     const auth = await employeeAuthMiddleware(request)
     if (auth instanceof NextResponse) return auth
@@ -63,9 +64,9 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: false, message: 'Something went wrong' }, { status: 500 })
   }
-}
+})
 
-export async function GET(request: NextRequest) {
+export const GET = withLogger(async (request: NextRequest) => {
   try {
     const auth = await employeeAuthMiddleware(request)
     if (auth instanceof NextResponse) return auth
@@ -119,4 +120,4 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ success: false, message: 'Internal server error' }, { status: 500 })
   }
-}
+})

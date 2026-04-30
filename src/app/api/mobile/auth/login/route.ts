@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/libs/prisma'
 import { generateEmployeeToken } from '@/libs/jwt'
 import bcrypt from 'bcryptjs'
+import { withLogger } from '@/libs/withlogger'
 
-export async function POST(request: NextRequest) {
+export const POST = withLogger(async (request: NextRequest) => {
   try {
     const { phone, password } = await request.json()
 
@@ -158,4 +159,4 @@ export async function POST(request: NextRequest) {
       { status: 500 }
     )
   }
-}
+})

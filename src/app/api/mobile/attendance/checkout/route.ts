@@ -5,6 +5,7 @@ import { employeeAuthMiddleware } from '@/libs/employeauth'
 import { ImageValidator } from '@/libs/imagevalidator'
 import * as fs from 'fs'
 import * as path from 'path'
+import { withLogger } from '@/libs/withlogger'
 
 export const config = {
   api: {
@@ -12,7 +13,7 @@ export const config = {
   }
 }
 
-export async function POST(request: NextRequest) {
+export const POST = withLogger(async (request: NextRequest) => {
   try {
     // Authenticate employee
     const auth = await employeeAuthMiddleware(request)
@@ -277,7 +278,7 @@ export async function POST(request: NextRequest) {
       { status: 500 }
     )
   }
-}
+})
 
 // import { NextRequest, NextResponse } from 'next/server'
 // import { prisma } from '@/libs/prisma'

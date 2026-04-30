@@ -3,8 +3,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/libs/prisma'
 import { employeeAuthMiddleware } from '@/libs/employeauth'
 import bcrypt from 'bcryptjs'
+import { withLogger } from '@/libs/withlogger'
 
-export async function PATCH(request: NextRequest) {
+export const PATCH = withLogger(async (request: NextRequest) => {
   try {
     const auth = await employeeAuthMiddleware(request)
     if (auth instanceof NextResponse) return auth
@@ -47,4 +48,4 @@ export async function PATCH(request: NextRequest) {
     console.error('Error updating the employee:', error)
     return NextResponse.json({ success: false, error: 'Failed to update employee' }, { status: 500 })
   }
-}
+})

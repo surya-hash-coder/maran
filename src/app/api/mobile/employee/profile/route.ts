@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/libs/prisma'
 import { employeeAuthMiddleware } from '@/libs/employeauth'
+import { withLogger } from '@/libs/withlogger'
 
-export async function GET(request: NextRequest) {
+export const GET = withLogger(async (request: NextRequest) => {
   try {
     const auth = await employeeAuthMiddleware(request)
     if (auth instanceof NextResponse) return auth
@@ -37,4 +38,4 @@ export async function GET(request: NextRequest) {
     console.error('Error fetching employee profile:', error)
     return NextResponse.json({ success: false, message: 'Failed to fetch employee details' }, { status: 500 })
   }
-}
+})
