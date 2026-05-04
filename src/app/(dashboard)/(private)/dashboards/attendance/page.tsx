@@ -439,7 +439,7 @@
 
 import { useState, useEffect } from 'react'
 import { toast } from 'react-toastify'
-import { Download, Calendar, Loader2, ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { Download, Calendar, Loader2, ChevronLeft, ChevronRight, X, Eye } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 
 interface AttendanceReport {
@@ -456,6 +456,7 @@ interface AttendanceReport {
 
 type AttendanceRecord = {
   id: number | string
+  employeeId: number
   employeeName: string
   checkinTime: string | null
   checkoutTime: string | null
@@ -493,6 +494,16 @@ const Attendance = () => {
     { value: '11', label: 'November', days: 30 },
     { value: '12', label: 'December', days: 31 }
   ]
+  const [imageModal, setImageModal] = useState<{
+    open: boolean
+    record: AttendanceRecord | null
+  }>({
+    open: false,
+    record: null
+  })
+
+  const [imageSrc, setImageSrc] = useState<string | null>(null)
+  const [candidateIndex, setCandidateIndex] = useState(0)
 
   // Helper function to check if a year is leap year
   const isLeapYear = (year: number) => {
@@ -721,6 +732,29 @@ const Attendance = () => {
     }
   }
 
+  const getAttendanceImageCandidates = (record: AttendanceRecord): string[] => {
+    if (!record.checkinTime) return []
+
+    const date = new Date(record.checkinTime)
+
+    const datePart = date.toISOString().split('T')[0].replace(/-/g, '')
+
+    const hh = String(date.getHours()).padStart(2, '0')
+    const mm = String(date.getMinutes()).padStart(2, '0')
+    const ss = String(date.getSeconds()).padStart(2, '0')
+
+    const namePart = record.employeeName.replace(/\s+/g, '_')
+
+    const basePath = `/uploads/employee/${record.employeeId}`
+
+    return [
+      `${basePath}/${datePart}_${hh}${mm}${ss}_${namePart}_checkin.jpg`,
+      `${basePath}/${datePart}_${hh}${mm}${ss}_${namePart}_checkout.jpg`
+    ]
+  }
+
+  const candidates = imageModal.record !== null ? getAttendanceImageCandidates(imageModal.record) : []
+
   const daysInMonth = selectedMonth && selectedYear ? getDaysInMonth(selectedMonth, selectedYear) : 31
   const dayNumbers = Array.from({ length: daysInMonth }, (_, i) => i + 1)
 
@@ -728,6 +762,15 @@ const Attendance = () => {
     setModalType(type)
     setShowModal(true)
   }
+
+  useEffect(() => {
+    if (imageModal.open && imageModal.record) {
+      const candidates = getAttendanceImageCandidates(imageModal.record)
+
+      setCandidateIndex(0)
+      setImageSrc(candidates.length > 0 ? candidates[0] : null)
+    }
+  }, [imageModal])
 
   return (
     <div className='p-6 bg-gray-100 min-h-screen'>
@@ -771,15 +814,46 @@ const Attendance = () => {
                     <td className='px-6 py-4 text-sm text-gray-900'>{index + 1}</td>
                     <td className='px-6 py-4 text-sm font-medium text-gray-900'>{record.employeeName}</td>
                     <td className='px-6 py-4 text-sm text-gray-600'>
-                      <span className={!record.checkinTime ? 'text-yellow-600' : ''}>
-                        {formatTime(record.checkinTime) || 'Not checked in'}
-                      </span>
+                      <div className='flex items-center gap-3'>
+                        <span className={!record.checkinTime ? 'text-yellow-600' : ''}>
+                          {formatTime(record.checkinTime) || 'Not checked in'}
+                        </span>
+                        {record.checkinTime && (
+                          <button
+                            onClick={() =>
+                              setImageModal({
+                                open: true,
+                                record
+                              })
+                            }
+                            className='text-blue-600 hover:text-blue-800 bg-white transition'
+                            title='View Attendance Image'
+                          >
+                            <Eye className='w-5 h-5' />
+                          </button>
+                        )}
+                      </div>
                     </td>
                     <td className='px-6 py-4 text-sm text-gray-600'>
                       <div className='flex items-center gap-3'>
                         <span className={!record.checkoutTime ? 'text-yellow-600' : ''}>
                           {formatTime(record.checkoutTime) || 'Not checked out'}
                         </span>
+
+                        {record.checkinTime && record.checkoutTime && (
+                          <button
+                            onClick={() =>
+                              setImageModal({
+                                open: true,
+                                record
+                              })
+                            }
+                            className='text-blue-600 hover:text-blue-800 bg-white transition'
+                            title='View Attendance Image'
+                          >
+                            <Eye className='w-5 h-5' />
+                          </button>
+                        )}
 
                         {/* Delete Button - Only show if checkout time exists */}
                         {record.checkoutTime && (
@@ -788,7 +862,7 @@ const Attendance = () => {
                               e.stopPropagation()
                               setDeleteModal(record)
                             }}
-                            className={`flex items-center gap-1 text-sm font-medium transition-colors ${
+                            className={`flex items-center bg-white gap-1 text-sm font-medium transition-colors ${
                               !isAdmin ? 'text-gray-400 cursor-not-allowed' : 'text-red-600 hover:text-red-800'
                             }`}
                             disabled={!isAdmin}
@@ -844,6 +918,55 @@ const Attendance = () => {
                 Cancel
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Image view modal */}
+      {imageModal.open && imageModal.record && (
+        <div className='fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50'>
+          <div className='bg-white rounded-lg p-4 max-w-xl w-full h-[80vh] mx-4 relative'>
+            {/* Close button */}
+            <button
+              onClick={() => {
+                setImageModal({ open: false, record: null })
+                setImageSrc(null)
+                setCandidateIndex(0)
+              }}
+              className='absolute bg-white top-2 right-2 text-gray-500 hover:text-gray-700'
+            >
+              ✕
+            </button>
+
+            <h3 className='text-lg font-semibold mb-4'>Attendance Image - {imageModal.record.employeeName}</h3>
+
+            {(() => {
+              const candidates = imageModal.record ? getAttendanceImageCandidates(imageModal.record) : []
+
+              if (!imageSrc) {
+                return (
+                  <div className='w-full h-64 flex items-center justify-center text-gray-400'>No image available</div>
+                )
+              }
+
+              return (
+                <img
+                  src={imageSrc}
+                  alt='Attendance'
+                  className='max-h-full mt-10 max-w-full h-64 object-contain rounded border'
+                  style={{ transform: 'rotate(-90deg)' }}
+                  onError={() => {
+                    if (candidateIndex < candidates.length - 1) {
+                      const nextIndex = candidateIndex + 1
+                      setCandidateIndex(nextIndex)
+                      setImageSrc(candidates[nextIndex])
+                    } else {
+                      setImageSrc('/no-image.png')
+                    }
+                  }}
+                />
+              )
+            })()}
           </div>
         </div>
       )}

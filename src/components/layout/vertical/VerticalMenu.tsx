@@ -303,6 +303,14 @@ const VerticalMenu = ({ scrollMenu }: Props) => {
               >
                 Monthly Payments Report
               </MenuItem>
+              <MenuItem
+                icon={<BarChart3 size={18} />}
+                href='/dashboards/expenses-report'
+                activeUrl='/dashboards/expenses-report'
+                exactMatch={false}
+              >
+                Expenses Report
+              </MenuItem>
             </SubMenu>
 
             <MenuItem

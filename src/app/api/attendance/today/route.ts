@@ -30,6 +30,7 @@ export const GET = withLogger(async (request: NextRequest) => {
       const record = attendances.find(a => a.employeeId === emp.id)
       return {
         id: record?.id ?? `emd-${emp.id}`,
+        employeeId: emp.id,
         employeeName: emp.name,
         checkinTime: record?.checkInTime ?? null,
         checkoutTime: record?.checkOutTime ?? null

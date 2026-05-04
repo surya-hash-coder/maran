@@ -556,7 +556,7 @@ export default function MonthlyReportPage() {
         <div className='bg-white rounded-lg shadow-md p-6 mb-6'>
           <h1 className='text-2xl font-bold text-gray-800 mb-6 flex items-center gap-2'>
             <Calendar className='w-6 h-6' />
-            Monthly Bookings Report
+            Monthly Bookings Report (Bill Master)
           </h1>
 
           {/* Filters Section */}
