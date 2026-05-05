@@ -1,3 +1,4 @@
+// api/mobile/employee/profile
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/libs/prisma'
 import { employeeAuthMiddleware } from '@/libs/employeauth'

@@ -131,13 +131,13 @@ const VerticalMenu = ({ scrollMenu }: Props) => {
       <ScrollWrapper
         {...(isBreakpointReached
           ? {
-              className: 'bs-full overflow-y-auto overflow-x-hidden ',
-              onScroll: container => scrollMenu(container, false)
-            }
+            className: 'bs-full overflow-y-auto overflow-x-hidden ',
+            onScroll: container => scrollMenu(container, false)
+          }
           : {
-              options: { wheelPropagation: false, suppressScrollX: true },
-              onScrollY: container => scrollMenu(container, true)
-            })}
+            options: { wheelPropagation: false, suppressScrollX: true },
+            onScrollY: container => scrollMenu(container, true)
+          })}
       >
         {(showLoader || loading) && <TransparentLoader />}
         <Menu
@@ -171,7 +171,7 @@ const VerticalMenu = ({ scrollMenu }: Props) => {
                 // onClick={() => handleNavigation('/dashboards/booking')}
                 href='/dashboards/booking'
                 activeUrl='/dashboards/booking'
-                // exactMatch={false}
+              // exactMatch={false}
               >
                 Bookings Master
               </MenuItem>
@@ -180,7 +180,7 @@ const VerticalMenu = ({ scrollMenu }: Props) => {
                 // onClick={() => handleNavigation('/dashboards/booking/request-booking')}
                 href='/dashboards/booking/request-booking'
                 activeUrl='/dashboards/booking/request-booking'
-                // exactMatch={true}
+              // exactMatch={true}
               >
                 Advance Bookings
               </MenuItem>
@@ -203,7 +203,7 @@ const VerticalMenu = ({ scrollMenu }: Props) => {
                   // onClick={() => handleNavigation('/dashboards/rooms/edit')}
                   href='/dashboards/rooms/edit'
                   activeUrl='/dashboards/rooms/edit'
-                  // exactMatch={true}
+                // exactMatch={true}
                 >
                   Edit Rooms
                 </MenuItem>
@@ -214,7 +214,7 @@ const VerticalMenu = ({ scrollMenu }: Props) => {
                 // onClick={() => handleNavigation('/dashboards/rooms')}
                 href='/dashboards/rooms'
                 activeUrl='/dashboards/rooms'
-                // exactMatch={true}
+              // exactMatch={true}
               >
                 Availability
               </MenuItem>

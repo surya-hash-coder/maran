@@ -305,7 +305,7 @@ export const POST = withLogger(async (req: NextRequest) => {
             isCheckIn: isCheckInNow[index] ?? false,
             tax: totalTaxAmount.toFixed(2),
             tax_percentage: roomTaxPercentage,
-            is_igst: isIGST ?? false
+            is_igst: Boolean(isIGST)
           }
 
           bookingRoomUpserts.push(
@@ -333,7 +333,7 @@ export const POST = withLogger(async (req: NextRequest) => {
                     isAc: isAcs[index],
                     tax: totalTaxAmount.toFixed(2),
                     tax_percentage: roomTaxPercentage,
-                    is_igst: isIGST ?? false
+                    is_igst: Boolean(isIGST)
                   }
                 : {
                     ...fullData

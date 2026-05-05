@@ -107,7 +107,6 @@ export const GET = withLogger(async (request: NextRequest) => {
         }))
       }
     })
-
     const totalBookings = bookings.length
 
     const advanceBookings = bookings.filter(b => b.type === false).length
@@ -125,11 +124,9 @@ export const GET = withLogger(async (request: NextRequest) => {
     }
 
     let totalAdvancePayments = 0
-
     for (const booking of bookings) {
       const paidAmount = booking.payments.reduce((sum, p) => sum + Number(p.amount), 0)
       const totalAmount = booking.bill?.totalAmount ? Number(booking.bill.totalAmount) : null
-
       totalPaidAmount += paidAmount
       totalRevenue += paidAmount
 
@@ -141,11 +138,9 @@ export const GET = withLogger(async (request: NextRequest) => {
 
       booking.payments.forEach(payment => {
         const amount = Number(payment.amount)
-
         if (payment.isadvance) {
           totalAdvancePayments += amount
         }
-
         switch (payment.method) {
           case 0:
             paymentMethods.cash += amount
@@ -178,7 +173,6 @@ export const GET = withLogger(async (request: NextRequest) => {
 
       paymentMethods
     }
-
     return NextResponse.json({
       bookings: result,
       summary,

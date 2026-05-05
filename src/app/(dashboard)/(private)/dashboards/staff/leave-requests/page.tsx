@@ -28,7 +28,9 @@ import {
   DialogContent,
   DialogTitle,
   TablePagination,
-  TableContainer
+  TableContainer,
+  CircularProgress,
+  Backdrop
 } from '@mui/material'
 
 import {
@@ -65,6 +67,12 @@ export default function LeaveRequestPage() {
   const [total, setTotal] = useState(0)
   const [deleteOpen, setDeleteOpen] = useState(false)
 
+  // Loading states for actions
+  const [actionLoading, setActionLoading] = useState<{
+    type: 'approve' | 'reject' | 'delete' | null
+    id: number | null
+  }>({ type: null, id: null })
+
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null)
   const [selectedForMenu, setSelectedForMenu] = useState<any>(null)
 
@@ -83,7 +91,6 @@ export default function LeaveRequestPage() {
     setPage(0)
     setRowsPerPage(10)
 
-    // optional immediate fetch
     setTimeout(() => {
       fetchLeaves()
     }, 0)
@@ -117,36 +124,67 @@ export default function LeaveRequestPage() {
   }, [page, rowsPerPage, search, statusFilter])
 
   const handleApprove = async (id: number) => {
-    await axios.patch('/api/leave-requests', {
-      id,
-      requestStatus: 1,
-      userId: user?.id
-    })
+    try {
+      setActionLoading({ type: 'approve', id })
 
-    fetchLeaves()
+      await axios.patch('/api/leave-requests', {
+        id,
+        requestStatus: 1,
+        userId: user?.id
+      })
+
+      toast.success('Leave request approved successfully')
+      fetchLeaves()
+    } catch (error: any) {
+      console.error('Error approving leave:', error)
+      toast.error(error?.response?.data?.message || 'Failed to approve leave request')
+    } finally {
+      setActionLoading({ type: null, id: null })
+    }
   }
 
   const handleReject = async (id: number) => {
-    await axios.patch('/api/leave-requests', {
-      id,
-      requestStatus: 2,
-      userId: user?.id
-    })
+    try {
+      setActionLoading({ type: 'reject', id })
 
-    fetchLeaves()
+      await axios.patch('/api/leave-requests', {
+        id,
+        requestStatus: 2,
+        userId: user?.id
+      })
+
+      toast.success('Leave request rejected successfully')
+      fetchLeaves()
+    } catch (error: any) {
+      console.error('Error rejecting leave:', error)
+      toast.error(error?.response?.data?.message || 'Failed to reject leave request')
+    } finally {
+      setActionLoading({ type: null, id: null })
+    }
   }
 
   const handleDelete = async () => {
-    console.log('selected', selectedForMenu)
     if (!selectedForMenu) return
-    await axios.patch(`/api/leave-requests/`, {
-      id: selectedForMenu.id,
-      status: false,
-      userId: user?.id
-    })
-    setDeleteOpen(false)
-    setSelectedForMenu(null)
-    fetchLeaves()
+
+    try {
+      setActionLoading({ type: 'delete', id: selectedForMenu.id })
+
+      await axios.patch(`/api/leave-requests/`, {
+        id: selectedForMenu.id,
+        status: false,
+        userId: user?.id
+      })
+
+      toast.success('Leave request deleted successfully')
+      setDeleteOpen(false)
+      setSelectedForMenu(null)
+      fetchLeaves()
+    } catch (error: any) {
+      console.error('Error deleting leave:', error)
+      toast.error(error?.response?.data?.message || 'Failed to delete leave request')
+    } finally {
+      setActionLoading({ type: null, id: null })
+    }
   }
 
   const getStatusChip = (status: number) => {
@@ -157,11 +195,25 @@ export default function LeaveRequestPage() {
         return <Chip label='Approved' color='success' size='small' />
       case 2:
         return <Chip label='Rejected' color='error' size='small' />
+      default:
+        return <Chip label='Unknown' color='default' size='small' />
     }
+  }
+
+  const isLoadingAction = (type: 'approve' | 'reject' | 'delete', id: number) => {
+    return actionLoading.type === type && actionLoading.id === id
   }
 
   return (
     <Box sx={{ p: 3 }}>
+      {/* Loading Backdrop for actions */}
+      <Backdrop
+        sx={{ color: '#fff', zIndex: (theme) => theme.zIndex.drawer + 1 }}
+        open={actionLoading.type !== null}
+      >
+        <CircularProgress color="inherit" />
+      </Backdrop>
+
       {/* Header */}
       <Box
         sx={{
@@ -272,7 +324,13 @@ export default function LeaveRequestPage() {
             </TextField>
           </Grid>
           <Grid size={{ xs: 12, md: 2 }}>
-            <Button fullWidth variant='outlined' onClick={handleResetFilters} startIcon={<RefreshCcw size={16} />}>
+            <Button
+              fullWidth
+              variant='outlined'
+              onClick={handleResetFilters}
+              startIcon={loading ? <CircularProgress size={16} /> : <RefreshCcw size={16} />}
+              disabled={loading}
+            >
               Refresh
             </Button>
           </Grid>
@@ -297,7 +355,13 @@ export default function LeaveRequestPage() {
           </TableHead>
 
           <TableBody>
-            {leaves.length === 0 ? (
+            {loading && leaves.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={9} align='center'>
+                  <CircularProgress size={30} />
+                </TableCell>
+              </TableRow>
+            ) : leaves.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={9} align='center'>
                   No leave requests found
@@ -328,12 +392,28 @@ export default function LeaveRequestPage() {
                   <TableCell align='center'>
                     {Number(leave.requestStatus) === 0 && isAdmin && (
                       <>
-                        <IconButton color='success' onClick={() => handleApprove(leave.id)}>
-                          <Check size={18} />
+                        <IconButton
+                          color='success'
+                          onClick={() => handleApprove(leave.id)}
+                          disabled={isLoadingAction('approve', leave.id)}
+                        >
+                          {isLoadingAction('approve', leave.id) ? (
+                            <CircularProgress size={18} />
+                          ) : (
+                            <Check size={18} />
+                          )}
                         </IconButton>
 
-                        <IconButton color='error' onClick={() => handleReject(leave.id)}>
-                          <X size={18} />
+                        <IconButton
+                          color='error'
+                          onClick={() => handleReject(leave.id)}
+                          disabled={isLoadingAction('reject', leave.id)}
+                        >
+                          {isLoadingAction('reject', leave.id) ? (
+                            <CircularProgress size={18} />
+                          ) : (
+                            <X size={18} />
+                          )}
                         </IconButton>
                       </>
                     )}
@@ -354,7 +434,11 @@ export default function LeaveRequestPage() {
                   </TableCell>
 
                   <TableCell align='center'>
-                    <IconButton size='small' onClick={e => handleMenuOpen(e, leave)}>
+                    <IconButton
+                      size='small'
+                      onClick={e => handleMenuOpen(e, leave)}
+                      disabled={isLoadingAction('delete', leave.id)}
+                    >
                       <MoreVertical size={18} />
                     </IconButton>
                   </TableCell>
@@ -376,6 +460,7 @@ export default function LeaveRequestPage() {
           }}
         />
       </TableContainer>
+
       {/* Action Menu */}
       <Menu anchorEl={anchorEl} open={Boolean(anchorEl)} onClose={handleCloseMenu}>
         <MenuItem
@@ -388,70 +473,24 @@ export default function LeaveRequestPage() {
           <Trash2 size={16} style={{ marginRight: 8 }} /> Delete
         </MenuItem>
       </Menu>
-      {/* <Dialog open={editOpen} onClose={() => setEditOpen(false)} maxWidth='sm' fullWidth>
-        <DialogTitle>Edit Leave Request</DialogTitle>
 
-        <DialogContent>
-          <TextField
-            fullWidth
-            label='Start Date'
-            type='date'
-            value={editData.startDate}
-            onChange={e => setEditData({ ...editData, startDate: e.target.value })}
-            margin='normal'
-            InputLabelProps={{ shrink: true }}
-          />
-
-          <TextField
-            fullWidth
-            label='Number of Days'
-            type='number'
-            value={editData.numberOfDays}
-            onChange={e =>
-              setEditData({
-                ...editData,
-                numberOfDays: Math.max(1, Number(e.target.value))
-              })
-            }
-            margin='normal'
-            inputProps={{ min: 1 }}
-          />
-
-          <TextField
-            select
-            fullWidth
-            label='Request Status'
-            value={editData.requestStatus}
-            onChange={e =>
-              setEditData({
-                ...editData,
-                requestStatus: Number(e.target.value)
-              })
-            }
-            margin='normal'
-          >
-            <MenuItem value={0}>Pending</MenuItem>
-            <MenuItem value={1}>Approved</MenuItem>
-            <MenuItem value={2}>Rejected</MenuItem>
-          </TextField>
-        </DialogContent>
-
-        <DialogActions>
-          <Button onClick={() => setEditOpen(false)}>Cancel</Button>
-          <Button variant='contained' onClick={handleUpdate}>
-            Update
-          </Button>
-        </DialogActions>
-      </Dialog> */}
+      {/* Delete Dialog */}
       <Dialog open={deleteOpen} onClose={() => setDeleteOpen(false)}>
-        <DialogTitle>Delete Leave</DialogTitle>
-
-        <DialogContent>Are you sure you want to delete this leave request?</DialogContent>
-
+        <DialogTitle>Delete Leave Request</DialogTitle>
+        <DialogContent>
+          Are you sure you want to delete this leave request?
+        </DialogContent>
         <DialogActions>
-          <Button onClick={() => setDeleteOpen(false)}>Cancel</Button>
-          <Button color='error' variant='contained' onClick={handleDelete}>
-            Delete
+          <Button onClick={() => setDeleteOpen(false)} disabled={actionLoading.type === 'delete'}>
+            Cancel
+          </Button>
+          <Button
+            color='error'
+            variant='contained'
+            onClick={handleDelete}
+            disabled={actionLoading.type === 'delete'}
+          >
+            {actionLoading.type === 'delete' ? <CircularProgress size={20} /> : 'Delete'}
           </Button>
         </DialogActions>
       </Dialog>

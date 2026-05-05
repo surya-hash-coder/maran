@@ -33,7 +33,9 @@ export const GET = withLogger(async (request: NextRequest) => {
         employeeId: emp.id,
         employeeName: emp.name,
         checkinTime: record?.checkInTime ?? null,
-        checkoutTime: record?.checkOutTime ?? null
+        checkoutTime: record?.checkOutTime ?? null,
+        checkinPhoto: record?.checkInPhoto ?? null,
+        checkoutPhoto: record?.checkOutPhoto ?? null
       }
     })
 

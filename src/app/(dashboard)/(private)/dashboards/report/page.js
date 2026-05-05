@@ -10,6 +10,7 @@ import {
   TrendingDown,
   TrendingUp,
   Users,
+  Calendar,
   AlertCircle
 } from 'lucide-react'
 import CategoryDetailsModal from '@/components/categorymodal'
@@ -331,8 +332,8 @@ export default function RevenueReportPage() {
               {safeValue(reportData?.bookings?.summary?.advanceBookings, 0)}
             </p>
           </div>
-          <div className='p-3 rounded-full bg-blue-50 dark:bg-blue-900/30'>
-            <Users className='w-6 h-6 text-blue-600 dark:text-blue-400' />
+          <div className='p-3 rounded-full bg-yellow-50 dark:bg-yellow-900/30'>
+            <Calendar className='w-6 h-6 text-yellow-600 dark:text-yellow-400' />
           </div>
         </div>
       </div>
