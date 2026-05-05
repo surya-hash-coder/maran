@@ -50,9 +50,7 @@ export const GET = withLogger(async (request: NextRequest) => {
           }
         }
       },
-      orderBy: {
-        date: 'asc'
-      }
+      orderBy: [{ bookingId: 'asc' }]
     })
 
     // ✅ Method mapping + clean response

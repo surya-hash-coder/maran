@@ -10,6 +10,7 @@ import {
   TrendingDown,
   TrendingUp,
   Users,
+  Calendar,
   AlertCircle
 } from 'lucide-react'
 import CategoryDetailsModal from '@/components/categorymodal'
@@ -313,11 +314,26 @@ export default function RevenueReportPage() {
           <div>
             <p className='text-gray-500 dark:text-gray-300 text-sm font-medium'>Total Bookings</p>
             <p className='text-2xl font-bold text-gray-800 dark:text-white mt-1'>
-              {safeValue(reportData?.bookings?.summary?.totalBookings, 0)}
+              {safeValue(reportData?.bookings?.summary?.adjustedBookings, 0)}
             </p>
           </div>
           <div className='p-3 rounded-full bg-blue-50 dark:bg-blue-900/30'>
             <Users className='w-6 h-6 text-blue-600 dark:text-blue-400' />
+          </div>
+        </div>
+      </div>
+
+      {/*Future bookings */}
+      <div className='bg-white dark:bg-gray-800 rounded-xl p-6 shadow-lg hover:shadow-xl transition-shadow border border-gray-100 dark:border-gray-700'>
+        <div className='flex items-center justify-between'>
+          <div>
+            <p className='text-gray-500 dark:text-gray-300 text-sm font-medium'>Future Bookings</p>
+            <p className='text-2xl font-bold text-gray-800 dark:text-white mt-1'>
+              {safeValue(reportData?.bookings?.summary?.advanceBookings, 0)}
+            </p>
+          </div>
+          <div className='p-3 rounded-full bg-yellow-50 dark:bg-yellow-900/30'>
+            <Calendar className='w-6 h-6 text-yellow-600 dark:text-yellow-400' />
           </div>
         </div>
       </div>
@@ -398,7 +414,16 @@ export default function RevenueReportPage() {
           <h3 className='text-lg font-semibold mb-4'>Booking Summary</h3>
           <div className='grid grid-cols-1 md:grid-cols-3 gap-4'>
             {[
-              { label: 'Total Bookings', value: safeValue(summary.totalBookings, 0), color: 'blue-600' },
+              {
+                label: 'Total Bookings',
+                value: safeValue(reportData?.bookings?.summary?.adjustedBookings, 0),
+                color: 'blue-600'
+              },
+              {
+                label: 'Future Booking',
+                value: safeValue(reportData?.bookings?.summary?.advanceBookings, 0),
+                color: 'blue-600'
+              },
               { label: 'Total Paid', value: formatAmount(summary.totalPaidAmount), color: 'green-600' },
               { label: 'Total Due', value: formatAmount(summary.totalDueAmount), color: 'orange-600' }
             ].map((item, i) => (

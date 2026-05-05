@@ -26,7 +26,10 @@ export const GET = withLogger(async (request: NextRequest) => {
       bookedById
     )
 
-    const whereClause: any = {}
+    const whereClause: any = {
+      bookingstatus: { not: 3 },
+      status: true
+    }
 
     if (startDate && endDate) {
       whereClause.date = {
@@ -104,54 +107,72 @@ export const GET = withLogger(async (request: NextRequest) => {
         }))
       }
     })
+    const totalBookings = bookings.length
 
-    const summary = {
-      totalBookings: bookings.length,
-      totalRevenue: 0,
-      totalPaidAmount: 0,
-      totalDueAmount: 0,
-      totalRooms: 0,
-      averageBookingValue: 0,
-      totalAdvancePayments: 0,
-      paymentMethods: {
-        cash: 0,
-        card: 0,
-        online: 0
-      }
+    const advanceBookings = bookings.filter(b => b.type === false).length
+    const adjustedBookings = totalBookings - advanceBookings
+
+    let totalPaidAmount = 0
+    let totalRevenue = 0
+    let totalDueAmount = 0
+    let totalRooms = 0
+
+    const paymentMethods = {
+      cash: 0,
+      card: 0,
+      online: 0
     }
 
+    let totalAdvancePayments = 0
     for (const booking of bookings) {
       const paidAmount = booking.payments.reduce((sum, p) => sum + Number(p.amount), 0)
       const totalAmount = booking.bill?.totalAmount ? Number(booking.bill.totalAmount) : null
-      summary.totalRooms += booking.rooms
-      summary.totalPaidAmount += paidAmount
-      summary.totalRevenue += paidAmount
+      totalPaidAmount += paidAmount
+      totalRevenue += paidAmount
+
+      totalRooms += booking.bookedRooms.length
 
       if (totalAmount !== null) {
-        summary.totalDueAmount += Math.max(totalAmount - paidAmount, 0)
+        totalDueAmount += Math.max(totalAmount - paidAmount, 0)
       }
 
       booking.payments.forEach(payment => {
+        const amount = Number(payment.amount)
+        if (payment.isadvance) {
+          totalAdvancePayments += amount
+        }
         switch (payment.method) {
           case 0:
-            summary.paymentMethods.cash += Number(payment.amount)
+            paymentMethods.cash += amount
             break
           case 1:
-            summary.paymentMethods.card += Number(payment.amount)
+            paymentMethods.card += amount
             break
           case 2:
-            summary.paymentMethods.online += Number(payment.amount)
+            paymentMethods.online += amount
             break
         }
       })
     }
 
-    summary.totalAdvancePayments = bookings.reduce(
-      (sum, booking) => sum + booking.payments.filter(p => p.isadvance).reduce((s, p) => s + Number(p.amount), 0),
-      0
-    )
-    summary.averageBookingValue = bookings.length > 0 ? summary.totalRevenue / bookings.length : 0
+    const summary = {
+      // ✅ BOOKING LEVEL (NEW)
+      totalBookings,
+      advanceBookings,
+      adjustedBookings,
 
+      // ✅ PAYMENT LEVEL
+      totalRevenue,
+      totalPaidAmount,
+      totalDueAmount,
+      totalAdvancePayments,
+
+      // ✅ EXTRA
+      totalRooms,
+      averageBookingValue: totalBookings > 0 ? totalRevenue / totalBookings : 0,
+
+      paymentMethods
+    }
     return NextResponse.json({
       bookings: result,
       summary,
