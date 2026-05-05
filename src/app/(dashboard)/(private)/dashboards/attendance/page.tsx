@@ -154,7 +154,7 @@ function getStatusDisplay(status: string, day: number) {
         bg: 'bg-red-50',
         border: 'border-red-200',
         tooltip: `Day ${day} — Absent`,
-        clickable: false
+        clickable: true
       }
     default:
       return {
@@ -345,6 +345,26 @@ const Attendance = () => {
     status: 'none'
   })
 
+  const [absentModal, setAbsentModal] = useState<{
+    open: boolean
+    employeeId: number | null
+    employeeName: string
+    day: number
+    month: string
+    year: string
+  }>({
+    open: false,
+    employeeId: null,
+    employeeName: '',
+    day: 0,
+    month: '',
+    year: ''
+  })
+
+  const [manualCheckIn, setManualCheckIn] = useState('')
+  const [manualCheckOut, setManualCheckOut] = useState('')
+  const [manualLoading, setManualLoading] = useState(false)
+
   const currentYear = new Date().getFullYear()
   const years = Array.from({ length: currentYear - 2024 }, (_, i) => 2025 + i)
 
@@ -474,23 +494,37 @@ const Attendance = () => {
 
   // ── Open day detail modal ─────────────────────────────────────────────────
 
-  const openDayModal = (employee: AttendanceReport, day: number) => {
+  const handleDayClick = (employee: AttendanceReport, day: number) => {
     const key = day.toString()
     const status = (employee.dailyStatus[key] ?? 'none') as DayModalState['status']
     const detail = employee.dailyDetails?.[key] ?? null
 
-    // Only open for present / half-day
-    if (status !== 'present' && status !== 'half-day') return
+    if (status === 'present' || status === 'half-day') {
+      setDayModal({
+        open: true,
+        employeeName: employee.employeeName,
+        day,
+        month: selectedMonth,
+        year: selectedYear,
+        detail,
+        status
+      })
+      return
+    }
 
-    setDayModal({
-      open: true,
-      employeeName: employee.employeeName,
-      day,
-      month: selectedMonth,
-      year: selectedYear,
-      detail,
-      status
-    })
+    // Only admin can add manual entry
+    if (status === 'absent') {
+      setAbsentModal({
+        open: true,
+        employeeId: employee.employeeId,
+        employeeName: employee.employeeName,
+        day,
+        month: selectedMonth,
+        year: selectedYear
+      })
+      setManualCheckIn('')
+      setManualCheckOut('')
+    }
   }
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -798,7 +832,7 @@ const Attendance = () => {
                             style={{ minWidth: 40 }}
                           >
                             <button
-                              onClick={() => openDayModal(emp, day)}
+                              onClick={() => handleDayClick(emp, day)}
                               disabled={!display.clickable}
                               title={display.tooltip}
                               className={`
@@ -1048,6 +1082,97 @@ const Attendance = () => {
                   <p className='text-xs text-gray-400'>{candidateIndex === 0 ? 'Check-in' : 'Check-out'} photo</p>
                 </div>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Add checkin and checkout time modal (today's table) */}
+      {absentModal.open && (
+        <div
+          className='fixed inset-0 z-50 flex items-center justify-center p-4'
+          onClick={() => setAbsentModal(s => ({ ...s, open: false }))}
+        >
+          <div className='absolute inset-0 bg-black/50 backdrop-blur-sm' />
+
+          <div className='relative bg-white rounded-2xl shadow-2xl w-full max-w-md' onClick={e => e.stopPropagation()}>
+            <div className='px-5 py-4 border-b flex justify-between items-center'>
+              <h3 className='text-sm font-semibold'>Manual Attendance — {absentModal.employeeName}</h3>
+              <button onClick={() => setAbsentModal(s => ({ ...s, open: false }))}>
+                <X className='w-4 h-4' />
+              </button>
+            </div>
+
+            <div className='p-5 space-y-4'>
+              <div>
+                <label className='text-xs text-gray-500'>Check-in Time</label>
+                <input
+                  type='time'
+                  value={manualCheckIn}
+                  onChange={e => setManualCheckIn(e.target.value)}
+                  className='w-full border rounded-lg px-3 py-2 text-sm'
+                />
+              </div>
+
+              <div>
+                <label className='text-xs text-gray-500'>Check-out Time</label>
+                <input
+                  type='time'
+                  value={manualCheckOut}
+                  onChange={e => setManualCheckOut(e.target.value)}
+                  className='w-full border rounded-lg px-3 py-2 text-sm'
+                />
+              </div>
+
+              <div className='flex gap-2 pt-2'>
+                <button
+                  onClick={async () => {
+                    if (!manualCheckIn || !manualCheckOut) {
+                      toast.error('Both times are required')
+                      return
+                    }
+
+                    setManualLoading(true)
+                    try {
+                      const date = `${absentModal.year}-${absentModal.month}-${String(absentModal.day).padStart(2, '0')}`
+
+                      const res = await fetch('/api/attendance/manual', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          employeeId: absentModal.employeeId,
+                          date,
+                          checkInTime: manualCheckIn,
+                          checkOutTime: manualCheckOut
+                        })
+                      })
+
+                      const data = await res.json()
+                      if (!res.ok) throw new Error(data.error || 'Failed')
+
+                      toast.success('Attendance added')
+                      setAbsentModal(s => ({ ...s, open: false }))
+
+                      fetchReport()
+                      fetchAttendanceData()
+                    } catch (err: any) {
+                      toast.error(err.message)
+                    } finally {
+                      setManualLoading(false)
+                    }
+                  }}
+                  className='flex-1 bg-blue-600 text-white rounded-lg py-2 text-sm'
+                >
+                  {manualLoading ? 'Saving...' : 'Save'}
+                </button>
+
+                <button
+                  onClick={() => setAbsentModal(s => ({ ...s, open: false }))}
+                  className='flex-1 bg-gray-100 rounded-lg py-2 text-sm'
+                >
+                  Cancel
+                </button>
+              </div>
             </div>
           </div>
         </div>
