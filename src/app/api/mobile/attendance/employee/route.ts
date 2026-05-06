@@ -3,6 +3,9 @@ import { prisma } from '@/libs/prisma'
 import { employeeAuthMiddleware } from '@/libs/employeauth'
 import { withLogger } from '@/libs/withlogger'
 
+const BASE_URL = process.env.NEXT_PUBLIC_IMAGE_URL
+const HALF_DAY_PRESENT_HOURS: any = process.env.HALF_DAY_PRESENT_HOURS || 4.5
+
 export const GET = withLogger(async (request: NextRequest) => {
   try {
     const auth = await employeeAuthMiddleware(request)
@@ -44,7 +47,9 @@ export const GET = withLogger(async (request: NextRequest) => {
           select: {
             date: true,
             checkInTime: true,
-            checkOutTime: true
+            checkOutTime: true,
+            checkInPhoto: true,
+            checkOutPhoto: true
           }
         }
       }
@@ -59,6 +64,7 @@ export const GET = withLogger(async (request: NextRequest) => {
     const daysInMonth = new Date(yearNum, monthNum, 0).getDate()
 
     const dailyStatus: Record<string, string> = {}
+    const dailyDetails: Record<string, any> = {}
 
     const attendanceMap = new Map()
 
@@ -82,11 +88,13 @@ export const GET = withLogger(async (request: NextRequest) => {
       // ✅ future date → no color
       if (isFutureDate || isToday || isBeforeJoin) {
         dailyStatus[day] = 'none'
+        dailyDetails[day] = null
         continue
       }
 
       if (!attendance) {
         dailyStatus[day] = 'absent'
+        dailyDetails[day] = null
         continue
       }
 
@@ -102,9 +110,16 @@ export const GET = withLogger(async (request: NextRequest) => {
         workingHours = (checkOut.getTime() - checkIn.getTime()) / (1000 * 60 * 60)
       }
 
+      dailyDetails[day] = {
+        checkInTime: attendance.checkInTime ? attendance.checkInTime.toISOString() : null,
+        checkOutTime: attendance.checkOutTime ? attendance.checkOutTime.toISOString() : null,
+        checkInPhoto: attendance.checkInPhoto ? `${BASE_URL}/${attendance.checkInPhoto}` : null,
+        checkOutPhoto: attendance.checkOutPhoto ? `${BASE_URL}/${attendance.checkOutPhoto}` : null
+      }
+
       if (hasCheckIn && !hasCheckOut) {
         dailyStatus[day] = 'present'
-      } else if (workingHours >= 4) {
+      } else if (workingHours >= HALF_DAY_PRESENT_HOURS) {
         dailyStatus[day] = 'present'
       } else if (workingHours > 0) {
         dailyStatus[day] = 'half-day'
@@ -129,7 +144,8 @@ export const GET = withLogger(async (request: NextRequest) => {
       present,
       absent,
       half,
-      dailyStatus
+      dailyStatus,
+      dailyDetails
     })
   } catch (error) {
     console.error(error)

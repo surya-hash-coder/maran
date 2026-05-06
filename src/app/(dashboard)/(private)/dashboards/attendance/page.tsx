@@ -43,6 +43,9 @@ interface AttendanceReport {
   attendanceRate: number | string
   dailyStatus: { [day: string]: 'present' | 'absent' | 'half-day' | 'none' }
   dailyDetails: { [day: string]: DayDetail } // ← NEW: keyed by day number string
+  monthlySalary: number
+  deduction: number
+  payableSalary: number
 }
 
 type AttendanceRecord = {
@@ -746,13 +749,13 @@ const Attendance = () => {
               <thead className='bg-gray-50 sticky top-0 z-10'>
                 <tr className='border-b border-gray-200'>
                   <th
-                    className='px-4 py-3 text-left font-semibold text-gray-600 border-r border-gray-200 sticky left-0 bg-gray-50 z-20 text-xs uppercase tracking-wider'
+                    className='px-4 py-3 text-left font-semibold text-gray-600 border-r border-gray-200 left-0 bg-gray-50 z-20 text-xs uppercase tracking-wider'
                     style={{ minWidth: 52 }}
                   >
                     #
                   </th>
                   <th
-                    className='px-4 py-3 text-left font-semibold text-gray-600 border-r border-gray-200 sticky left-[52px] bg-gray-50 z-20 text-xs uppercase tracking-wider'
+                    className='px-4 py-3 text-left font-semibold text-gray-600 border-r border-gray-200 left-[52px] bg-gray-50 z-20 text-xs uppercase tracking-wider'
                     style={{ minWidth: 160 }}
                   >
                     Employee
@@ -777,7 +780,10 @@ const Attendance = () => {
                     { label: 'Absent', w: 72 },
                     { label: 'Half', w: 60 },
                     { label: 'Hours', w: 80 },
-                    { label: 'Rate', w: 80 }
+                    { label: 'Rate', w: 80 },
+                    { label: 'Salary', w: 110 },
+                    { label: 'Deduction', w: 110 },
+                    { label: 'Payable', w: 120 }
                   ].map(({ label, w }) => (
                     <th
                       key={label}
@@ -802,13 +808,13 @@ const Attendance = () => {
                       className={`border-b border-gray-100 ${even ? 'bg-white' : 'bg-gray-50/40'} hover:bg-blue-50/40 transition-colors`}
                     >
                       <td
-                        className='px-4 py-2.5 text-gray-400 text-xs border-r border-gray-100 sticky left-0 bg-inherit font-medium'
+                        className='px-4 py-2.5 text-gray-400 text-xs border-r border-gray-100 left-0 bg-inherit font-medium'
                         style={{ minWidth: 52 }}
                       >
                         {idx + 1}
                       </td>
                       <td
-                        className='px-4 py-2.5 font-medium text-gray-900 border-r border-gray-100 sticky left-[52px] bg-inherit text-sm'
+                        className='px-4 py-2.5 font-medium text-gray-900 border-r border-gray-100 left-[52px] bg-inherit text-sm'
                         style={{ minWidth: 160 }}
                       >
                         {emp.employeeName}
@@ -876,6 +882,17 @@ const Attendance = () => {
                           {rate}%
                         </span>
                       </td>
+                      <td className='px-3 py-2.5 text-center text-sm text-gray-700 border-r border-gray-100'>
+                        ₹{formatNumber(emp.monthlySalary, 2)}
+                      </td>
+
+                      <td className='px-3 py-2.5 text-center text-sm text-red-600 border-r border-gray-100'>
+                        ₹{formatNumber(emp.deduction, 2)}
+                      </td>
+
+                      <td className='px-3 py-2.5 text-center text-sm font-semibold text-gray-900'>
+                        ₹{formatNumber(emp.payableSalary, 2)}
+                      </td>
                     </tr>
                   )
                 })}
@@ -886,7 +903,7 @@ const Attendance = () => {
                 <tr>
                   <td
                     colSpan={3}
-                    className='px-4 py-2.5 text-xs font-bold text-gray-600 border-r border-gray-300 sticky left-0 bg-gray-100 uppercase tracking-wider'
+                    className='px-4 py-2.5 text-xs font-bold text-gray-600 border-r border-gray-300 left-0 bg-gray-100 uppercase tracking-wider'
                   >
                     Summary
                   </td>
@@ -921,6 +938,29 @@ const Attendance = () => {
                       1
                     )}
                     %
+                  </td>
+                  <td className='px-3 py-2.5 text-center text-sm font-bold text-gray-700 border-r border-gray-200'>
+                    ₹
+                    {formatNumber(
+                      reportData.reduce((s, e) => s + (e.monthlySalary || 0), 0),
+                      2
+                    )}
+                  </td>
+
+                  <td className='px-3 py-2.5 text-center text-sm font-bold text-red-600 border-r border-gray-200'>
+                    ₹
+                    {formatNumber(
+                      reportData.reduce((s, e) => s + (e.deduction || 0), 0),
+                      2
+                    )}
+                  </td>
+
+                  <td className='px-3 py-2.5 text-center text-sm font-bold text-gray-900'>
+                    ₹
+                    {formatNumber(
+                      reportData.reduce((s, e) => s + (e.payableSalary || 0), 0),
+                      2
+                    )}
                   </td>
                 </tr>
               </tfoot>

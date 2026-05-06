@@ -228,6 +228,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/libs/prisma'
 
+const PAID_LEAVES = 2
+const HALF_DAY_PRESENT_HOURS: any = process.env.HALF_DAY_PRESENT_HOURS || 4.5
+
 export async function GET(request: NextRequest) {
   try {
     const searchParams = request.nextUrl.searchParams
@@ -266,6 +269,7 @@ export async function GET(request: NextRequest) {
         id: true,
         name: true,
         phone: true,
+        monthlySalary: true,
         createdAt: true,
         attendances: {
           where: {
@@ -352,7 +356,7 @@ export async function GET(request: NextRequest) {
           if (hasCheckIn && !hasCheckOut) {
             presentEmployees.push(employee.name)
           } else if (hasCheckIn && hasCheckOut) {
-            if (workingHours >= 4) {
+            if (workingHours >= HALF_DAY_PRESENT_HOURS) {
               presentEmployees.push(employee.name)
             } else {
               presentEmployees.push(employee.name) // half-day treated as present
@@ -476,6 +480,15 @@ export async function GET(request: NextRequest) {
 
       const totalWorkingDays = isCurrentMonth ? currentUTCDay - joiningDay + 1 : daysInMonth - joiningDay + 1
       const attendanceRate = totalWorkingDays > 0 ? ((presentDays + halfDays * 0.5) / totalWorkingDays) * 100 : 0
+      const effectiveLeaves = daysInMonth - presentDays - halfDays
+      const unpaidLeaves = Math.max(0, effectiveLeaves - PAID_LEAVES)
+      const monthlySalary = employee.monthlySalary || 0
+      const applicableDays = totalWorkingDays
+      const perDaySalary = monthlySalary / daysInMonth
+      const deduction = unpaidLeaves * perDaySalary
+      const payableSalary = monthlySalary - deduction
+      const deductionFinal = parseFloat(deduction.toFixed(2))
+      const payableFinal = parseFloat(payableSalary.toFixed(2))
 
       return {
         employeeId: employee.id,
@@ -486,6 +499,9 @@ export async function GET(request: NextRequest) {
         halfDays,
         totalWorkingHours: totalWorkingHours.toFixed(2),
         attendanceRate: attendanceRate.toFixed(2),
+        monthlySalary,
+        deduction: deductionFinal,
+        payableSalary: payableFinal,
         dailyStatus,
         dailyDetails
       }

@@ -9,14 +9,15 @@ export async function GET(request: NextRequest) {
     const page = parseInt(searchParams.get('page') || '1')
     const limit = parseInt(searchParams.get('limit') || '10')
 
-    const today = new Date()
+    const now = new Date()
+    const todayStartUTC = new Date(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
 
     // AUTO REJECT EXPIRED PENDING LEAVES
     await prisma.request_leave.updateMany({
       where: {
         requestStatus: 0,
         startDate: {
-          lt: today
+          lt: todayStartUTC
         }
       },
       data: {

@@ -3,6 +3,13 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/libs/prisma'
 import { withLogger } from '@/libs/withlogger'
 
+const IST_OFFSET = 5.5 * 60 * 60 * 1000
+
+function istToUtc(year: number, month: number, day: number) {
+  const utc = Date.UTC(year, month - 1, day, 0, 0, 0, 0)
+  return new Date(utc - IST_OFFSET)
+}
+
 export const GET = withLogger(async (request: NextRequest) => {
   try {
     const searchParams = request.nextUrl.searchParams
@@ -25,8 +32,8 @@ export const GET = withLogger(async (request: NextRequest) => {
     }
 
     // ✅ Correct UTC-safe date range
-    const startDate = new Date(Date.UTC(yearNum, monthNum - 1, 1))
-    const endDate = new Date(Date.UTC(yearNum, monthNum, 1))
+    const startDate = istToUtc(yearNum, monthNum, 1)
+    const endDate = istToUtc(monthNum === 12 ? yearNum + 1 : yearNum, monthNum === 12 ? 1 : monthNum + 1, 1)
 
     // ✅ Fetch ONLY from payment table
     const payments = await prisma.payment.findMany({

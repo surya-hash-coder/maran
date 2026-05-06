@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/libs/prisma'
 import ExcelJS from 'exceljs'
 
+const HALF_DAY_PRESENT_HOURS: any = process.env.HALF_DAY_PRESENT_HOURS || 4.5
+
 export async function GET(request: NextRequest) {
   try {
     const searchParams = request.nextUrl.searchParams
@@ -116,7 +118,7 @@ export async function GET(request: NextRequest) {
 
         // Determine status
         let status = 'A' // Absent by default
-        if (workingHours >= 4) {
+        if (workingHours >= HALF_DAY_PRESENT_HOURS) {
           status = 'P' // Present
         } else if (workingHours > 0) {
           status = 'H' // Half Day
