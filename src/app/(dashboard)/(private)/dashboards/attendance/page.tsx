@@ -1136,39 +1136,122 @@ const Attendance = () => {
           <div className='absolute inset-0 bg-black/50 backdrop-blur-sm' />
 
           <div className='relative bg-white rounded-2xl shadow-2xl w-full max-w-md' onClick={e => e.stopPropagation()}>
-            <div className='px-5 py-4 border-b flex justify-between items-center'>
-              <h3 className='text-sm font-semibold'>Manual Attendance — {absentModal.employeeName}</h3>
-              <button onClick={() => setAbsentModal(s => ({ ...s, open: false }))}>
+            <div className='px-5 py-4 border-b border-gray-100 flex justify-between items-center bg-gradient-to-r from-blue-50 to-white rounded-t-2xl'>
+              <div>
+                <h3 className='text-base font-semibold text-gray-900'>Add Manual Attendance</h3>
+                <p className='text-xs text-gray-500 mt-0.5'>Add check-in/out details for absent days</p>
+              </div>
+              <button
+                onClick={() => setAbsentModal(s => ({ ...s, open: false }))}
+                className='p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition'
+              >
                 <X className='w-4 h-4' />
               </button>
             </div>
 
-            <div className='p-5 space-y-4'>
-              <div>
-                <label className='text-xs text-gray-500'>Check-in Time</label>
-                <input
-                  type='time'
-                  value={manualCheckIn}
-                  onChange={e => setManualCheckIn(e.target.value)}
-                  className='w-full border rounded-lg px-3 py-2 text-sm'
-                />
+            <div className='p-5 space-y-5'>
+              {/* Employee Info Card */}
+              <div className='bg-gray-50 rounded-xl p-4 border border-gray-100'>
+                <div className='flex items-center gap-3 mb-3'>
+                  <div className='w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center'>
+                    <span className='text-blue-600 font-semibold text-lg'>
+                      {absentModal.employeeName?.charAt(0).toUpperCase()}
+                    </span>
+                  </div>
+                  <div>
+                    <p className='font-semibold text-gray-900'>{absentModal.employeeName}</p>
+                    <p className='text-xs text-gray-500'>
+                      Date: {formatDate(absentModal.day, absentModal.month, absentModal.year)}
+                    </p>
+                  </div>
+                </div>
+                <div className='flex gap-3 text-xs'>
+                  <span className='px-2 py-1 bg-red-100 text-red-600 rounded-full'>Status: Absent</span>
+                  <span className='px-2 py-1 bg-amber-100 text-amber-600 rounded-full'>Manual Entry</span>
+                </div>
               </div>
 
-              <div>
-                <label className='text-xs text-gray-500'>Check-out Time</label>
-                <input
-                  type='time'
-                  value={manualCheckOut}
-                  onChange={e => setManualCheckOut(e.target.value)}
-                  className='w-full border rounded-lg px-3 py-2 text-sm'
-                />
+              {/* Time Selection */}
+              <div className='space-y-3'>
+                <label className='text-xs font-semibold text-gray-600 uppercase tracking-wider'>Time Details</label>
+
+                {/* Check-in Time */}
+                <div className='relative'>
+                  <div className='absolute left-3 top-1/2 -translate-y-1/2 text-emerald-500'>
+                    <LogIn className='w-4 h-4' />
+                  </div>
+                  <input
+                    type='time'
+                    value={manualCheckIn}
+                    onChange={e => setManualCheckIn(e.target.value)}
+                    className='w-full border border-gray-200 rounded-lg pl-10 pr-3 py-2.5 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none'
+                    placeholder='Select check-in time'
+                  />
+                  <p className='text-xs text-gray-400 mt-1 ml-1'>Select check-in time in IST</p>
+                </div>
+
+                {/* Check-out Time */}
+                <div className='relative'>
+                  <div className='absolute left-3 top-1/2 -translate-y-1/2 text-orange-500'>
+                    <LogOut className='w-4 h-4' />
+                  </div>
+                  <input
+                    type='time'
+                    value={manualCheckOut}
+                    onChange={e => setManualCheckOut(e.target.value)}
+                    className='w-full border border-gray-200 rounded-lg pl-10 pr-3 py-2.5 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none'
+                    placeholder='Select check-out time'
+                  />
+                  <p className='text-xs text-gray-400 mt-1 ml-1'>Select check-out time in IST</p>
+                </div>
+
+                {/* Duration Preview */}
+                {manualCheckIn && manualCheckOut && (
+                  <div className='bg-blue-50 rounded-lg p-3 border border-blue-100'>
+                    <div className='flex items-center gap-2 text-blue-700'>
+                      <Timer className='w-4 h-4' />
+                      <span className='text-xs font-semibold'>Working Duration Preview</span>
+                    </div>
+                    <p className='text-sm font-medium text-blue-800 mt-1'>
+                      {(() => {
+                        const [inHour, inMin] = manualCheckIn.split(':').map(Number)
+                        const [outHour, outMin] = manualCheckOut.split(':').map(Number)
+                        let hours = outHour - inHour
+                        let mins = outMin - inMin
+                        if (mins < 0) {
+                          hours -= 1
+                          mins += 60
+                        }
+                        if (hours < 0) hours += 24
+                        return `${hours}h ${mins}m`
+                      })()}
+                    </p>
+                  </div>
+                )}
               </div>
 
-              <div className='flex gap-2 pt-2'>
+              {/* Note */}
+              <div className='bg-amber-50 rounded-lg p-3 border border-amber-100'>
+                <p className='text-xs text-amber-700'>
+                  ⚠️ This will add a manual attendance record. The employee will be marked as present for this day.
+                </p>
+              </div>
+
+              {/* Action Buttons */}
+              <div className='flex gap-3 pt-2'>
                 <button
                   onClick={async () => {
                     if (!manualCheckIn || !manualCheckOut) {
-                      toast.error('Both times are required')
+                      toast.error('Please select both check-in and check-out times')
+                      return
+                    }
+
+                    // Validate time logic
+                    const [inHour, inMin] = manualCheckIn.split(':').map(Number)
+                    const [outHour, outMin] = manualCheckOut.split(':').map(Number)
+
+                    if (outHour < inHour || (outHour === inHour && outMin <= inMin)) {
+                      toast.error('Check-out time must be after check-in time')
                       return
                     }
 
@@ -1190,25 +1273,40 @@ const Attendance = () => {
                       const data = await res.json()
                       if (!res.ok) throw new Error(data.error || 'Failed')
 
-                      toast.success('Attendance added')
+                      toast.success(`Attendance added for ${absentModal.employeeName}`)
                       setAbsentModal(s => ({ ...s, open: false }))
+                      setManualCheckIn('')
+                      setManualCheckOut('')
 
+                      // Refresh data
                       fetchReport()
                       fetchAttendanceData()
                     } catch (err: any) {
-                      toast.error(err.message)
+                      toast.error(err.message || 'Failed to add attendance')
                     } finally {
                       setManualLoading(false)
                     }
                   }}
-                  className='flex-1 bg-blue-600 text-white rounded-lg py-2 text-sm'
+                  disabled={manualLoading || !manualCheckIn || !manualCheckOut}
+                  className='flex-1 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white rounded-lg py-2.5 text-sm font-medium transition'
                 >
-                  {manualLoading ? 'Saving...' : 'Save'}
+                  {manualLoading ? (
+                    <div className='flex items-center justify-center gap-2'>
+                      <Loader2 className='w-4 h-4 animate-spin' />
+                      Saving...
+                    </div>
+                  ) : (
+                    'Save Attendance'
+                  )}
                 </button>
 
                 <button
-                  onClick={() => setAbsentModal(s => ({ ...s, open: false }))}
-                  className='flex-1 bg-gray-100 rounded-lg py-2 text-sm'
+                  onClick={() => {
+                    setAbsentModal(s => ({ ...s, open: false }))
+                    setManualCheckIn('')
+                    setManualCheckOut('')
+                  }}
+                  className='flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg py-2.5 text-sm font-medium transition'
                 >
                   Cancel
                 </button>
