@@ -172,3 +172,59 @@ export const PUT = withLogger(async (request: NextRequest) => {
     throw error
   }
 })
+
+export const PATCH = withLogger(async (request: NextRequest) => {
+  try {
+    // Validate user ID
+    const searchParams = request.nextUrl.searchParams
+    const userId = searchParams.get('id')
+
+    if (!userId || userId === 'null' || userId === 'undefined') {
+      return NextResponse.json({ message: 'User ID is required' }, { status: 400 })
+    }
+
+    const id = parseInt(userId)
+
+    if (isNaN(id)) {
+      return NextResponse.json({ message: 'Invalid user ID format' }, { status: 400 })
+    }
+
+    // Verify admin token
+    const user = verifyToken(request)
+
+    if (user.role !== 'ADMIN') {
+      return NextResponse.json({ message: 'Unauthorized' }, { status: 403 })
+    }
+
+    // Check user exists
+    const existingUser = await prisma.user.findUnique({
+      where: { id }
+    })
+
+    if (!existingUser) {
+      return NextResponse.json({ message: 'User not found' }, { status: 404 })
+    }
+
+    // Soft delete user
+    const updatedUser = await prisma.user.update({
+      where: { id },
+      data: {
+        status: false
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        status: true
+      }
+    })
+
+    return NextResponse.json({
+      message: 'User status updated successfully',
+      user: updatedUser
+    })
+  } catch (error) {
+    console.error('Error updating user status:', error)
+    throw error
+  }
+})

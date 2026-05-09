@@ -34,6 +34,7 @@ export async function GET(request: NextRequest) {
         phone: true,
         attendances: {
           where: {
+            status: true,
             date: {
               gte: startDate,
               lte: endDate
@@ -110,7 +111,7 @@ export async function GET(request: NextRequest) {
 
         // Calculate working hours
         let workingHours = 0
-        if (!workingHours && attendance.checkOutTime) {
+        if (attendance.checkInTime && attendance.checkOutTime) {
           const checkIn = new Date(attendance.checkInTime)
           const checkOut = new Date(attendance.checkOutTime)
           workingHours = (checkOut.getTime() - checkIn.getTime()) / (1000 * 60 * 60)

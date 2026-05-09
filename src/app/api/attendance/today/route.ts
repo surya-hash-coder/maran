@@ -22,7 +22,8 @@ export const GET = withLogger(async (request: NextRequest) => {
         date: {
           gte: todayStart,
           lte: todayEnd
-        }
+        },
+        status: true
       }
     })
 

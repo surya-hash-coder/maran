@@ -35,19 +35,24 @@ export const GET = withLogger(async (request: NextRequest) => {
     const startDate = istToUtc(yearNum, monthNum, 1)
     const endDate = istToUtc(monthNum === 12 ? yearNum + 1 : yearNum, monthNum === 12 ? 1 : monthNum + 1, 1)
 
-    // ✅ Fetch ONLY from payment table
+    // ✅ Fetch ONLY valid non-zero payments
     const payments = await prisma.payment.findMany({
       where: {
         date: {
           gte: startDate,
           lt: endDate
         },
-        status: true
+        status: true,
+        amount: {
+          gt: 0
+        }
       },
       include: {
         booking: {
           select: {
+            id: true,
             bookingref: true,
+            bookingstatus: true,
             customer: {
               select: {
                 name: true,
@@ -57,28 +62,76 @@ export const GET = withLogger(async (request: NextRequest) => {
           }
         }
       },
-      orderBy: [{ bookingId: 'asc' }]
+      orderBy: [
+        {
+          bookingId: 'asc'
+        },
+        {
+          createdAt: 'asc'
+        }
+      ]
     })
 
-    // ✅ Method mapping + clean response
-    const formattedPayments = payments.map(p => ({
-      id: p.id,
-      bookingId: p.bookingId,
-      billId: p.billId,
-      bankAccountId: p.bankAccountId,
-      amount: p.amount,
-      date: p.date,
-      isadvance: p.isadvance,
-      note: p.note,
-      method: p.method,
-      methodText: p.method === 0 ? 'Cash' : p.method === 1 ? 'Card' : 'Online',
+    // ✅ Group by booking
+    const bookingPaymentsMap = new Map<number, typeof payments>()
 
-      booking: {
-        bookingref: p.booking?.bookingref || '',
-        customerName: p.booking?.customer?.name || '',
-        phoneNumber: p.booking?.customer.phoneNumber || ''
+    payments.forEach(payment => {
+      const bookingId = payment.bookingId
+
+      if (!bookingPaymentsMap.has(bookingId)) {
+        bookingPaymentsMap.set(bookingId, [])
       }
-    }))
+
+      bookingPaymentsMap.get(bookingId)!.push(payment)
+    })
+
+    // ✅ Format with paymentStage
+    const formattedPayments = payments.map(p => {
+      const bookingPayments = bookingPaymentsMap.get(p.bookingId) || []
+
+      const paymentIndex = bookingPayments.findIndex(bp => bp.id === p.id)
+
+      const isFirstPayment = paymentIndex === 0
+      const isLastPayment = paymentIndex === bookingPayments.length - 1
+
+      let paymentStage: 'ADVANCE' | 'CHECKIN' | 'CHECKOUT' = 'CHECKIN'
+
+      // Advance payment
+      if (p.isadvance && isFirstPayment) {
+        paymentStage = 'ADVANCE'
+      }
+
+      // Final payment
+      else if (isLastPayment && bookingPayments.length > 1 && p.booking?.bookingstatus === 0) {
+        paymentStage = 'CHECKOUT'
+      }
+
+      // Middle or remaining payments
+      else {
+        paymentStage = 'CHECKIN'
+      }
+
+      return {
+        id: p.id,
+        bookingId: p.bookingId,
+        billId: p.billId,
+        bankAccountId: p.bankAccountId,
+        amount: Number(p.amount),
+        date: p.date,
+        isadvance: p.isadvance,
+        note: p.note,
+        method: p.method,
+        paymentStage,
+
+        methodText: p.method === 0 ? 'Cash' : p.method === 1 ? 'Card' : 'Online',
+
+        booking: {
+          bookingref: p.booking?.bookingref || '',
+          customerName: p.booking?.customer?.name || '',
+          phoneNumber: p.booking?.customer?.phoneNumber || ''
+        }
+      }
+    })
 
     // ✅ Totals
     const totalAmount = formattedPayments.reduce((sum, p) => sum + Number(p.amount), 0)

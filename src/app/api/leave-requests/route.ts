@@ -121,7 +121,7 @@ export async function GET(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
   try {
     const body = await request.json()
-    const { id, requestStatus, userId, startDate, numberOfDays, status } = body
+    const { id, requestStatus, userId, startDate, numberOfDays, status, leaveType } = body
 
     const user = await prisma.user.findUnique({
       where: { id: userId }
@@ -198,6 +198,14 @@ export async function PATCH(request: NextRequest) {
 
     if (overlap) {
       return NextResponse.json({ success: false, message: 'Overlapping leave exists' }, { status: 400 })
+    }
+
+    if (leaveType !== undefined) {
+      if (![0, 1].includes(leaveType)) {
+        return NextResponse.json({ success: false, message: 'Invalid leave type' }, { status: 400 })
+      }
+
+      data.leaveType = leaveType
     }
     const updated = await prisma.request_leave.update({
       where: { id },

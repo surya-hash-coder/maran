@@ -15,6 +15,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         id: true,
         name: true,
         phone: true,
+        type: true,
         isActive: true,
         status: true,
         createdAt: true,
@@ -47,7 +48,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     const { id: idParam } = await params
     const id = parseInt(idParam)
 
-    const { name, phone, password, isActive, status, monthlySalary } = await request.json()
+    const { name, phone, type, password, isActive, status, monthlySalary } = await request.json()
 
     // Check if employee exists
     const existingEmployee = await prisma.employee.findUnique({
@@ -72,6 +73,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     const updateData: any = {
       name,
       phone,
+      type,
       isActive,
       status,
       monthlySalary
@@ -90,6 +92,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
         id: true,
         name: true,
         phone: true,
+        type: true,
         isActive: true,
         status: true,
         updatedAt: true
@@ -146,17 +149,19 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     const { id: idParam } = await params
     const id = parseInt(idParam)
 
-    const { isActive, status } = await request.json()
+    const { isActive, status, type } = await request.json()
 
     const employee = await prisma.employee.update({
       where: { id },
       data: {
         ...(isActive !== undefined && { isActive }),
-        ...(status !== undefined && { status })
+        ...(status !== undefined && { status }),
+        ...(type !== undefined && { type })
       },
       select: {
         id: true,
         name: true,
+        type: true,
         isActive: true,
         status: true
       }

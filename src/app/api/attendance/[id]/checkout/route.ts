@@ -30,14 +30,28 @@ import { prisma } from '@/libs/prisma'
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params
+
     const attendanceId = parseInt(id)
 
     if (isNaN(attendanceId)) {
       return NextResponse.json({ error: 'Invalid attendance ID' }, { status: 400 })
     }
 
+    const existing = await prisma.attendance.findFirst({
+      where: {
+        id: attendanceId,
+        status: true
+      }
+    })
+
+    if (!existing) {
+      return NextResponse.json({ error: 'Attendance not found' }, { status: 404 })
+    }
+
     const updated = await prisma.attendance.update({
-      where: { id: attendanceId },
+      where: {
+        id: attendanceId
+      },
       data: {
         checkOutTime: null,
         checkOutPhoto: null,
@@ -46,8 +60,18 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
       }
     })
 
-    return NextResponse.json({ success: true, data: updated })
+    return NextResponse.json({
+      success: true,
+      data: updated
+    })
   } catch (error) {
-    return NextResponse.json({ error: 'Failed to delete checkout time' }, { status: 500 })
+    console.error(error)
+
+    return NextResponse.json(
+      {
+        error: 'Failed to delete checkout time'
+      },
+      { status: 500 }
+    )
   }
 }

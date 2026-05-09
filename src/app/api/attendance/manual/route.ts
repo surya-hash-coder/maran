@@ -151,7 +151,8 @@ export async function POST(request: NextRequest) {
         employeeId_date: {
           employeeId: Number(employeeId),
           date: attendanceDate
-        }
+        },
+        status: true
       }
     })
 
@@ -165,6 +166,7 @@ export async function POST(request: NextRequest) {
       result = await prisma.attendance.update({
         where: { id: existing.id },
         data: {
+          status: true,
           checkInTime: checkInUTC,
           checkOutTime: checkOutUTC
         }
@@ -187,5 +189,65 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error(error)
     return NextResponse.json({ error: 'Failed to save attendance' }, { status: 500 })
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  try {
+    const body = await request.json()
+
+    const { employeeId, date } = body
+
+    // ── Validation ─────────────────────────────
+    if (!employeeId || !date) {
+      return NextResponse.json({ error: 'employeeId and date are required' }, { status: 400 })
+    }
+
+    if (isNaN(Number(employeeId))) {
+      return NextResponse.json({ error: 'Invalid employeeId' }, { status: 400 })
+    }
+
+    // ── Parse date ────────────────────────────
+    const [year, month, day] = date.split('-').map(Number)
+
+    const attendanceDate = new Date(Date.UTC(year, month - 1, day, 0, 0, 0))
+
+    if (isNaN(attendanceDate.getTime())) {
+      return NextResponse.json({ error: 'Invalid date format' }, { status: 400 })
+    }
+
+    // ── Find attendance ───────────────────────
+    const existing = await prisma.attendance.findUnique({
+      where: {
+        employeeId_date: {
+          employeeId: Number(employeeId),
+          date: attendanceDate
+        },
+        status: true
+      }
+    })
+
+    if (!existing || existing.status === false) {
+      return NextResponse.json({ error: 'Attendance not found' }, { status: 404 })
+    }
+
+    // ── Soft delete attendance ────────────────
+    const updated = await prisma.attendance.update({
+      where: {
+        id: existing.id
+      },
+      data: {
+        status: false
+      }
+    })
+
+    return NextResponse.json({
+      success: true,
+      data: updated
+    })
+  } catch (error) {
+    console.error(error)
+
+    return NextResponse.json({ error: 'Failed to revert attendance' }, { status: 500 })
   }
 }

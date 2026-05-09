@@ -20,7 +20,8 @@ export const GET = withLogger(async (request: NextRequest) => {
       select: {
         name: true,
         phone: true,
-        monthlySalary: true
+        monthlySalary: true,
+        type: true
       }
     })
 

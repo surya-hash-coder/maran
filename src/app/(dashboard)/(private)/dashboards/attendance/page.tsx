@@ -15,7 +15,11 @@ import {
   LogOut,
   Timer,
   ImageOff,
-  CheckCircle2
+  CheckCircle2,
+  Tag,
+  CalendarDays,
+  Camera,
+  MapPin
 } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 
@@ -24,12 +28,20 @@ import { useAuth } from '@/contexts/AuthContext'
 interface DayDetail {
   checkInTime: string | null
   checkOutTime: string | null
+
   checkInPhoto: string | null
   checkOutPhoto: string | null
+
   checkInLat: number | null
   checkInLng: number | null
+
   checkOutLat: number | null
   checkOutLng: number | null
+
+  leaveId?: number
+  leaveReason?: string
+  leaveStatus?: number
+  leaveType?: number
 }
 
 interface AttendanceReport {
@@ -41,8 +53,18 @@ interface AttendanceReport {
   halfDays: number
   totalWorkingHours: number | string
   attendanceRate: number | string
-  dailyStatus: { [day: string]: 'present' | 'absent' | 'half-day' | 'none' }
+  dailyStatus: Record<string, AttendanceStatus>
   dailyDetails: { [day: string]: DayDetail } // ← NEW: keyed by day number string
+  dailyLeaveRequests?: Record<
+    string,
+    {
+      id: number
+      reason: string
+      numberOfDays: number
+      requestStatus: number
+      leaveType: number
+    }
+  >
   monthlySalary: number
   deduction: number
   payableSalary: number
@@ -61,12 +83,32 @@ type AttendanceRecord = {
 interface DayModalState {
   open: boolean
   employeeName: string
+  employeeId: number
   day: number
   month: string
   year: string
   detail: DayDetail | null
-  status: 'present' | 'absent' | 'half-day' | 'none'
+  status: AttendanceStatus
+  leaveRequest?: {
+    id: number
+    reason: string
+    numberOfDays: number
+    requestStatus: number
+    leaveType: number
+  } | null
 }
+
+type AttendanceStatus =
+  | 'day-shift'
+  | 'night-shift'
+  | 'half-day'
+  | 'absent'
+  | 'permission'
+  | 'paid-leave'
+  | 'unpaid-leave'
+  | 'leave-pending'
+  | 'leave-rejected'
+  | 'none'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -130,42 +172,95 @@ function getDaysInMonth(month: string, year: string): number {
 
 // ── Status cell config ────────────────────────────────────────────────────────
 
-function getStatusDisplay(status: string, day: number) {
+function getStatusDisplay(status: AttendanceStatus, day: number) {
   switch (status) {
-    case 'present':
+    case 'day-shift':
       return {
-        label: 'P',
+        label: 'DS',
         text: 'text-emerald-700',
         bg: 'bg-emerald-100 hover:bg-emerald-200',
         border: 'border-emerald-300',
-        tooltip: `Day ${day} — Present`,
+        tooltip: `Day ${day} — Day Shift`,
         clickable: true
       }
+
+    case 'night-shift':
+      return {
+        label: 'NS',
+        text: 'text-violet-700',
+        bg: 'bg-violet-100 hover:bg-violet-200',
+        border: 'border-violet-300',
+        tooltip: `Day ${day} — Night Shift`,
+        clickable: true
+      }
+
     case 'half-day':
       return {
-        label: 'H',
+        label: 'HD',
         text: 'text-amber-700',
         bg: 'bg-amber-100 hover:bg-amber-200',
         border: 'border-amber-300',
         tooltip: `Day ${day} — Half Day`,
         clickable: true
       }
+
+    case 'permission':
+      return {
+        label: 'PR',
+        text: 'text-cyan-700',
+        bg: 'bg-cyan-100 hover:bg-cyan-200',
+        border: 'border-cyan-300',
+        tooltip: `Day ${day} — Permission`,
+        clickable: true
+      }
+
+    case 'paid-leave':
+      return {
+        label: 'PL',
+        text: 'text-blue-700',
+        bg: 'bg-blue-100 hover:bg-blue-200',
+        border: 'border-blue-300',
+        tooltip: `Day ${day} — Paid Leave`,
+        clickable: true
+      }
+
+    case 'leave-pending':
+      return {
+        label: 'LP',
+        text: 'text-yellow-800',
+        bg: 'bg-yellow-100 hover:bg-yellow-200',
+        border: 'border-yellow-300',
+        tooltip: `Day ${day} — Leave Pending`,
+        clickable: true
+      }
+
+    case 'leave-rejected':
+      return {
+        label: 'LR',
+        text: 'text-rose-700',
+        bg: 'bg-rose-100 hover:bg-rose-200',
+        border: 'border-rose-300',
+        tooltip: `Day ${day} — Leave Rejected`,
+        clickable: false
+      }
+
     case 'absent':
       return {
         label: 'A',
         text: 'text-red-700',
-        bg: 'bg-red-50',
-        border: 'border-red-200',
+        bg: 'bg-red-100 hover:bg-red-200',
+        border: 'border-red-300',
         tooltip: `Day ${day} — Absent`,
         clickable: true
       }
+
     default:
       return {
         label: '—',
         text: 'text-gray-400',
         bg: 'bg-gray-50',
         border: 'border-gray-200',
-        tooltip: `Day ${day} — No data`,
+        tooltip: `Day ${day} — No Data`,
         clickable: false
       }
   }
@@ -204,12 +299,44 @@ function AttendancePhoto({ src, label }: { src: string | null; label: string }) 
 function DayDetailModal({ state, onClose }: { state: DayModalState; onClose: () => void }) {
   if (!state.open) return null
 
-  const { employeeName, day, month, year, detail, status } = state
+  const { employeeName, day, month, year, detail, status, leaveRequest } = state
   const duration = detail ? calcDuration(detail.checkInTime, detail.checkOutTime) : '—'
   const dateLabel = formatDate(day, month, year)
 
   const statusCfg = getStatusDisplay(status, day)
 
+  const isLeaveDay = status === 'paid-leave' || status === 'unpaid-leave' || leaveRequest
+  const isAbsent = status === 'absent'
+  const isPresent = status === 'day-shift' || status === 'permission'
+
+  const handleRevertAttendance = async () => {
+    try {
+      const res = await fetch('/api/attendance/manual', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          employeeId: state.employeeId,
+          date: `${year}-${month}-${String(day).padStart(2, '0')}`
+        })
+      })
+
+      const data = await res.json()
+
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed')
+      }
+
+      toast.success('Attendance reverted')
+
+      onClose()
+
+      window.location.reload()
+    } catch (err: any) {
+      toast.error(err.message || 'Failed')
+    }
+  }
   return (
     <div className='fixed inset-0 z-50 flex items-center justify-center p-4' onClick={onClose}>
       <div className='absolute inset-0 bg-black/50 backdrop-blur-sm' />
@@ -218,100 +345,402 @@ function DayDetailModal({ state, onClose }: { state: DayModalState; onClose: () 
         className='relative bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto'
         onClick={e => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className='sticky top-0 z-10 bg-white border-b border-gray-100 px-6 py-4 flex items-start justify-between rounded-t-2xl'>
+        {/* Header - Matching the leave request modal style */}
+        <div className='sticky top-0 z-10 px-5 py-4 border-b border-gray-100 flex justify-between items-center bg-gradient-to-r from-blue-50 to-white rounded-t-2xl'>
           <div>
-            <h2 className='text-base font-semibold text-gray-900'>{employeeName}</h2>
-            <p className='text-xs text-gray-500 mt-0.5'>{dateLabel}</p>
+            <h3 className='text-base font-semibold text-gray-900'>Attendance Details</h3>
+            <p className='text-xs text-gray-500 mt-0.5'>Review daily attendance record and manager status</p>
           </div>
-          <div className='flex items-center gap-3'>
-            <span
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold border ${statusCfg.bg} ${statusCfg.text} ${statusCfg.border}`}
-            >
-              <CheckCircle2 className='w-3 h-3' />
-              {status === 'half-day' ? 'Half Day' : status.charAt(0).toUpperCase() + status.slice(1)}
-            </span>
-            <button
-              onClick={onClose}
-              className='p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition'
-            >
-              <X className='w-4 h-4' />
-            </button>
-          </div>
+          <button
+            onClick={onClose}
+            className='p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition'
+          >
+            <X className='w-4 h-4' />
+          </button>
         </div>
 
-        <div className='px-6 py-5 space-y-5'>
-          {/* Time cards */}
-          <div className='grid grid-cols-3 gap-3'>
-            {/* Check-in */}
-            <div className='col-span-1 bg-emerald-50 border border-emerald-100 rounded-xl p-3 text-center'>
-              <div className='flex items-center justify-center gap-1 text-emerald-600 mb-1'>
-                <LogIn className='w-3.5 h-3.5' />
-                <span className='text-[10px] font-semibold uppercase tracking-wider'>Check In</span>
+        <div className='p-5 space-y-5'>
+          {/* Employee Info Card */}
+          <div className='bg-gray-50 rounded-xl p-4 border border-gray-100'>
+            <div className='flex items-center gap-3 mb-3'>
+              <div className='w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center'>
+                <span className='text-blue-600 font-semibold text-lg'>{employeeName?.charAt(0).toUpperCase()}</span>
               </div>
-              <p className='text-sm font-bold text-emerald-800'>
-                {detail?.checkInTime ? formatTime(detail.checkInTime) : '—'}
-              </p>
-            </div>
-
-            {/* Duration */}
-            <div className='col-span-1 bg-blue-50 border border-blue-100 rounded-xl p-3 text-center'>
-              <div className='flex items-center justify-center gap-1 text-blue-600 mb-1'>
-                <Timer className='w-3.5 h-3.5' />
-                <span className='text-[10px] font-semibold uppercase tracking-wider'>Duration</span>
+              <div>
+                <p className='font-semibold text-gray-900'>{employeeName}</p>
+                <div className='flex items-center gap-2 mt-1'>
+                  <CalendarDays className='w-3 h-3 text-gray-400' />
+                  <p className='text-xs text-gray-500'>{dateLabel}</p>
+                </div>
               </div>
-              <p className='text-sm font-bold text-blue-800'>{duration}</p>
             </div>
-
-            {/* Check-out */}
-            <div className='col-span-1 bg-orange-50 border border-orange-100 rounded-xl p-3 text-center'>
-              <div className='flex items-center justify-center gap-1 text-orange-600 mb-1'>
-                <LogOut className='w-3.5 h-3.5' />
-                <span className='text-[10px] font-semibold uppercase tracking-wider'>Check Out</span>
-              </div>
-              <p className='text-sm font-bold text-orange-800'>
-                {detail?.checkOutTime ? formatTime(detail.checkOutTime) : '—'}
-              </p>
-            </div>
-          </div>
-
-          {/* Photos */}
-          <div className='space-y-3'>
-            <p className='text-xs font-semibold text-gray-500 uppercase tracking-wider'>Attendance Photos</p>
-            <div className='grid grid-cols-2 gap-3'>
-              <AttendancePhoto src={detail?.checkInPhoto ?? null} label='Check-in' />
-              <AttendancePhoto src={detail?.checkOutPhoto ?? null} label='Check-out' />
+            <div className='flex gap-2 text-xs'>
+              <span
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-semibold border ${statusCfg.bg} ${statusCfg.text} ${statusCfg.border}`}
+              >
+                <CheckCircle2 className='w-3 h-3' />
+                {getStatusLabel(status)}
+              </span>
+              {isLeaveDay && (
+                <span className='px-2.5 py-1 bg-purple-100 text-purple-600 rounded-full font-semibold'>
+                  {leaveRequest?.leaveType === 1 ? 'Paid Leave' : 'Unpaid Leave'}
+                </span>
+              )}
+              {isAbsent && (
+                <span className='px-2.5 py-1 bg-red-100 text-red-600 rounded-full font-semibold'>
+                  Manual Entry Available
+                </span>
+              )}
             </div>
           </div>
 
-          {/* Location (if available) */}
-          {(detail?.checkInLat || detail?.checkOutLat) && (
-            <div className='space-y-2'>
-              <p className='text-xs font-semibold text-gray-500 uppercase tracking-wider'>Location</p>
-              <div className='grid grid-cols-2 gap-3 text-xs text-gray-600'>
-                {detail?.checkInLat && detail?.checkInLng && (
-                  <div className='bg-gray-50 rounded-lg p-2.5 border border-gray-100'>
-                    <p className='font-medium text-gray-700 mb-1'>Check-in</p>
-                    <p>
-                      {detail.checkInLat.toFixed(5)}, {detail.checkInLng.toFixed(5)}
-                    </p>
+          {/* Present Day Content */}
+          {isPresent && detail && (
+            <>
+              {/* Time Cards */}
+              <div className='grid grid-cols-3 gap-3'>
+                <div className='bg-emerald-50 border border-emerald-100 rounded-xl p-3 text-center'>
+                  <div className='flex items-center justify-center gap-1 text-emerald-600 mb-1'>
+                    <LogIn className='w-3.5 h-3.5' />
+                    <span className='text-[10px] font-semibold uppercase tracking-wider'>Check In</span>
                   </div>
-                )}
-                {detail?.checkOutLat && detail?.checkOutLng && (
-                  <div className='bg-gray-50 rounded-lg p-2.5 border border-gray-100'>
-                    <p className='font-medium text-gray-700 mb-1'>Check-out</p>
-                    <p>
-                      {detail.checkOutLat.toFixed(5)}, {detail.checkOutLng.toFixed(5)}
-                    </p>
+                  <p className='text-sm font-bold text-emerald-800'>
+                    {detail.checkInTime ? formatTime(detail.checkInTime) : '—'}
+                  </p>
+                </div>
+
+                <div className='bg-blue-50 border border-blue-100 rounded-xl p-3 text-center'>
+                  <div className='flex items-center justify-center gap-1 text-blue-600 mb-1'>
+                    <Timer className='w-3.5 h-3.5' />
+                    <span className='text-[10px] font-semibold uppercase tracking-wider'>Duration</span>
                   </div>
-                )}
+                  <p className='text-sm font-bold text-blue-800'>{duration}</p>
+                </div>
+
+                <div className='bg-orange-50 border border-orange-100 rounded-xl p-3 text-center'>
+                  <div className='flex items-center justify-center gap-1 text-orange-600 mb-1'>
+                    <LogOut className='w-3.5 h-3.5' />
+                    <span className='text-[10px] font-semibold uppercase tracking-wider'>Check Out</span>
+                  </div>
+                  <p className='text-sm font-bold text-orange-800'>
+                    {detail.checkOutTime ? formatTime(detail.checkOutTime) : '—'}
+                  </p>
+                </div>
               </div>
+
+              {/* Photos */}
+              {
+                <div className='space-y-3'>
+                  <div className='flex items-center gap-2'>
+                    <Camera className='w-3.5 h-3.5 text-gray-500' />
+                    <p className='text-xs font-semibold text-gray-500 uppercase tracking-wider'>Attendance Photos</p>
+                  </div>
+                  <div className='grid grid-cols-2 gap-3'>
+                    <AttendancePhoto src={detail.checkInPhoto ?? null} label='Check-in' />
+                    <AttendancePhoto src={detail.checkOutPhoto ?? null} label='Check-out' />
+                  </div>
+                </div>
+              }
+
+              {/* Location */}
+              {(detail.checkInLat || detail.checkOutLat) && (
+                <div className='space-y-3'>
+                  <div className='flex items-center gap-2'>
+                    <MapPin className='w-3.5 h-3.5 text-gray-500' />
+                    <p className='text-xs font-semibold text-gray-500 uppercase tracking-wider'>Location</p>
+                  </div>
+                  <div className='grid grid-cols-2 gap-3 text-xs'>
+                    {detail.checkInLat && detail.checkInLng && (
+                      <div className='bg-gray-50 rounded-lg p-2.5 border border-gray-100'>
+                        <p className='font-medium text-gray-700 mb-1'>Check-in</p>
+                        <p className='text-gray-600 font-mono text-[11px]'>
+                          {detail.checkInLat.toFixed(5)}, {detail.checkInLng.toFixed(5)}
+                        </p>
+                      </div>
+                    )}
+                    {detail.checkOutLat && detail.checkOutLng && (
+                      <div className='bg-gray-50 rounded-lg p-2.5 border border-gray-100'>
+                        <p className='font-medium text-gray-700 mb-1'>Check-out</p>
+                        <p className='text-gray-600 font-mono text-[11px]'>
+                          {detail.checkOutLat.toFixed(5)}, {detail.checkOutLng.toFixed(5)}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+              {/* Note */}
+              <div className='bg-amber-50 rounded-lg p-3 border border-amber-100'>
+                <p className='text-xs text-amber-700'>
+                  ⚠️ This will revert a attendance record. The employee will be marked as absent for this day.
+                </p>
+              </div>
+              {
+                <button
+                  onClick={handleRevertAttendance}
+                  className='w-full bg-red-600 hover:bg-red-700 text-white rounded-lg py-2.5 text-sm font-medium transition'
+                >
+                  Revert To Absent
+                </button>
+              }
+            </>
+          )}
+
+          {/* Leave Day Content */}
+          {isLeaveDay && leaveRequest && (
+            <>
+              <div className='rounded-xl border border-gray-200 bg-gray-50 p-4'>
+                <p className='text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1'>Leave Reason</p>
+                <p className='text-sm text-gray-700 leading-relaxed'>{leaveRequest.reason}</p>
+              </div>
+
+              <div className='grid grid-cols-2 gap-3'>
+                <div className='bg-purple-50 border border-purple-100 rounded-xl p-3'>
+                  <p className='text-xs font-semibold text-purple-700 uppercase tracking-wider mb-1'>Leave Type</p>
+                  <p className='text-sm font-bold text-purple-800'>
+                    {leaveRequest.leaveType === 1 ? 'Paid Leave' : 'Unpaid Leave'}
+                  </p>
+                </div>
+                <div className='bg-indigo-50 border border-indigo-100 rounded-xl p-3'>
+                  <p className='text-xs font-semibold text-indigo-700 uppercase tracking-wider mb-1'>Duration</p>
+                  <p className='text-sm font-bold text-indigo-800'>{leaveRequest.numberOfDays} day(s)</p>
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* Absent Day Content */}
+          {isAbsent && (
+            <div className='bg-amber-50 rounded-xl p-4 border border-amber-100 text-center'>
+              <p className='text-sm text-amber-800 mb-2'>No attendance recorded for this day</p>
+              <p className='text-xs text-amber-600'>
+                You can add manual attendance using the "Add Manual Attendance" option
+              </p>
+            </div>
+          )}
+
+          {/* Note for partial data */}
+          {isPresent && (!detail?.checkOutTime || !detail?.checkInTime) && (
+            <div className='bg-blue-50 rounded-lg p-3 border border-blue-100'>
+              <p className='text-xs text-blue-700'>
+                ℹ️ {!detail?.checkInTime && 'Check-in time missing. '}
+                {!detail?.checkOutTime && 'Check-out time missing. '}
+                This attendance record is incomplete.
+              </p>
             </div>
           )}
         </div>
       </div>
     </div>
   )
+}
+
+function LeaveRequestModal({ state, onClose, userId }: { state: any; onClose: () => void; userId: number }) {
+  if (!state.open || !state.leaveRequest) return null
+
+  const { employeeName, day, month, year, leaveRequest } = state
+  const [selectedLeaveType, setSelectedLeaveType] = useState(leaveRequest.leaveType ?? 0)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+
+  const approveLeave = async () => {
+    setIsSubmitting(true)
+    try {
+      await fetch('/api/request-leave', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: leaveRequest.id,
+          requestStatus: 1,
+          leaveType: selectedLeaveType,
+          userId
+        })
+      })
+      toast.success('Leave approved')
+      onClose()
+      window.location.reload()
+    } catch {
+      toast.error('Something went wrong')
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  const rejectLeave = async () => {
+    setIsSubmitting(true)
+    try {
+      await fetch('/api/request-leave', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: leaveRequest.id,
+          requestStatus: 2,
+          userId
+        })
+      })
+      toast.success('Leave rejected')
+      onClose()
+      window.location.reload()
+    } catch {
+      toast.error('Something went wrong')
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  return (
+    <div className='fixed inset-0 z-50 flex items-center justify-center p-4' onClick={onClose}>
+      <div className='absolute inset-0 bg-black/50 backdrop-blur-sm' />
+
+      <div className='relative bg-white rounded-2xl shadow-2xl w-full max-w-md' onClick={e => e.stopPropagation()}>
+        {/* Header */}
+        <div className='px-5 py-4 border-b border-gray-100 flex justify-between items-center bg-gradient-to-r from-blue-50 to-white rounded-t-2xl'>
+          <div>
+            <h3 className='text-base font-semibold text-gray-900'>Leave Request</h3>
+            <p className='text-xs text-gray-500 mt-0.5'>
+              {employeeName} • {formatDate(day, month, year)}
+            </p>
+          </div>
+          <button
+            onClick={onClose}
+            className='p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition'
+          >
+            <X className='w-4 h-4' />
+          </button>
+        </div>
+
+        {/* Content */}
+        <div className='p-5 space-y-5'>
+          {/* Employee Info Card */}
+          <div className='bg-gray-50 rounded-xl p-4 border border-gray-100'>
+            <div className='flex items-center gap-3 mb-3'>
+              <div className='w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center'>
+                <span className='text-blue-600 font-semibold text-lg'>{employeeName?.charAt(0).toUpperCase()}</span>
+              </div>
+              <div>
+                <p className='font-semibold text-gray-900'>{employeeName}</p>
+                <p className='text-xs text-gray-500'>{formatDate(day, month, year)}</p>
+              </div>
+            </div>
+            <div className='flex gap-2 text-xs'>
+              <span className='px-2 py-1 bg-amber-100 text-amber-600 rounded-full'>Pending Approval</span>
+              <span className='px-2 py-1 bg-purple-100 text-purple-600 rounded-full'>
+                {leaveRequest.leaveType === 1 ? 'Paid Leave' : 'Unpaid Leave'} Request
+              </span>
+            </div>
+          </div>
+
+          {/* Leave Reason */}
+          <div className='rounded-xl border border-gray-200 bg-gray-50 p-4'>
+            <p className='text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1'>Leave Reason</p>
+            <p className='text-sm text-gray-700 leading-relaxed'>{leaveRequest.reason}</p>
+          </div>
+
+          {/* Leave Days */}
+          <div className='bg-emerald-50 border border-emerald-100 rounded-xl p-3'>
+            <div className='flex items-center justify-between'>
+              <div className='flex items-center gap-2'>
+                <Calendar className='w-4 h-4 text-emerald-600' />
+                <span className='text-xs font-semibold text-emerald-700 uppercase tracking-wider'>Leave Days</span>
+              </div>
+              <p className='text-lg font-bold text-emerald-800'>{leaveRequest.numberOfDays} days</p>
+            </div>
+          </div>
+
+          {/* Change Leave Type */}
+          <div className='space-y-3'>
+            <label className='text-xs font-semibold text-gray-600 uppercase tracking-wider'>
+              Change Leave Type (Optional)
+            </label>
+            <div className='grid grid-cols-2 gap-3'>
+              <button
+                onClick={() => setSelectedLeaveType(1)}
+                disabled={isSubmitting}
+                className={`rounded-lg px-3 py-2.5 text-sm font-medium transition flex items-center justify-center gap-2 ${
+                  selectedLeaveType === 1
+                    ? 'bg-emerald-600 text-white shadow-sm'
+                    : 'bg-white text-gray-700 border border-gray-200 hover:border-emerald-300'
+                } disabled:opacity-50 disabled:cursor-not-allowed`}
+              >
+                {selectedLeaveType === 1 && <CheckCircle2 className='w-4 h-4' />}
+                Paid Leave
+              </button>
+              <button
+                onClick={() => setSelectedLeaveType(0)}
+                disabled={isSubmitting}
+                className={`rounded-lg px-3 py-2.5 text-sm font-medium transition flex items-center justify-center gap-2 ${
+                  selectedLeaveType === 0
+                    ? 'bg-amber-600 text-white shadow-sm'
+                    : 'bg-white text-gray-700 border border-gray-200 hover:border-amber-300'
+                } disabled:opacity-50 disabled:cursor-not-allowed`}
+              >
+                {selectedLeaveType === 0 && <CheckCircle2 className='w-4 h-4' />}
+                Unpaid Leave
+              </button>
+            </div>
+          </div>
+
+          {/* Note */}
+          <div className='bg-amber-50 rounded-lg p-3 border border-amber-100'>
+            <p className='text-xs text-amber-700'>
+              ⚠️ Changing leave type will update the employee's leave balance accordingly.
+            </p>
+          </div>
+        </div>
+
+        {/* Actions */}
+        <div className='px-5 pb-5 flex gap-3'>
+          <button
+            onClick={approveLeave}
+            disabled={isSubmitting}
+            className='flex-1 bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white rounded-lg py-2.5 text-sm font-medium transition flex items-center justify-center gap-2'
+          >
+            {isSubmitting ? <Loader2 className='w-4 h-4 animate-spin' /> : <CheckCircle2 className='w-4 h-4' />}
+            {isSubmitting ? 'Processing...' : 'Approve'}
+          </button>
+          <button
+            onClick={rejectLeave}
+            disabled={isSubmitting}
+            className='flex-1 bg-red-600 hover:bg-red-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white rounded-lg py-2.5 text-sm font-medium transition flex items-center justify-center gap-2'
+          >
+            {isSubmitting ? <Loader2 className='w-4 h-4 animate-spin' /> : <X className='w-4 h-4' />}
+            {isSubmitting ? 'Processing...' : 'Reject'}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+//  GET status label
+function getStatusLabel(status: AttendanceStatus) {
+  switch (status) {
+    case 'day-shift':
+      return 'Day Shift'
+
+    case 'night-shift':
+      return 'Night Shift'
+
+    case 'half-day':
+      return 'Half Day'
+
+    case 'permission':
+      return 'Permission'
+
+    case 'paid-leave':
+      return 'Paid Leave'
+
+    case 'leave-pending':
+      return 'Leave Pending'
+
+    case 'leave-rejected':
+      return 'Leave Rejected'
+
+    case 'absent':
+      return 'Absent'
+
+    default:
+      return 'No Data'
+  }
 }
 
 // ── Main Component ────────────────────────────────────────────────────────────
@@ -341,12 +770,15 @@ const Attendance = () => {
   const [dayModal, setDayModal] = useState<DayModalState>({
     open: false,
     employeeName: '',
+    employeeId: 0,
     day: 0,
     month: '',
     year: '',
     detail: null,
     status: 'none'
   })
+
+  const [entryType, setEntryType] = useState<'attendance' | 'paid-leave' | 'unpaid-leave' | null>(null)
 
   const [absentModal, setAbsentModal] = useState<{
     open: boolean
@@ -364,12 +796,21 @@ const Attendance = () => {
     year: ''
   })
 
+  const [leaveModal, setLeaveModal] = useState({
+    open: false,
+    employeeName: '',
+    day: 0,
+    month: '',
+    year: '',
+    leaveRequest: null as any
+  })
+
   const [manualCheckIn, setManualCheckIn] = useState('')
   const [manualCheckOut, setManualCheckOut] = useState('')
   const [manualLoading, setManualLoading] = useState(false)
 
   const currentYear = new Date().getFullYear()
-  const years = Array.from({ length: currentYear - 2024 }, (_, i) => 2025 + i)
+  const years = Array.from({ length: currentYear - 2025 }, (_, i) => 2026 + i)
 
   const daysInMonth = selectedMonth && selectedYear ? getDaysInMonth(selectedMonth, selectedYear) : 31
   const dayNumbers = Array.from({ length: daysInMonth }, (_, i) => i + 1)
@@ -495,27 +936,45 @@ const Attendance = () => {
     }
   }
 
-  // ── Open day detail modal ─────────────────────────────────────────────────
-
-  const handleDayClick = (employee: AttendanceReport, day: number) => {
+  //  Handle Cell Click open modal
+  const handleCellClick = (status: string, employee: AttendanceReport, day: number) => {
     const key = day.toString()
-    const status = (employee.dailyStatus[key] ?? 'none') as DayModalState['status']
-    const detail = employee.dailyDetails?.[key] ?? null
 
-    if (status === 'present' || status === 'half-day') {
+    const detail = employee.dailyDetails?.[key] ?? null
+    const leaveRequest = employee.dailyLeaveRequests?.[key] ?? null
+
+    // Attendance modal
+    if (status === 'day-shift' || status === 'night-shift' || status === 'half-day' || status === 'permission') {
       setDayModal({
+        open: true,
+        employeeName: employee.employeeName,
+        employeeId: employee.employeeId,
+        day,
+        month: selectedMonth,
+        year: selectedYear,
+        detail,
+        status: status as AttendanceStatus,
+        leaveRequest
+      })
+
+      return
+    }
+
+    // Leave modal
+    if (status === 'leave-pending' || status === 'paid-leave' || status === 'unpaid-leave') {
+      setLeaveModal({
         open: true,
         employeeName: employee.employeeName,
         day,
         month: selectedMonth,
         year: selectedYear,
-        detail,
-        status
+        leaveRequest
       })
+
       return
     }
 
-    // Only admin can add manual entry
+    // Absent modal
     if (status === 'absent') {
       setAbsentModal({
         open: true,
@@ -525,6 +984,7 @@ const Attendance = () => {
         month: selectedMonth,
         year: selectedYear
       })
+
       setManualCheckIn('')
       setManualCheckOut('')
     }
@@ -540,6 +1000,12 @@ const Attendance = () => {
       setImageSrc(candidates.length > 0 ? candidates[0] : null)
     }
   }, [imageModal])
+
+  const canSaveAttendance = entryType === 'attendance' && manualCheckIn && manualCheckOut
+
+  const canSaveLeave = entryType === 'paid-leave' || entryType === 'unpaid-leave'
+
+  const canSave = canSaveAttendance || canSaveLeave
 
   return (
     <div className='p-6 bg-gray-100 min-h-screen'>
@@ -729,10 +1195,15 @@ const Attendance = () => {
           <div className='px-5 py-3 border-b border-gray-100 bg-gray-50 flex items-center gap-5 text-xs text-gray-500 flex-wrap'>
             <span className='font-semibold text-gray-600'>Legend:</span>
             {[
-              { label: 'P = Present', bg: 'bg-emerald-100', text: 'text-emerald-700' },
-              { label: 'H = Half Day', bg: 'bg-amber-100', text: 'text-amber-700' },
-              { label: 'A = Absent', bg: 'bg-red-50', text: 'text-red-600' },
-              { label: '— = No data', bg: 'bg-gray-100', text: 'text-gray-400' }
+              { label: 'DS = Day Shift', bg: 'bg-emerald-100', text: 'text-emerald-700' },
+              { label: 'NS = Night Shift', bg: 'bg-violet-100', text: 'text-violet-700' },
+              { label: 'HD = Half Day', bg: 'bg-amber-100', text: 'text-amber-700' },
+              { label: 'PR = Permission', bg: 'bg-cyan-100', text: 'text-cyan-700' },
+              { label: 'PL = Paid Leave', bg: 'bg-blue-100', text: 'text-blue-700' },
+              { label: 'LP = Leave Pending', bg: 'bg-yellow-100', text: 'text-yellow-700' },
+              { label: 'LR = Leave Rejected', bg: 'bg-rose-100', text: 'text-rose-700' },
+              { label: 'A = Absent', bg: 'bg-red-100', text: 'text-red-700' },
+              { label: '— = No Data', bg: 'bg-gray-100', text: 'text-gray-500' }
             ].map(({ label, bg, text }) => (
               <span
                 key={label}
@@ -741,21 +1212,21 @@ const Attendance = () => {
                 {label}
               </span>
             ))}
-            <span className='ml-auto text-gray-400 italic'>Click P or H to view attendance details</span>
+            <span className='ml-auto text-gray-400 italic'>Click attendance cells to view details</span>
           </div>
 
           <div className='overflow-x-auto'>
-            <table className='min-w-max border-collapse text-sm'>
-              <thead className='bg-gray-50 sticky top-0 z-10'>
+            <table className='min-w-max border-separate border-spacing-0 text-sm'>
+              <thead className='bg-gray-50'>
                 <tr className='border-b border-gray-200'>
                   <th
-                    className='px-4 py-3 text-left font-semibold text-gray-600 border-r border-gray-200 left-0 bg-gray-50 z-20 text-xs uppercase tracking-wider'
+                    className='px-4 py-3 text-left font-semibold text-gray-600 border-r border-gray-200 bg-gray-50 text-xs uppercase tracking-wider'
                     style={{ minWidth: 52 }}
                   >
                     #
                   </th>
                   <th
-                    className='px-4 py-3 text-left font-semibold text-gray-600 border-r border-gray-200 left-[52px] bg-gray-50 z-20 text-xs uppercase tracking-wider'
+                    className='px-4 py-3 text-left font-semibold text-gray-600 border-r border-gray-200 bg-gray-50 text-xs uppercase tracking-wider'
                     style={{ minWidth: 160 }}
                   >
                     Employee
@@ -808,13 +1279,13 @@ const Attendance = () => {
                       className={`border-b border-gray-100 ${even ? 'bg-white' : 'bg-gray-50/40'} hover:bg-blue-50/40 transition-colors`}
                     >
                       <td
-                        className='px-4 py-2.5 text-gray-400 text-xs border-r border-gray-100 left-0 bg-inherit font-medium'
+                        className='px-4 py-2.5 text-gray-400 text-xs border-r border-gray-100 bg-inherit font-medium'
                         style={{ minWidth: 52 }}
                       >
                         {idx + 1}
                       </td>
                       <td
-                        className='px-4 py-2.5 font-medium text-gray-900 border-r border-gray-100 left-[52px] bg-inherit text-sm'
+                        className='px-4 py-2.5 font-medium text-gray-900 border-r border-gray-100 bg-inherit text-sm'
                         style={{ minWidth: 160 }}
                       >
                         {emp.employeeName}
@@ -838,7 +1309,9 @@ const Attendance = () => {
                             style={{ minWidth: 40 }}
                           >
                             <button
-                              onClick={() => handleDayClick(emp, day)}
+                              onClick={() => {
+                                handleCellClick(status, emp, day)
+                              }}
                               disabled={!display.clickable}
                               title={display.tooltip}
                               className={`
@@ -994,6 +1467,13 @@ const Attendance = () => {
 
       {/* ── Day Detail Modal ── */}
       <DayDetailModal state={dayModal} onClose={() => setDayModal(s => ({ ...s, open: false }))} />
+
+      {/* Leave Request Modal */}
+      <LeaveRequestModal
+        state={leaveModal}
+        userId={user?.id ?? 0}
+        onClose={() => setLeaveModal(s => ({ ...s, open: false }))}
+      />
 
       {/* ── Delete Checkout Modal ── */}
       {deleteModal && (
@@ -1171,6 +1651,56 @@ const Attendance = () => {
                 </div>
               </div>
 
+              {/* Entry Type Selection */}
+              <div className='space-y-3'>
+                <label className='text-xs font-semibold text-gray-600 uppercase tracking-wider'>Entry Type</label>
+
+                <div className='grid grid-cols-3 gap-2'>
+                  <button
+                    type='button'
+                    disabled={!!manualCheckIn || !!manualCheckOut}
+                    onClick={() => setEntryType('attendance')}
+                    className={`rounded-lg border px-3 py-2 text-sm font-medium transition ${
+                      entryType === 'attendance'
+                        ? 'bg-blue-600 text-white border-blue-600'
+                        : 'bg-white text-gray-700 border-gray-200 hover:border-blue-300'
+                    } disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed`}
+                  >
+                    Attendance
+                  </button>
+
+                  <button
+                    type='button'
+                    disabled={!!manualCheckIn || !!manualCheckOut}
+                    onClick={() => setEntryType('paid-leave')}
+                    className={`rounded-lg border px-3 py-2 text-sm font-medium transition ${
+                      entryType === 'paid-leave'
+                        ? 'bg-emerald-600 text-white border-emerald-600'
+                        : 'bg-white text-gray-700 border-gray-200 hover:border-emerald-300'
+                    } disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed`}
+                  >
+                    Paid Leave
+                  </button>
+
+                  <button
+                    type='button'
+                    disabled={!!manualCheckIn || !!manualCheckOut}
+                    onClick={() => setEntryType('unpaid-leave')}
+                    className={`rounded-lg border px-3 py-2 text-sm font-medium transition ${
+                      entryType === 'unpaid-leave'
+                        ? 'bg-rose-600 text-white border-rose-600'
+                        : 'bg-white text-gray-700 border-gray-200 hover:border-rose-300'
+                    } disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed`}
+                  >
+                    Unpaid Leave
+                  </button>
+                </div>
+
+                {(manualCheckIn || manualCheckOut) && (
+                  <p className='text-xs text-amber-600'>Clear attendance times to enable leave options</p>
+                )}
+              </div>
+
               {/* Time Selection */}
               <div className='space-y-3'>
                 <label className='text-xs font-semibold text-gray-600 uppercase tracking-wider'>Time Details</label>
@@ -1183,7 +1713,13 @@ const Attendance = () => {
                   <input
                     type='time'
                     value={manualCheckIn}
-                    onChange={e => setManualCheckIn(e.target.value)}
+                    disabled={entryType === 'paid-leave' || entryType === 'unpaid-leave'}
+                    onChange={e => {
+                      setManualCheckIn(e.target.value)
+                      if (e.target.value) {
+                        setEntryType('attendance')
+                      }
+                    }}
                     className='w-full border border-gray-200 rounded-lg pl-10 pr-3 py-2.5 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none'
                     placeholder='Select check-in time'
                   />
@@ -1198,7 +1734,13 @@ const Attendance = () => {
                   <input
                     type='time'
                     value={manualCheckOut}
-                    onChange={e => setManualCheckOut(e.target.value)}
+                    disabled={entryType === 'paid-leave' || entryType === 'unpaid-leave'}
+                    onChange={e => {
+                      setManualCheckOut(e.target.value)
+                      if (e.target.value) {
+                        setEntryType('attendance')
+                      }
+                    }}
                     className='w-full border border-gray-200 rounded-lg pl-10 pr-3 py-2.5 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none'
                     placeholder='Select check-out time'
                   />
@@ -1241,27 +1783,67 @@ const Attendance = () => {
               <div className='flex gap-3 pt-2'>
                 <button
                   onClick={async () => {
-                    if (!manualCheckIn || !manualCheckOut) {
-                      toast.error('Please select both check-in and check-out times')
-                      return
-                    }
-
-                    // Validate time logic
-                    const [inHour, inMin] = manualCheckIn.split(':').map(Number)
-                    const [outHour, outMin] = manualCheckOut.split(':').map(Number)
-
-                    if (outHour < inHour || (outHour === inHour && outMin <= inMin)) {
-                      toast.error('Check-out time must be after check-in time')
-                      return
-                    }
-
-                    setManualLoading(true)
                     try {
+                      setManualLoading(true)
+
                       const date = `${absentModal.year}-${absentModal.month}-${String(absentModal.day).padStart(2, '0')}`
+
+                      // ── LEAVE FLOW ─────────────────────────────
+                      if (entryType === 'paid-leave' || entryType === 'unpaid-leave') {
+                        const res = await fetch('/api/attendance/manual-leave-type', {
+                          method: 'POST',
+                          headers: {
+                            'Content-Type': 'application/json'
+                          },
+                          body: JSON.stringify({
+                            employeeId: absentModal.employeeId,
+                            date,
+                            leaveType: entryType // paid-leave | unpaid-leave
+                          })
+                        })
+
+                        const data = await res.json()
+
+                        if (!res.ok) {
+                          throw new Error(data.error || 'Failed to save leave')
+                        }
+
+                        toast.success(
+                          entryType === 'paid-leave'
+                            ? 'Paid leave marked successfully'
+                            : 'Unpaid leave marked successfully'
+                        )
+
+                        setAbsentModal(s => ({ ...s, open: false }))
+                        setManualCheckIn('')
+                        setManualCheckOut('')
+                        setEntryType(null)
+
+                        fetchReport()
+                        fetchAttendanceData()
+
+                        return
+                      }
+
+                      // ── ATTENDANCE FLOW ───────────────────────
+                      if (!manualCheckIn || !manualCheckOut) {
+                        toast.error('Please select both check-in and check-out times')
+                        return
+                      }
+
+                      const [inHour, inMin] = manualCheckIn.split(':').map(Number)
+                      const [outHour, outMin] = manualCheckOut.split(':').map(Number)
+
+                      if (outHour < inHour || (outHour === inHour && outMin <= inMin)) {
+                        toast.error('Check-out time must be after check-in time')
+                        return
+                      }
 
                       const res = await fetch('/api/attendance/manual', {
                         method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
+                        headers: {
+                          'Content-Type': 'application/json'
+                        },
                         body: JSON.stringify({
                           employeeId: absentModal.employeeId,
                           date,
@@ -1271,23 +1853,27 @@ const Attendance = () => {
                       })
 
                       const data = await res.json()
-                      if (!res.ok) throw new Error(data.error || 'Failed')
+
+                      if (!res.ok) {
+                        throw new Error(data.error || 'Failed')
+                      }
 
                       toast.success(`Attendance added for ${absentModal.employeeName}`)
+
                       setAbsentModal(s => ({ ...s, open: false }))
                       setManualCheckIn('')
                       setManualCheckOut('')
+                      setEntryType(null)
 
-                      // Refresh data
                       fetchReport()
                       fetchAttendanceData()
                     } catch (err: any) {
-                      toast.error(err.message || 'Failed to add attendance')
+                      toast.error(err.message || 'Failed')
                     } finally {
                       setManualLoading(false)
                     }
                   }}
-                  disabled={manualLoading || !manualCheckIn || !manualCheckOut}
+                  disabled={manualLoading || !canSave}
                   className='flex-1 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white rounded-lg py-2.5 text-sm font-medium transition'
                 >
                   {manualLoading ? (
@@ -1295,6 +1881,10 @@ const Attendance = () => {
                       <Loader2 className='w-4 h-4 animate-spin' />
                       Saving...
                     </div>
+                  ) : entryType === 'paid-leave' ? (
+                    'Save Paid Leave'
+                  ) : entryType === 'unpaid-leave' ? (
+                    'Save Unpaid Leave'
                   ) : (
                     'Save Attendance'
                   )}

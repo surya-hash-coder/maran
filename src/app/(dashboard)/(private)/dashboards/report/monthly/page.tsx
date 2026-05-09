@@ -415,7 +415,7 @@ export default function MonthlyReportPage() {
   const [downloadingZip, setDownloadingZip] = useState(false)
 
   const currentYear = new Date().getFullYear()
-  const years = Array.from({ length: 10 }, (_, i) => currentYear - i)
+  const years = Array.from({ length: currentYear - 2024 }, (_, i) => 2025 + i).reverse()
   const months = [
     { value: '01', label: 'January' },
     { value: '02', label: 'February' },

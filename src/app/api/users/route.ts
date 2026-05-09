@@ -24,6 +24,9 @@ export const GET = withLogger(async (req: NextRequest) => {
     }
 
     const users = await prisma.user.findMany({
+      where: {
+        status: true
+      },
       select: {
         id: true,
         name: true,

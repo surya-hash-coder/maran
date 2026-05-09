@@ -10,6 +10,7 @@ interface Payment {
   date: string
   method: number
   methodText: string
+  paymentStage: string
   isadvance: boolean
   transactionid?: string
   note?: string
@@ -43,7 +44,7 @@ export default function MonthlyReportPage() {
   const [downloading, setDownloading] = useState(false)
 
   const currentYear = new Date().getFullYear()
-  const years = Array.from({ length: 10 }, (_, i) => currentYear - i)
+  const years = Array.from({ length: currentYear - 2024 }, (_, i) => 2025 + i).reverse()
 
   const months = [
     { value: '01', label: 'January' },
@@ -216,62 +217,85 @@ export default function MonthlyReportPage() {
                     <th className='px-4 py-3 text-left text-sm font-semibold text-gray-700'>Booking Ref</th>
                     <th className='px-4 py-3 text-left text-sm font-semibold text-gray-700'>Customer</th>
                     <th className='px-4 py-3 text-center text-sm font-semibold text-gray-700'>Date</th>
+                    <th className='px-4 py-3 text-center text-sm font-semibold text-gray-700'>Payment Stage</th>
                     <th className='px-4 py-3 text-center text-sm font-semibold text-gray-700'>Amount</th>
                     <th className='px-4 py-3 text-left text-sm font-semibold text-gray-700'>Method</th>
                   </tr>
                 </thead>
 
                 <tbody>
-                  {reportResponse.payments.map((p, index) => {
-                    const dateObj = new Date(p.date)
+                  {reportResponse.payments
+                    .filter(p => Number(p.amount) > 0)
+                    .map((p, index) => {
+                      const dateObj = new Date(p.date)
 
-                    const date = dateObj.toLocaleDateString('en-IN', {
-                      day: '2-digit',
-                      month: 'short',
-                      year: 'numeric'
-                    })
+                      const date = dateObj.toLocaleDateString('en-IN', {
+                        day: '2-digit',
+                        month: 'short',
+                        year: 'numeric'
+                      })
 
-                    const time = dateObj.toLocaleTimeString('en-IN', {
-                      hour: '2-digit',
-                      minute: '2-digit'
-                    })
+                      const time = dateObj.toLocaleTimeString('en-IN', {
+                        hour: '2-digit',
+                        minute: '2-digit'
+                      })
 
-                    return (
-                      <tr key={p.id} className='border-t hover:bg-gray-50 transition'>
-                        {/* Sl.No */}
-                        <td className='px-4 py-3 text-sm text-gray-700'>{index + 1}</td>
-                        {/* Booking Ref */}
-                        <td className='px-4 py-3'>
-                          <span className='text-sm font-semibold text-blue-600'>{p.booking.bookingref}</span>
-                        </td>
+                      return (
+                        <tr key={p.id} className='border-t hover:bg-gray-50 transition'>
+                          {/* Sl.No */}
+                          <td className='px-4 py-3 text-sm text-gray-700'>{index + 1}</td>
+                          {/* Booking Ref */}
+                          <td className='px-4 py-3'>
+                            <span className='text-sm font-semibold text-blue-600'>{p.booking.bookingref}</span>
+                          </td>
 
-                        {/* Customer (Name + Mobile) */}
-                        <td className='px-4 py-3'>
-                          <div className='flex flex-col leading-tight'>
-                            <span className='text-sm font-medium text-gray-900'>{p.booking.customerName}</span>
-                            <span className='text-xs text-gray-500'>{p.booking.phoneNumber}</span>
-                          </div>
-                        </td>
-                        {/* Date */}
-                        <td className='px-4 py-3 text-center'>
-                          <div className='flex flex-col items-center leading-tight'>
-                            <span className='text-sm font-semibold text-gray-900'>{date}</span>
-                            <span className='text-xs text-gray-500'>{time}</span>
-                          </div>
-                        </td>
+                          {/* Customer (Name + Mobile) */}
+                          <td className='px-4 py-3'>
+                            <div className='flex flex-col leading-tight'>
+                              <span className='text-sm font-medium text-gray-900'>{p.booking.customerName}</span>
+                              <span className='text-xs text-gray-500'>{p.booking.phoneNumber}</span>
+                            </div>
+                          </td>
+                          {/* Date */}
+                          <td className='px-4 py-3 text-center'>
+                            <div className='flex flex-col items-center leading-tight'>
+                              <span className='text-sm font-semibold text-gray-900'>{date}</span>
+                              <span className='text-xs text-gray-500'>{time}</span>
+                            </div>
+                          </td>
 
-                        {/* Amount */}
-                        <td className='px-4 py-3 text-center font-semibold text-gray-900'>
-                          {formatCurrency(p.amount)}
-                        </td>
+                          {/* Payment Stage */}
+                          <td className='px-4 py-3 text-center'>
+                            <span
+                              className={`px-3 py-1 rounded-full text-xs font-semibold
+                            ${
+                              p.paymentStage === 'ADVANCE'
+                                ? 'bg-yellow-100 text-yellow-800'
+                                : p.paymentStage === 'CHECKIN'
+                                  ? 'bg-blue-100 text-blue-800'
+                                  : 'bg-green-100 text-green-800'
+                            }`}
+                            >
+                              {p.paymentStage === 'ADVANCE'
+                                ? 'Advance Payment'
+                                : p.paymentStage === 'CHECKIN'
+                                  ? 'Check-In Payment'
+                                  : 'Check-Out Payment'}
+                            </span>
+                          </td>
 
-                        {/* Method */}
-                        <td className='px-4 py-3'>
-                          <span className='px-2 py-1 bg-gray-100 rounded text-xs font-medium'>{p.methodText}</span>
-                        </td>
-                      </tr>
-                    )
-                  })}
+                          {/* Amount */}
+                          <td className='px-4 py-3 text-center font-semibold text-gray-900'>
+                            {formatCurrency(p.amount)}
+                          </td>
+
+                          {/* Method */}
+                          <td className='px-4 py-3'>
+                            <span className='px-2 py-1 bg-gray-100 rounded text-xs font-medium'>{p.methodText}</span>
+                          </td>
+                        </tr>
+                      )
+                    })}
                 </tbody>
               </table>
             </div>
