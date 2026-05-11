@@ -307,7 +307,9 @@ function DayDetailModal({ state, onClose }: { state: DayModalState; onClose: () 
 
   const isLeaveDay = status === 'paid-leave' || status === 'unpaid-leave' || leaveRequest
   const isAbsent = status === 'absent'
-  const isPresent = status === 'day-shift' || status === 'permission'
+  const isPresent =
+    status === 'day-shift' || status === 'night-shift' || status === 'permission' || status === 'half-day'
+  const canRevertToAbsent = status === 'permission'
 
   const handleRevertAttendance = async () => {
     try {
@@ -331,8 +333,6 @@ function DayDetailModal({ state, onClose }: { state: DayModalState; onClose: () 
       toast.success('Attendance reverted')
 
       onClose()
-
-      window.location.reload()
     } catch (err: any) {
       toast.error(err.message || 'Failed')
     }
@@ -469,20 +469,23 @@ function DayDetailModal({ state, onClose }: { state: DayModalState; onClose: () 
                   </div>
                 </div>
               )}
-              {/* Note */}
-              <div className='bg-amber-50 rounded-lg p-3 border border-amber-100'>
-                <p className='text-xs text-amber-700'>
-                  ⚠️ This will revert a attendance record. The employee will be marked as absent for this day.
-                </p>
-              </div>
-              {
-                <button
-                  onClick={handleRevertAttendance}
-                  className='w-full bg-red-600 hover:bg-red-700 text-white rounded-lg py-2.5 text-sm font-medium transition'
-                >
-                  Revert To Absent
-                </button>
-              }
+              {canRevertToAbsent && (
+                <>
+                  <div className='bg-amber-50 rounded-lg p-3 border border-amber-100'>
+                    <p className='text-xs text-amber-700'>
+                      ⚠️ This will revert this permission attendance. The employee will be marked as absent for this
+                      day.
+                    </p>
+                  </div>
+
+                  <button
+                    onClick={handleRevertAttendance}
+                    className='w-full bg-red-600 hover:bg-red-700 text-white rounded-lg py-2.5 text-sm font-medium transition'
+                  >
+                    Revert To Absent
+                  </button>
+                </>
+              )}
             </>
           )}
 
@@ -545,7 +548,7 @@ function LeaveRequestModal({ state, onClose, userId }: { state: any; onClose: ()
   const approveLeave = async () => {
     setIsSubmitting(true)
     try {
-      await fetch('/api/request-leave', {
+      await fetch('/api/leave-requests', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -557,7 +560,6 @@ function LeaveRequestModal({ state, onClose, userId }: { state: any; onClose: ()
       })
       toast.success('Leave approved')
       onClose()
-      window.location.reload()
     } catch {
       toast.error('Something went wrong')
     } finally {
@@ -568,7 +570,7 @@ function LeaveRequestModal({ state, onClose, userId }: { state: any; onClose: ()
   const rejectLeave = async () => {
     setIsSubmitting(true)
     try {
-      await fetch('/api/request-leave', {
+      await fetch('/api/leave-requests', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -579,7 +581,6 @@ function LeaveRequestModal({ state, onClose, userId }: { state: any; onClose: ()
       })
       toast.success('Leave rejected')
       onClose()
-      window.location.reload()
     } catch {
       toast.error('Something went wrong')
     } finally {
@@ -1215,25 +1216,40 @@ const Attendance = () => {
             <span className='ml-auto text-gray-400 italic'>Click attendance cells to view details</span>
           </div>
 
-          <div className='overflow-x-auto'>
-            <table className='min-w-max border-separate border-spacing-0 text-sm'>
-              <thead className='bg-gray-50'>
+          <div className='overflow-x-auto relative'>
+            <table className='min-w-max text-sm' style={{ borderCollapse: 'separate', borderSpacing: 0 }}>
+              <thead className='bg-gray-50' style={{ position: 'sticky', top: 0, zIndex: 30 }}>
                 <tr className='border-b border-gray-200'>
                   <th
-                    className='px-4 py-3 text-left font-semibold text-gray-600 border-r border-gray-200 bg-gray-50 text-xs uppercase tracking-wider'
-                    style={{ minWidth: 52 }}
+                    className='px-4 py-3 sticky left-0 z-20 text-left font-semibold text-gray-600 border-r border-gray-200 text-xs uppercase tracking-wider'
+                    style={{
+                      minWidth: 52,
+                      position: 'sticky',
+                      left: 0,
+                      backgroundColor: '#f9fafb'
+                    }}
                   >
                     #
                   </th>
                   <th
-                    className='px-4 py-3 text-left font-semibold text-gray-600 border-r border-gray-200 bg-gray-50 text-xs uppercase tracking-wider'
-                    style={{ minWidth: 160 }}
+                    className='px-4 py-3 sticky left-[52px] z-20 text-left font-semibold text-gray-600 border-r border-gray-200 text-xs uppercase tracking-wider'
+                    style={{
+                      minWidth: 160,
+                      position: 'sticky',
+                      left: '52px',
+                      backgroundColor: '#f9fafb'
+                    }}
                   >
                     Employee
                   </th>
                   <th
-                    className='px-4 py-3 text-left font-semibold text-gray-600 border-r border-gray-200 text-xs uppercase tracking-wider'
-                    style={{ minWidth: 120 }}
+                    className='px-4 py-3 sticky left-[212px] z-20 text-left font-semibold text-gray-600 border-r border-gray-200 text-xs uppercase tracking-wider'
+                    style={{
+                      minWidth: 120,
+                      position: 'sticky',
+                      left: '212px',
+                      backgroundColor: '#f9fafb'
+                    }}
                   >
                     Phone
                   </th>
@@ -1241,7 +1257,7 @@ const Attendance = () => {
                     <th
                       key={d}
                       className='px-1 py-3 text-center font-semibold text-gray-500 border-r border-gray-200 text-xs'
-                      style={{ minWidth: 40 }}
+                      style={{ minWidth: 40, backgroundColor: '#f9fafb' }}
                     >
                       {d}
                     </th>
@@ -1259,7 +1275,7 @@ const Attendance = () => {
                     <th
                       key={label}
                       className='px-3 py-3 text-center font-semibold text-gray-600 border-r last:border-r-0 border-gray-200 text-xs uppercase tracking-wider'
-                      style={{ minWidth: w }}
+                      style={{ minWidth: w, backgroundColor: '#f9fafb' }}
                     >
                       {label}
                     </th>
@@ -1272,29 +1288,49 @@ const Attendance = () => {
                   const hours = formatNumber(emp.totalWorkingHours, 1)
                   const rate = formatNumber(emp.attendanceRate, 1)
                   const even = idx % 2 === 0
+                  const rowBgColor = even ? '#ffffff' : '#f9fafb'
 
                   return (
                     <tr
                       key={emp.employeeId}
-                      className={`border-b border-gray-100 ${even ? 'bg-white' : 'bg-gray-50/40'} hover:bg-blue-50/40 transition-colors`}
+                      className={`border-b border-gray-100 ${even ? 'hover:bg-blue-50/50' : 'hover:bg-blue-50/50'}`}
+                      style={{ backgroundColor: rowBgColor }}
                     >
                       <td
-                        className='px-4 py-2.5 text-gray-400 text-xs border-r border-gray-100 bg-inherit font-medium'
-                        style={{ minWidth: 52 }}
+                        className='px-4 py-2.5 sticky left-0 z-20 text-gray-500 text-xs font-medium'
+                        style={{
+                          minWidth: 52,
+                          position: 'sticky',
+                          left: 0,
+                          backgroundColor: rowBgColor,
+                          borderRight: '1px solid #f3f4f6'
+                        }}
                       >
                         {idx + 1}
                       </td>
                       <td
-                        className='px-4 py-2.5 font-medium text-gray-900 border-r border-gray-100 bg-inherit text-sm'
-                        style={{ minWidth: 160 }}
+                        className='px-4 py-2.5 sticky left-[52px] z-20 font-medium text-gray-900 text-sm'
+                        style={{
+                          minWidth: 160,
+                          position: 'sticky',
+                          left: '52px',
+                          backgroundColor: rowBgColor,
+                          borderRight: '1px solid #f3f4f6'
+                        }}
                       >
                         {emp.employeeName}
                       </td>
                       <td
-                        className='px-4 py-2.5 text-gray-500 border-r border-gray-100 text-xs'
-                        style={{ minWidth: 120 }}
+                        className='px-4 py-2.5 sticky left-[212px] z-20 text-gray-600 text-xs'
+                        style={{
+                          minWidth: 120,
+                          position: 'sticky',
+                          left: '212px',
+                          backgroundColor: rowBgColor,
+                          borderRight: '1px solid #f3f4f6'
+                        }}
                       >
-                        {emp.employeePhone}
+                        {emp.employeePhone || '—'}
                       </td>
 
                       {dayNumbers.map(day => {
@@ -1305,8 +1341,8 @@ const Attendance = () => {
                         return (
                           <td
                             key={`${emp.employeeId}-${day}`}
-                            className='px-1 py-2.5 text-center border-r border-gray-100'
-                            style={{ minWidth: 40 }}
+                            className='px-1 py-2.5 text-center'
+                            style={{ minWidth: 40, borderRight: '1px solid #f3f4f6' }}
                           >
                             <button
                               onClick={() => {
@@ -1315,14 +1351,10 @@ const Attendance = () => {
                               disabled={!display.clickable}
                               title={display.tooltip}
                               className={`
-                                w-7 h-7 rounded text-xs font-bold border transition-all duration-150
-                                ${display.bg} ${display.text} ${display.border}
-                                ${
-                                  display.clickable
-                                    ? 'cursor-pointer hover:scale-110 hover:shadow-sm active:scale-95'
-                                    : 'cursor-default'
-                                }
-                              `}
+                      w-7 h-7 rounded text-xs font-bold border transition-all duration-150
+                      ${display.bg} ${display.text} ${display.border}
+                      ${display.clickable ? 'cursor-pointer hover:scale-110 hover:shadow-sm active:scale-95' : 'cursor-default opacity-60'}
+                    `}
                             >
                               {display.label}
                             </button>
@@ -1330,19 +1362,31 @@ const Attendance = () => {
                         )
                       })}
 
-                      <td className='px-3 py-2.5 text-center font-semibold text-emerald-700 border-r border-gray-100 text-sm'>
+                      <td
+                        className='px-3 py-2.5 text-center font-semibold text-emerald-700 text-sm'
+                        style={{ borderRight: '1px solid #f3f4f6' }}
+                      >
                         {emp.presentDays}
                       </td>
-                      <td className='px-3 py-2.5 text-center font-semibold text-red-600 border-r border-gray-100 text-sm'>
+                      <td
+                        className='px-3 py-2.5 text-center font-semibold text-red-600 text-sm'
+                        style={{ borderRight: '1px solid #f3f4f6' }}
+                      >
                         {emp.absentDays}
                       </td>
-                      <td className='px-3 py-2.5 text-center font-semibold text-amber-600 border-r border-gray-100 text-sm'>
+                      <td
+                        className='px-3 py-2.5 text-center font-semibold text-amber-600 text-sm'
+                        style={{ borderRight: '1px solid #f3f4f6' }}
+                      >
                         {emp.halfDays}
                       </td>
-                      <td className='px-3 py-2.5 text-center text-gray-600 border-r border-gray-100 text-sm'>
+                      <td
+                        className='px-3 py-2.5 text-center text-gray-700 text-sm'
+                        style={{ borderRight: '1px solid #f3f4f6' }}
+                      >
                         {hours}h
                       </td>
-                      <td className='px-3 py-2.5 text-center'>
+                      <td className='px-3 py-2.5 text-center' style={{ borderRight: '1px solid #f3f4f6' }}>
                         <span
                           className={`inline-flex px-2 py-0.5 rounded text-xs font-semibold ${
                             parseFloat(rate) >= 75
@@ -1355,15 +1399,19 @@ const Attendance = () => {
                           {rate}%
                         </span>
                       </td>
-                      <td className='px-3 py-2.5 text-center text-sm text-gray-700 border-r border-gray-100'>
+                      <td
+                        className='px-3 py-2.5 text-right text-sm text-gray-700'
+                        style={{ borderRight: '1px solid #f3f4f6' }}
+                      >
                         ₹{formatNumber(emp.monthlySalary, 2)}
                       </td>
-
-                      <td className='px-3 py-2.5 text-center text-sm text-red-600 border-r border-gray-100'>
+                      <td
+                        className='px-3 py-2.5 text-right text-sm text-red-600'
+                        style={{ borderRight: '1px solid #f3f4f6' }}
+                      >
                         ₹{formatNumber(emp.deduction, 2)}
                       </td>
-
-                      <td className='px-3 py-2.5 text-center text-sm font-semibold text-gray-900'>
+                      <td className='px-3 py-2.5 text-right text-sm font-semibold text-gray-900'>
                         ₹{formatNumber(emp.payableSalary, 2)}
                       </td>
                     </tr>
@@ -1371,40 +1419,61 @@ const Attendance = () => {
                 })}
               </tbody>
 
-              {/* Summary footer */}
-              <tfoot className='bg-gray-100 border-t-2 border-gray-300'>
-                <tr>
+              <tfoot style={{ position: 'sticky', bottom: 0, zIndex: 30 }}>
+                <tr className='bg-gray-100 border-t-2 border-gray-300'>
                   <td
                     colSpan={3}
-                    className='px-4 py-2.5 text-xs font-bold text-gray-600 border-r border-gray-300 left-0 bg-gray-100 uppercase tracking-wider'
+                    className='px-4 py-2.5 text-xs font-bold text-gray-600 uppercase tracking-wider'
+                    style={{
+                      position: 'sticky',
+                      left: 0,
+                      backgroundColor: '#f3f4f6',
+                      borderRight: '1px solid #d1d5db'
+                    }}
                   >
                     Summary
                   </td>
                   {dayNumbers.map(d => (
                     <td
                       key={`s-${d}`}
-                      className='px-1 py-2.5 text-center text-xs text-gray-400 border-r border-gray-200'
+                      className='px-1 py-2.5 text-center text-xs text-gray-400'
+                      style={{ borderRight: '1px solid #e5e7eb', backgroundColor: '#f3f4f6' }}
                     >
                       —
                     </td>
                   ))}
-                  <td className='px-3 py-2.5 text-center text-sm font-bold text-emerald-700 border-r border-gray-200'>
+                  <td
+                    className='px-3 py-2.5 text-center text-sm font-bold text-emerald-700'
+                    style={{ borderRight: '1px solid #e5e7eb', backgroundColor: '#f3f4f6' }}
+                  >
                     {reportData.reduce((s, e) => s + e.presentDays, 0)}
                   </td>
-                  <td className='px-3 py-2.5 text-center text-sm font-bold text-red-600 border-r border-gray-200'>
+                  <td
+                    className='px-3 py-2.5 text-center text-sm font-bold text-red-600'
+                    style={{ borderRight: '1px solid #e5e7eb', backgroundColor: '#f3f4f6' }}
+                  >
                     {reportData.reduce((s, e) => s + e.absentDays, 0)}
                   </td>
-                  <td className='px-3 py-2.5 text-center text-sm font-bold text-amber-600 border-r border-gray-200'>
+                  <td
+                    className='px-3 py-2.5 text-center text-sm font-bold text-amber-600'
+                    style={{ borderRight: '1px solid #e5e7eb', backgroundColor: '#f3f4f6' }}
+                  >
                     {reportData.reduce((s, e) => s + e.halfDays, 0)}
                   </td>
-                  <td className='px-3 py-2.5 text-center text-sm font-bold text-gray-700 border-r border-gray-200'>
+                  <td
+                    className='px-3 py-2.5 text-center text-sm font-bold text-gray-700'
+                    style={{ borderRight: '1px solid #e5e7eb', backgroundColor: '#f3f4f6' }}
+                  >
                     {formatNumber(
                       reportData.reduce((s, e) => s + parseFloat(formatNumber(e.totalWorkingHours)), 0),
                       1
                     )}
                     h
                   </td>
-                  <td className='px-3 py-2.5 text-center text-sm font-bold text-gray-700'>
+                  <td
+                    className='px-3 py-2.5 text-center text-sm font-bold text-gray-700'
+                    style={{ borderRight: '1px solid #e5e7eb', backgroundColor: '#f3f4f6' }}
+                  >
                     {formatNumber(
                       reportData.reduce((s, e) => s + parseFloat(formatNumber(e.attendanceRate)), 0) /
                         reportData.length,
@@ -1412,23 +1481,30 @@ const Attendance = () => {
                     )}
                     %
                   </td>
-                  <td className='px-3 py-2.5 text-center text-sm font-bold text-gray-700 border-r border-gray-200'>
+                  <td
+                    className='px-3 py-2.5 text-right text-sm font-bold text-gray-700'
+                    style={{ borderRight: '1px solid #e5e7eb', backgroundColor: '#f3f4f6' }}
+                  >
                     ₹
                     {formatNumber(
                       reportData.reduce((s, e) => s + (e.monthlySalary || 0), 0),
                       2
                     )}
                   </td>
-
-                  <td className='px-3 py-2.5 text-center text-sm font-bold text-red-600 border-r border-gray-200'>
+                  <td
+                    className='px-3 py-2.5 text-right text-sm font-bold text-red-600'
+                    style={{ borderRight: '1px solid #e5e7eb', backgroundColor: '#f3f4f6' }}
+                  >
                     ₹
                     {formatNumber(
                       reportData.reduce((s, e) => s + (e.deduction || 0), 0),
                       2
                     )}
                   </td>
-
-                  <td className='px-3 py-2.5 text-center text-sm font-bold text-gray-900'>
+                  <td
+                    className='px-3 py-2.5 text-right text-sm font-bold text-gray-900'
+                    style={{ backgroundColor: '#f3f4f6' }}
+                  >
                     ₹
                     {formatNumber(
                       reportData.reduce((s, e) => s + (e.payableSalary || 0), 0),

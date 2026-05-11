@@ -53,6 +53,7 @@ export const GET = withLogger(async (request: NextRequest) => {
             id: true,
             bookingref: true,
             bookingstatus: true,
+            createdAt: true,
             customer: {
               select: {
                 name: true,
@@ -91,22 +92,34 @@ export const GET = withLogger(async (request: NextRequest) => {
 
       const paymentIndex = bookingPayments.findIndex(bp => bp.id === p.id)
 
-      const isFirstPayment = paymentIndex === 0
       const isLastPayment = paymentIndex === bookingPayments.length - 1
 
       let paymentStage: 'ADVANCE' | 'CHECKIN' | 'CHECKOUT' = 'CHECKIN'
 
-      // Advance payment
-      if (p.isadvance && isFirstPayment) {
+      // Time difference between booking creation and payment
+      const bookingCreatedAt = p.booking?.createdAt
+      const paymentCreatedAt = p.createdAt
+
+      const diffMs =
+        bookingCreatedAt && paymentCreatedAt
+          ? Math.abs(new Date(paymentCreatedAt).getTime() - new Date(bookingCreatedAt).getTime())
+          : 0
+
+      const diffHours = diffMs / (1000 * 60 * 60)
+
+      // Advance only if payment happens significantly later
+      const isRealAdvancePayment = diffHours >= 1
+
+      if (p.isadvance && isRealAdvancePayment) {
         paymentStage = 'ADVANCE'
       }
 
-      // Final payment
+      // Last payment after stay completion
       else if (isLastPayment && bookingPayments.length > 1 && p.booking?.bookingstatus === 0) {
         paymentStage = 'CHECKOUT'
       }
 
-      // Middle or remaining payments
+      // Default
       else {
         paymentStage = 'CHECKIN'
       }

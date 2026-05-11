@@ -322,6 +322,7 @@ export async function GET(request: NextRequest) {
         phone: true,
         monthlySalary: true,
         createdAt: true,
+        type: true,
 
         requestLeaves: {
           where: {
@@ -489,33 +490,6 @@ export async function GET(request: NextRequest) {
           const isApproved = leave.requestStatus === 1
           const isPaidLeave = leave.leaveType === 1
 
-          if (leave.requestStatus === 0) {
-            dailyStatus[dayStr] = 'leave-pending'
-          } else if (leave.requestStatus === 1) {
-            dailyStatus[dayStr] = isPaidLeave ? 'paid-leave' : 'absent'
-          } else {
-            dailyStatus[dayStr] = 'leave-rejected'
-          }
-
-          dailyDetails[dayStr] = {
-            checkInTime: null,
-            checkOutTime: null,
-
-            checkInPhoto: null,
-            checkOutPhoto: null,
-
-            checkInLat: null,
-            checkInLng: null,
-
-            checkOutLat: null,
-            checkOutLng: null,
-
-            leaveId: leave.id,
-            leaveReason: leave.reason,
-            leaveStatus: leave.requestStatus,
-            leaveType: leave.leaveType
-          }
-
           dailyLeaveRequests[dayStr] = {
             id: leave.id,
             reason: leave.reason,
@@ -525,8 +499,29 @@ export async function GET(request: NextRequest) {
             startDate: leave.startDate
           }
 
-          // approved leave accounting
+          // APPROVED LEAVE ONLY
           if (isApproved) {
+            dailyStatus[dayStr] = isPaidLeave ? 'paid-leave' : 'absent'
+
+            dailyDetails[dayStr] = {
+              checkInTime: null,
+              checkOutTime: null,
+
+              checkInPhoto: null,
+              checkOutPhoto: null,
+
+              checkInLat: null,
+              checkInLng: null,
+
+              checkOutLat: null,
+              checkOutLng: null,
+
+              leaveId: leave.id,
+              leaveReason: leave.reason,
+              leaveStatus: leave.requestStatus,
+              leaveType: leave.leaveType
+            }
+
             if (isPaidLeave) {
               paidLeaveDays++
             } else {
@@ -536,8 +531,29 @@ export async function GET(request: NextRequest) {
             continue
           }
 
-          // pending/rejected leave should not count
-          if (dailyStatus[dayStr] === 'leave-pending' || dailyStatus[dayStr] === 'leave-rejected') {
+          // PENDING LEAVE
+          if (leave.requestStatus === 0) {
+            dailyStatus[dayStr] = 'leave-pending'
+
+            dailyDetails[dayStr] = {
+              checkInTime: null,
+              checkOutTime: null,
+
+              checkInPhoto: null,
+              checkOutPhoto: null,
+
+              checkInLat: null,
+              checkInLng: null,
+
+              checkOutLat: null,
+              checkOutLng: null,
+
+              leaveId: leave.id,
+              leaveReason: leave.reason,
+              leaveStatus: leave.requestStatus,
+              leaveType: leave.leaveType
+            }
+
             continue
           }
         }
@@ -687,7 +703,7 @@ export async function GET(request: NextRequest) {
       const effectiveUnpaidDays = unpaidLeaveDays + absentDays + permissionDays + halfDays * 0.5
       const deduction = Number((effectiveUnpaidDays * perDaySalary).toFixed(2))
 
-      const payableSalary = Number((monthlySalary - deduction).toFixed(2))
+      const payableSalary = Math.max(0, Number((monthlySalary - deduction).toFixed(2)))
 
       return {
         employeeId: employee.id,
