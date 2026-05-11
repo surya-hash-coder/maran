@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { Prisma, PrismaClient } from '@prisma/client'
+import { Prisma } from '@prisma/client'
 import jwt from 'jsonwebtoken'
 import { sendSMS } from '@/utils/sendsms'
 import { prisma } from '@/libs/prisma'
@@ -35,6 +35,15 @@ export const GET = withLogger(async (req: NextRequest) => {
     }
 
     const nowInUserTZ = toZonedTime(new Date(), USER_TIMEZONE)
+
+    // Option 1: Cancel after 24 hours (next day same time)
+    const cancelAfterHours = parseInt(process.env.CANCEL_ADVANCE_BOOKING_AFTER_HOURS || '12')
+    const cancelTime = new Date(nowInUserTZ.getTime() - cancelAfterHours * 60 * 60 * 1000)
+    const cancelTimeUTC = fromZonedTime(cancelTime, USER_TIMEZONE)
+
+    // Option 2: Or use the original approach but only if booking is older than 24 hours
+    // Comment out or remove the automatic midnight cancellation
+    /*
     const todayStartIST = new Date(nowInUserTZ.getFullYear(), nowInUserTZ.getMonth(), nowInUserTZ.getDate(), 0, 0, 0, 0)
     const todayStartUTC = fromZonedTime(todayStartIST, USER_TIMEZONE)
 
@@ -46,6 +55,22 @@ export const GET = withLogger(async (req: NextRequest) => {
       },
       data: {
         bookingstatus: 3
+      }
+    })
+    */
+
+    // Only cancel advance bookings that are older than specified hours
+    // This gives customers time to check in even if they arrive late
+    await prisma.booking.updateMany({
+      where: {
+        bookingstatus: 2,
+        status: true,
+        date: { lt: cancelTimeUTC } // Only cancel if booking date is older than cancelTime
+      },
+      data: {
+        bookingstatus: 3
+        // Optional: Add a cancellation reason
+        // cancellationReason: `Auto-cancelled after ${cancelAfterHours} hours`
       }
     })
 
@@ -215,7 +240,8 @@ export const GET = withLogger(async (req: NextRequest) => {
         date: booking.date,
         dateUTC: booking.date,
         bookingstatus: booking.bookingstatus,
-
+        ismmt: booking.is_mmt,
+        isonline: booking.isonline,
         customerName: booking.customer.name,
         customerPhone: booking.customer.phoneNumber,
         bookedBy: booking.bookedBy?.name || null,

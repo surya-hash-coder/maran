@@ -17,6 +17,7 @@ type Booking = {
     bookedRooms: any;
     id: number;
     checkIn: string;
+    ismmt: boolean;
     checkOut: string;
     occupancy: number;
     customer?: { name: string };
@@ -52,6 +53,7 @@ type BookingType = {
     id: number;
     bookingref: string;
     isonline: boolean;
+    ismmt: boolean;
     bookedRooms: BookedRoom[];
 };
 interface BookingFilters {
@@ -692,7 +694,19 @@ export default function BookingTable() {
                                                 {/* Customer */}
                                                 <td className="px-6 py-4 whitespace-nowrap border-r border-b">
                                                     <div className="flex flex-col">
-                                                        <span className="text-gray-900 font-medium">{booking.customerName}</span>
+                                                        <div className="flex items-center gap-2 flex-wrap">
+                                                            <span className="text-gray-900 font-medium">{booking.customerName}</span>
+                                                            {booking.ismmt && (
+                                                                <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-purple-100 text-purple-800">
+                                                                    MMT
+                                                                </span>
+                                                            )}
+                                                            {booking.isonline && !booking.ismmt && (
+                                                                <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800">
+                                                                    Online
+                                                                </span>
+                                                            )}
+                                                        </div>
                                                         <span className="text-gray-500 text-sm">{booking.customerPhone}</span>
                                                     </div>
                                                 </td>

@@ -669,6 +669,7 @@ interface Employee {
     id: number
     name: string
     phone: string
+    type: number
     monthlySalary: number
     isActive: boolean
     status: boolean
@@ -684,6 +685,7 @@ interface EmployeeFormData {
     phone: string
     password: string
     confirmPassword: string
+    type: number
     monthlySalary: number
     isActive: boolean
     status: boolean
@@ -773,6 +775,12 @@ export default function EmployeeMasterPage() {
                     handleCloseDialog()
                 }
             } else {
+                const updateData: any = { ...data }
+                if (!updateData.password || updateData.password === '') {
+                    delete updateData.password
+                    delete updateData.confirmPassword
+                }
+
                 const response = await axios.put(`/api/employee/${selectedEmployee?.id}`, data)
                 if (response.data.success) {
                     toast.success('Employee updated successfully')
@@ -825,6 +833,7 @@ export default function EmployeeMasterPage() {
         setDialogMode('edit')
         setValue('name', employee.name)
         setValue('phone', employee.phone)
+        setValue('type', employee.type)
         setValue('isActive', employee.isActive)
         setValue('status', employee.status)
         setValue('monthlySalary', employee.monthlySalary)
@@ -838,6 +847,8 @@ export default function EmployeeMasterPage() {
             name: '',
             phone: '',
             password: '',
+            confirmPassword: '',
+            type: 0,
             isActive: true,
             status: true,
             monthlySalary: 0
@@ -1031,6 +1042,7 @@ export default function EmployeeMasterPage() {
                             <TableCell>Sl.No</TableCell>
                             <TableCell>Name</TableCell>
                             <TableCell>Phone</TableCell>
+                            <TableCell>Employee Type</TableCell>
                             <TableCell>Active Status</TableCell>
                             <TableCell>Account Status</TableCell>
                             <TableCell>Attendances</TableCell>
@@ -1058,6 +1070,13 @@ export default function EmployeeMasterPage() {
                                     <TableCell>{index + 1}</TableCell>
                                     <TableCell>{employee.name}</TableCell>
                                     <TableCell>{employee.phone}</TableCell>
+                                    <TableCell>
+                                        <Chip
+                                            label={employee.type === 0 ? 'Regular' : 'Shift'}
+                                            color={employee.type === 0 ? 'primary' : 'warning'}
+                                            size='small'
+                                        />
+                                    </TableCell>
                                     <TableCell>
                                         <Chip
                                             label={employee.isActive ? 'Active' : 'Inactive'}
@@ -1183,7 +1202,12 @@ export default function EmployeeMasterPage() {
                             type={showConfirmPassword ? 'text' : 'password'}
                             {...register('confirmPassword', {
                                 required: dialogMode === 'add' ? 'Confirm Password is required' : false,
-                                validate: value => value === password || 'Passwords do not match'
+                                validate: value => {
+                                    if (dialogMode === 'edit' && (!password || password === '')) {
+                                        return true
+                                    }
+                                    return value === password || 'Passwords do not match'
+                                }
                             })}
                             error={!!errors.confirmPassword}
                             helperText={
@@ -1200,6 +1224,25 @@ export default function EmployeeMasterPage() {
                                 )
                             }}
                         />
+                        <TextField
+                            select
+                            fullWidth
+                            label='Employee Type'
+                            margin='normal'
+                            defaultValue={0}
+                            {...register('type', {
+                                valueAsNumber: true,
+                                required: 'Employee type is required'
+                            })}
+                            error={!!errors.type}
+                            helperText={errors.type?.message}
+                            SelectProps={{
+                                native: true
+                            }}
+                        >
+                            <option value={0}>Regular</option>
+                            <option value={1}>Shift</option>
+                        </TextField>
                         <TextField
                             fullWidth
                             label='Monthly Salary'

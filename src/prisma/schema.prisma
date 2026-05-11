@@ -157,7 +157,7 @@ model user {
   name           String             @unique
   email          String             @unique
   password       String
-  role           Int                @default(0)
+  role           Int                @default(0) // 0 - Staff, 1 - Admin, 2 - Manager
   createdAt      DateTime           @default(now())
   address        String
   phone          String             @unique
@@ -364,6 +364,7 @@ model Employee {
   phone         String          @unique @db.VarChar(20)
   password      String          @db.VarChar(255)
   isActive      Boolean         @default(true)
+  type          Int // 0 - Regular, 1 - Shift
   monthlySalary Float?
   createdAt     DateTime        @default(now()) @map("created_at")
   updatedAt     DateTime        @updatedAt @map("updated_at")
@@ -389,6 +390,7 @@ model Attendance {
   checkOutLng   Float?    @map("check_out_lng")
   createdAt     DateTime  @default(now()) @map("created_at")
   updatedAt     DateTime  @updatedAt @map("updated_at")
+  status        Boolean   @default(true)
 
   employee Employee @relation(fields: [employeeId], references: [id])
 
@@ -477,6 +479,8 @@ model request_leave {
   reason        String   @db.VarChar(500)
   userId        Int?     @map("approved_by") // user id
   requestStatus Int      @default(0) @map("request_status") // 0 -pending, 1- approved, 2 - rejected
+  leaveType     Int?     @map("leave_type") // 0 - unpaid, 1 - paid 
+  paidDays      Float?   @default(0) @map("paid_days")
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
   status        Boolean  @default(true)

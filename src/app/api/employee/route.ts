@@ -37,6 +37,7 @@ export async function GET(request: NextRequest) {
         id: true,
         name: true,
         phone: true,
+        type: true,
         isActive: true,
         status: true,
         monthlySalary: true,
@@ -67,7 +68,7 @@ export async function GET(request: NextRequest) {
 // POST create new employee
 export async function POST(request: NextRequest) {
   try {
-    const { name, phone, password, isActive, status, monthlySalary } = await request.json()
+    const { name, phone, type, password, isActive, status, monthlySalary } = await request.json()
 
     // Validate input
     if (!name || !phone || !password) {
@@ -91,6 +92,7 @@ export async function POST(request: NextRequest) {
       data: {
         name,
         phone,
+        type,
         password: hashedPassword,
         isActive: isActive !== undefined ? isActive : true,
         status: status !== undefined ? status : true,

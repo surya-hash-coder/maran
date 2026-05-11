@@ -1,6 +1,5 @@
 // /app/api/users/route.ts
 import { NextRequest, NextResponse } from 'next/server'
-import { Prisma, PrismaClient } from '@prisma/client'
 import jwt from 'jsonwebtoken'
 import bcrypt from 'bcryptjs'
 import { prisma } from '@/libs/prisma'
@@ -24,6 +23,9 @@ export const GET = withLogger(async (req: NextRequest) => {
     }
 
     const users = await prisma.user.findMany({
+      where: {
+        status: true
+      },
       select: {
         id: true,
         name: true,

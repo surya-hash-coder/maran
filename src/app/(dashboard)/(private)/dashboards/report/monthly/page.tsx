@@ -415,7 +415,7 @@ export default function MonthlyReportPage() {
   const [downloadingZip, setDownloadingZip] = useState(false)
 
   const currentYear = new Date().getFullYear()
-  const years = Array.from({ length: 10 }, (_, i) => currentYear - i)
+  const years = Array.from({ length: currentYear - 2024 }, (_, i) => 2025 + i).reverse()
   const months = [
     { value: '01', label: 'January' },
     { value: '02', label: 'February' },
@@ -556,7 +556,7 @@ export default function MonthlyReportPage() {
         <div className='bg-white rounded-lg shadow-md p-6 mb-6'>
           <h1 className='text-2xl font-bold text-gray-800 mb-6 flex items-center gap-2'>
             <Calendar className='w-6 h-6' />
-            Monthly Bookings Report
+            Monthly Bookings Report (Bill Master)
           </h1>
 
           {/* Filters Section */}
@@ -814,20 +814,18 @@ export default function MonthlyReportPage() {
                         <td className='px-6 py-4 whitespace-nowrap text-sm text-gray-900'>{row.invoiceId}</td>
                         <td className='px-6 py-4 whitespace-nowrap text-sm'>
                           <span
-                            className={`px-2 py-1 rounded-full text-xs font-medium ${
-                              row.customerType === 'company' ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-800'
-                            }`}
+                            className={`px-2 py-1 rounded-full text-xs font-medium ${row.customerType === 'company' ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-800'
+                              }`}
                           >
                             {row.customerType}
                           </span>
                         </td>
                         <td className='px-6 py-4 whitespace-nowrap text-sm'>
                           <span
-                            className={`px-2 py-1 rounded-full text-xs font-medium ${
-                              row.gstType === 'central'
+                            className={`px-2 py-1 rounded-full text-xs font-medium ${row.gstType === 'central'
                                 ? 'bg-purple-100 text-purple-800'
                                 : 'bg-green-100 text-green-800'
-                            }`}
+                              }`}
                           >
                             {row.gstType}
                           </span>
@@ -843,13 +841,12 @@ export default function MonthlyReportPage() {
                         </td>
                         <td className='px-6 py-4 whitespace-nowrap text-sm text-gray-900'>
                           <span
-                            className={`px-2 py-1 rounded-full text-xs font-medium ${
-                              row.payType === 'cash'
+                            className={`px-2 py-1 rounded-full text-xs font-medium ${row.payType === 'cash'
                                 ? 'bg-green-100 text-green-800'
                                 : row.payType === 'card'
                                   ? 'bg-purple-100 text-purple-800'
                                   : 'bg-orange-100 text-orange-800'
-                            }`}
+                              }`}
                           >
                             {row.payType}
                           </span>

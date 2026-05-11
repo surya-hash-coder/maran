@@ -74,6 +74,7 @@ type BookingWithPayments = BaseBooking & {
     arriveFrom?: string
     checkIn: string
     checkOut: string
+    ismmt: boolean
     occupancy: number
     pendingAmount: number
     bookedRooms?: BookedRoom[]
@@ -1416,12 +1417,21 @@ export default function RequestBookingPage() {
                                         </td>
 
                                         <td className='py-4 px-4'>
-                                            <div className='font-medium text-gray-900'>
-                                                {booking.customerName || <span className='text-gray-400'>-</span>}
+                                            <div className='flex items-start justify-between gap-2'>
+                                                <div className='flex-1 min-w-0'>
+                                                    <div className='font-medium text-gray-900 truncate'>
+                                                        {booking.customerName || <span className='text-gray-400'>-</span>}
+                                                    </div>
+                                                    {booking.customerPhone && (
+                                                        <div className='text-sm text-gray-500 mt-1'>{booking.customerPhone}</div>
+                                                    )}
+                                                </div>
+                                                {booking.ismmt && (
+                                                    <span className='flex-shrink-0 bg-blue-100 text-blue-800 text-sm font-semibold px-2 py-1 rounded whitespace-nowrap'>
+                                                        MMT
+                                                    </span>
+                                                )}
                                             </div>
-                                            {booking.customerPhone && (
-                                                <div className='text-sm text-gray-500 mt-1'>{booking.customerPhone}</div>
-                                            )}
                                         </td>
 
                                         <td className='py-4 px-4'>
@@ -1730,7 +1740,10 @@ export default function RequestBookingPage() {
                         fetchBookings()
                         setEditingBooking(null)
                     }}
-                // onUpdate={(updatedBooking) => {
+                    onUpdate={() => {
+                        fetchBookings()
+                        setEditingBooking(null)
+                    }}                // onUpdate={(updatedBooking) => {
                 //     // Update your local state or refetch data
                 //     setBookings(bookings.map(b => b.id === updatedBooking.id ? updatedBooking : b));
                 // }}
