@@ -200,7 +200,109 @@ export default function BillingTable() {
             const contentDisposition = response.headers.get('Content-Disposition');
             const filenameMatch = contentDisposition?.match(/filename="?([^"]+)"?/);
             const filename = filenameMatch?.[1] ?? `invoice-${bookingId}.pdf`;
-                    
+
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename; // ✅ Now uses "MR-24-25-0467.pdf"
+            a.style.display = 'none';
+
+            document.body.appendChild(a);
+
+            // Trigger download
+            a.click();
+
+            // Multiple cleanup strategies
+            const finalCleanup = () => {
+                try {
+                    window.URL.revokeObjectURL(url);
+                    if (document.body.contains(a)) {
+                        document.body.removeChild(a);
+                    }
+                } catch (cleanupError) {
+                    console.warn('Cleanup error:', cleanupError);
+                }
+                cleanup();
+            };
+
+            // Strategy 1: Listen for browser download events
+            const handleVisibilityChange = () => {
+                if (document.visibilityState === 'visible') {
+                    setTimeout(finalCleanup, 1000);
+                    document.removeEventListener('visibilitychange', handleVisibilityChange);
+                }
+            };
+            document.addEventListener('visibilitychange', handleVisibilityChange);
+
+            // Strategy 2: Focus/blur events (when user switches tabs/windows)
+            const handleWindowFocus = () => {
+                setTimeout(finalCleanup, 500);
+                window.removeEventListener('focus', handleWindowFocus);
+            };
+            window.addEventListener('focus', handleWindowFocus);
+
+            // Strategy 3: Fallback timeout
+            setTimeout(finalCleanup, 3000);
+
+        } catch (error) {
+            console.error('Error downloading PDF:', error);
+
+            // Show user-friendly error message
+            const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+            alert(`Failed to download invoice: ${errorMessage}. Please try again.`);
+
+            cleanup();
+        }
+    };
+
+    const handlePdf1 = async (bookingId: string) => {
+        let timeoutId: NodeJS.Timeout | null = null;
+        let cleanupExecuted = false;
+
+        const cleanup = () => {
+            if (cleanupExecuted) return;
+            cleanupExecuted = true;
+
+            if (timeoutId) {
+                clearTimeout(timeoutId);
+            }
+            setIsLoading(false);
+        };
+
+        try {
+            setDropdownState({ id: null, x: 0, y: 0 });
+            setIsLoading(true);
+
+            // Set maximum timeout for the entire operation
+            timeoutId = setTimeout(() => {
+                console.warn('PDF download operation timed out');
+                cleanup();
+            }, 30000); // 30 seconds
+
+            const response = await fetch('/api/invoices/pdf/service', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ bookingId }),
+            });
+
+            if (!response.ok) {
+                const errorText = await response.text();
+                throw new Error(`Failed to generate PDF: ${response.status} - ${errorText}`);
+            }
+
+            const blob = await response.blob();
+
+            // Validate blob
+            if (blob.size === 0) {
+                throw new Error('Generated PDF is empty');
+            }
+
+            const contentDisposition = response.headers.get('Content-Disposition');
+            const filenameMatch = contentDisposition?.match(/filename="?([^"]+)"?/);
+            const filename = filenameMatch?.[1] ?? `invoice-${bookingId}.pdf`;
+
             const url = window.URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
@@ -843,6 +945,28 @@ export default function BillingTable() {
     `}
                                                                             />
                                                                             <span>Download Invoice</span>
+                                                                        </button>
+                                                                        {/* Download Invoice with service*/}
+                                                                        <button
+                                                                            onClick={(e) => {
+                                                                                e.stopPropagation();
+                                                                                if (booking.is_mmt) return;
+                                                                                handlePdf1(booking.id);
+                                                                                setDropdownState({ id: null, x: 0, y: 0 });
+                                                                            }}
+                                                                            disabled={booking.is_mmt}
+                                                                            className={`flex items-center w-full px-4 py-3 text-sm transition-colors duration-150 group
+    ${booking.is_mmt
+                                                                                    ? 'text-gray-400 cursor-not-allowed bg-gray-50'
+                                                                                    : 'text-gray-700 hover:bg-green-50 hover:text-green-600'
+                                                                                }`}
+                                                                        >
+                                                                            <Download
+                                                                                className={`w-4 h-4 mr-3
+      ${booking.is_mmt ? 'text-gray-400' : 'text-green-500 group-hover:text-green-600'}
+    `}
+                                                                            />
+                                                                            <span>Download with service</span>
                                                                         </button>
 
 

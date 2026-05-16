@@ -920,8 +920,8 @@ const EditBookingModal: React.FC<EditBookingModalProps> = ({ booking, onClose, o
                     roomChanges,
                     bookedRooms: formData.bookedRooms.map((room: any) => ({
                         ...room,
-                        checkIn: new Date(room.checkIn).toISOString(),
-                        checkOut: new Date(room.checkOut).toISOString()
+                        checkIn: new Date(room.checkIn),
+                        checkOut: new Date(room.checkOut)
                     }))
                 }),
             });

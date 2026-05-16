@@ -1437,7 +1437,7 @@ export const EditAdvanceBookingModal = ({ booking, onClose, onUpdate }: EditBook
 
         setIsSubmitting(true);
         try {
-            const checkIn = new Date(data.checkIn).toISOString();
+            const checkIn = new Date(data.checkIn);
 
             const response = await fetch('/api/advance-booking/update', {
                 method: 'PUT',
@@ -1466,8 +1466,8 @@ export const EditAdvanceBookingModal = ({ booking, onClose, onUpdate }: EditBook
                     bookedRooms: bookedRooms.map(room => ({
                         id: room.id,
                         roomId: room.roomId,
-                        checkIn: new Date(room.checkIn).toISOString(),
-                        checkOut: new Date(room.checkOut).toISOString(),
+                        checkIn: new Date(room.checkIn),
+                        checkOut: new Date(room.checkOut),
                         adults: Number(room.adults),
                         children: Number(room.children),
                         extraBeds: Number(room.extraBeds),

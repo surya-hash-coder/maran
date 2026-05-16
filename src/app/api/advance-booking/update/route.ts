@@ -6,20 +6,11 @@ import { fromZonedTime, toZonedTime } from 'date-fns-tz'
 
 const USER_TIMEZONE = 'Asia/Kolkata' // IST = UTC+5:30
 
-// Helper function to convert local datetime to UTC for storage
 const localToUTC = (localDateTime: string): Date => {
   if (!localDateTime) return new Date()
   // Parse the local datetime string and convert to UTC
   const zonedDate = fromZonedTime(localDateTime, USER_TIMEZONE)
   return zonedDate
-}
-
-// Helper function to convert UTC to local datetime for display
-const utcToLocal = (utcDate: Date): string => {
-  if (!utcDate) return ''
-  const zonedDate = toZonedTime(utcDate, USER_TIMEZONE)
-  // Format to YYYY-MM-DDThh:mm
-  return zonedDate.toISOString().slice(0, 16)
 }
 
 export const PUT = withLogger(async (req: NextRequest) => {

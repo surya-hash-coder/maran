@@ -14,12 +14,6 @@ const localToUTC = (localDateTime: string): Date => {
   return zonedDate
 }
 
-// Helper function to convert UTC to local datetime for display
-const utcToLocal = (utcDate: Date): string => {
-  if (!utcDate) return ''
-  const zonedDate = toZonedTime(utcDate, USER_TIMEZONE)
-  return zonedDate.toISOString().slice(0, 16)
-}
 function verifyToken(req: NextRequest) {
   const authHeader = req.headers.get('authorization')
   if (!authHeader) throw new Error('Missing Authorization header')
