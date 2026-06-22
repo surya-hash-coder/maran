@@ -5,13 +5,14 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { TransparentLoader } from '@/components/transparent'
 import { toast } from 'react-toastify'
 import { toZonedTime, formatInTimeZone } from 'date-fns-tz'
+
 export default function CheckoutPage() {
   const [billingData, setBillingData] = useState(null)
   const [billingError, setBillingError] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [paymentMethod, setPaymentMethod] = useState(0)
-  const [paymentNote, setPaymentNote] = useState('Final payment at checkout')
+  const [paymentNote, setPaymentNote] = useState('')
   const [referenceNumber, setReferenceNumber] = useState('')
   const [isPaying, setIsPaying] = useState(false)
   const [paymentError, setPaymentError] = useState(null)
@@ -30,6 +31,7 @@ export default function CheckoutPage() {
   const [checkoutDateTime, setCheckoutDateTime] = useState('')
   const [isEditingCheckout, setIsEditingCheckout] = useState(false)
   const [issave, setissave] = useState(false)
+  const [isProcessingRefund, setIsProcessingRefund] = useState(false)
   const router = useRouter()
   const combinedDateTime = `${checkoutDate}T${checkoutTime}:00`
   const paymentMethodMap = {
@@ -53,6 +55,14 @@ export default function CheckoutPage() {
         console.log('booking checkout', result.data)
         if (result.success) {
           setBillingData(result.data)
+          // Reset refund-related states when new data loads
+          setPaymentMethod(0)
+          setReferenceNumber('')
+          setSelectedMethod('')
+          setPaymentNote('')
+          setamount('')
+          setPaymentSuccess(false)
+          setPaymentError(null)
         } else {
           setBillingError(result.error || 'Failed to load billing details')
         }
@@ -64,6 +74,7 @@ export default function CheckoutPage() {
       }
     }
   }
+
   useEffect(() => {
     fetchBillingData(currentDateTime)
   }, [id])
@@ -72,18 +83,123 @@ export default function CheckoutPage() {
     return billingData?.serviceCharges?.reduce((sum, s) => sum + Number(s.price), 0) || 0
   }
 
-  const handlePayment = async () => {
-    if (!billingData) return
+  const validateRefund = () => {
+    if (!paymentMethod || paymentMethod === undefined) {
+      toast.error('Please select a payment method for refund')
+      return false
+    }
+
+    const refundAmount = parseFloat(amount)
+    if (isNaN(refundAmount) || refundAmount <= 0) {
+      toast.error('Please enter a valid refund amount')
+      return false
+    }
+
+    const maxRefund = Math.abs(billingData.balanceDue)
+    if (refundAmount > maxRefund) {
+      toast.error(`Refund amount cannot exceed ${formatCurrency(maxRefund)}`)
+      return false
+    }
+
+    // Validate transaction details for card/online refunds
+    if (paymentMethod === 1 || paymentMethod === 2) {
+      if (!referenceNumber || referenceNumber.trim() === '') {
+        toast.error('Please enter transaction reference number for refund')
+        return false
+      }
+      if (!selectedMethod || selectedMethod === '') {
+        toast.error('Please select bank account for refund')
+        return false
+      }
+    }
+
+    return true
+  }
+
+  const validatePayment = () => {
     if (paymentMethod == null || amount == null || amount <= 0) {
       toast.error('Payment field is empty')
-      return
+      return false
     }
+
+    if ((paymentMethod === 1 || paymentMethod === 2) && !referenceNumber) {
+      toast.error('Please enter transaction reference number')
+      return false
+    }
+
+    if ((paymentMethod === 1 || paymentMethod === 2) && (!selectedMethod || selectedMethod === '')) {
+      toast.error('Please select bank account')
+      return false
+    }
+
+    return true
+  }
+
+  // Update the handleRefund function in your CheckoutPage component
+  const handleRefund = async () => {
+    if (!billingData) return
+    if (!validateRefund()) return
+
+    setIsProcessingRefund(true)
+    setPaymentError(null)
+    setPaymentSuccess(false)
+
+    const refundNote = `Refund processed. ${paymentNote || ''}`
+
+    try {
+      const response = await fetch(`/api/checkout/process-refund`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          bookingId: parseInt(id),
+          amount: parseFloat(amount),
+          method: paymentMethod,
+          note: refundNote,
+          transact: referenceNumber,
+          bank: paymentMethod !== 0 ? parseInt(selectedMethod) : 0,
+          totalAmount: billingData.grandTotal,
+          paid: billingData.totalPayments,
+          balance: billingData.balanceDue,
+          checkoutDate: checkoutDateTime || billingData.checkOut,
+          serviceAmount: getServiceAmount(),
+          isRefund: true
+        })
+      })
+
+      const result = await response.json()
+
+      if (result.success) {
+        setPaymentSuccess(true)
+        toast.success(result.message)
+        setTimeout(() => {
+          router.back()
+        }, 1500)
+      } else {
+        setPaymentError(result.error || 'Refund failed')
+        toast.error(result.error || 'Refund failed')
+      }
+    } catch (err) {
+      setPaymentError('An error occurred during refund processing')
+      toast.error('An error occurred during refund processing')
+      console.error(err)
+    } finally {
+      setIsProcessingRefund(false)
+    }
+  }
+
+  const handlePayment = async () => {
+    if (!billingData) return
+    if (!validatePayment()) return
+
     setIsPaying(true)
     setPaymentError(null)
     setPaymentSuccess(false)
-    const finalNote =
-      paymentMethod === 'ONLINE' ? `${paymentNote}${paymentNote ? ' | ' : ''}Ref: ${referenceNumber}` : paymentNote
+
+    const finalNote = paymentNote || 'Final payment at checkout'
     const combinedDateTime = `${checkoutDate}T${checkoutTime}:00`
+
     try {
       const response = await fetch(`/api/checkout/process-payment`, {
         method: 'POST',
@@ -110,10 +226,13 @@ export default function CheckoutPage() {
 
       if (result.success) {
         setPaymentSuccess(true)
-        toast.success('Amount paid successfully and checkout the room')
-        router.back()
+        toast.success('Amount paid successfully and checkout completed')
+        setTimeout(() => {
+          router.back()
+        }, 1500)
       } else {
         setPaymentError(result.error || 'Payment failed')
+        toast.error(result.error || 'Payment failed')
       }
     } catch (err) {
       setPaymentError('An error occurred during payment processing')
@@ -144,11 +263,10 @@ export default function CheckoutPage() {
       const result = await response.json()
 
       if (result.success) {
-        // Show success message
         toast.success(result.message || 'Checkout completed successfully')
-
-        // Refresh the page or redirect
-        router.back()
+        setTimeout(() => {
+          router.back()
+        }, 1500)
       } else {
         toast.error(result.error || 'Checkout failed')
       }
@@ -159,10 +277,10 @@ export default function CheckoutPage() {
       setIsCheckingOut(false)
     }
   }
+
   useEffect(() => {
     const updateCurrentTime = () => {
       const now = new Date()
-      // Create a proper Indian timezone date object
       const indianTimeString = now.toLocaleString('en-US', { timeZone: 'Asia/Kolkata' })
       const indianTime = new Date(indianTimeString)
       setCurrentDateTime(indianTime)
@@ -176,21 +294,19 @@ export default function CheckoutPage() {
   const getDateTimeComponents = dateString => {
     const dateObj = new Date(dateString)
     const date = dateObj.toISOString().split('T')[0]
-    const time = dateObj.toISOString().split('T')[1].slice(0, 5) // "HH:mm"
+    const time = dateObj.toISOString().split('T')[1].slice(0, 5)
     return { date, time }
   }
 
   useEffect(() => {
     if (billingData?.checkOut) {
       const { date, time } = getDateTimeComponents(billingData.checkOut)
-      console.log('date, time:', { date, time }) // "HH:mm" format
-
       setCheckoutDate(date)
-      setCheckoutTime(time) // Store in "HH:mm" format
+      setCheckoutTime(time)
 
       if (!originalCheckoutDate && !originalCheckoutTime) {
         setOriginalCheckoutDate(date)
-        setOriginalCheckoutTime(time) // Store original in "HH:mm"
+        setOriginalCheckoutTime(time)
       }
     }
   }, [billingData?.checkOut, originalCheckoutDate, originalCheckoutTime])
@@ -210,6 +326,7 @@ export default function CheckoutPage() {
       currency: 'INR'
     }).format(value)
   }
+
   const formatDate = date => {
     const d = new Date(date)
     return isNaN(d.getTime())
@@ -252,7 +369,6 @@ export default function CheckoutPage() {
         setOriginalCheckoutTime(checkoutTime)
         setIsEditingCheckout(false)
         setCheckoutDateTime(combinedDateTime.toISOString())
-        // Optional success toast
         toast.success('Checkout time updated successfully')
       } else {
         setBillingError(result.error || 'Failed to load billing details')
@@ -266,10 +382,12 @@ export default function CheckoutPage() {
       setLoading(false)
     }
   }
+
   const toLocalDateTimeString = (date, timeZone = 'Asia/Kolkata') => {
     const zonedDate = toZonedTime(new Date(date), timeZone)
     return formatInTimeZone(zonedDate, timeZone, "yyyy-MM-dd'T'HH:mm")
   }
+
   return (
     <div className=''>
       {loading ? (
@@ -278,7 +396,7 @@ export default function CheckoutPage() {
         <>
           <div className='min-h-screen bg-gray-100'>
             {/* Header with Back Arrow */}
-            <div className='bg-white shadow-sm sticky top-0  px-4 py-3 flex flex-col gap-3 border-b'>
+            <div className='bg-white shadow-sm sticky top-0 px-4 py-3 flex flex-col gap-3 border-b'>
               <div className='flex items-center pb-4 mb-6'>
                 <button
                   onClick={() => {
@@ -361,7 +479,7 @@ export default function CheckoutPage() {
                                 <input
                                   type='datetime-local'
                                   value={checkoutDateTime}
-                                  defaultValue={new Date(billingData.checkOut).toISOString().slice(0, 16)} // e.g., '2025-07-16T14:36'
+                                  defaultValue={new Date(billingData.checkOut).toISOString().slice(0, 16)}
                                   onChange={e => setCheckoutDateTime(e.target.value)}
                                   className='border rounded p-1 text-sm w-56'
                                   min={new Date(billingData.checkIn).toISOString().slice(0, 16)}
@@ -418,10 +536,7 @@ export default function CheckoutPage() {
                                 className='flex justify-between items-center p-3 bg-green-50 rounded-lg'
                               >
                                 <div>
-                                  <div className='font-medium'>
-                                    {formatDate(payment.date)}
-                                    {/* {new Date(payment.date).toLocaleDateString('en-IN')} */}
-                                  </div>
+                                  <div className='font-medium'>{formatDate(payment.date)}</div>
                                   <div className='text-sm text-gray-600 capitalize'>
                                     {paymentMethodMap[payment.method] || 'Unknown'}
                                   </div>
@@ -457,7 +572,6 @@ export default function CheckoutPage() {
                   <div className='space-y-2'>
                     {billingData.roomCharges.map(room => (
                       <div key={room.id}>
-                        {/* Room charge display */}
                         <div className='flex justify-between py-2'>
                           <span className='text-gray-600'>
                             Room {room.roomNumber} ({room.nights} night{room.nights !== 1 ? 's' : ''})
@@ -467,7 +581,6 @@ export default function CheckoutPage() {
                           </span>
                         </div>
 
-                        {/* Extra beds for this specific room */}
                         {room.extraBeds.count > 0 && (
                           <div className='flex justify-between py-2 pl-4'>
                             <span className='text-gray-600'>
@@ -477,7 +590,6 @@ export default function CheckoutPage() {
                           </div>
                         )}
 
-                        {/* Room tax if applicable */}
                         {room.tax !== undefined && room.tax !== null && Number(room.tax) > 0 && (
                           <div className='flex justify-between py-2 pl-4'>
                             <span className='text-gray-600'>Tax (Room {room.roomNumber}):</span>
@@ -569,41 +681,62 @@ export default function CheckoutPage() {
                       </div>
                     )}
 
-                    {billingData.balanceDue > 0 && (
+                    {(billingData.balanceDue > 0 || billingData.balanceDue < 0) && (
                       <div className='grid grid-cols-1 md:grid-cols-2 gap-4 mb-4'>
                         {/* Payment method selection */}
                         <div className='space-y-2'>
-                          <label className='block text-sm font-medium text-gray-700'>Payment Method</label>
+                          <label className='block text-sm font-medium text-gray-700'>
+                            {billingData.balanceDue < 0 ? 'Refund Method' : 'Payment Method'}
+                          </label>
                           <select
                             className='w-full p-3 border rounded-xl focus:ring-2 focus:ring-blue-200 bg-white'
                             value={paymentMethod}
                             onChange={e => setPaymentMethod(Number(e.target.value))}
                           >
                             <option value={0}>💵 Cash</option>
-                            <option value={2}>🌐 Online Payment</option>
+                            <option value={2}>🌐 Online Transfer</option>
                             <option value={1}>💳 Card</option>
                           </select>
                         </div>
 
-                        {/* Conditional Reference Number Input - Now properly conditional */}
+                        {/* Conditional Reference Number Input */}
                         {(paymentMethod === 2 || paymentMethod === 1) && (
-                          <div className='space-y-2'>
-                            <label className='block text-sm font-medium text-gray-700'>Transaction Reference</label>
-                            <input
-                              type='text'
-                              className='w-full p-3 border rounded-xl focus:ring-2 focus:ring-blue-200'
-                              placeholder='Enter transaction ID/reference'
-                              value={referenceNumber}
-                              onChange={e => setReferenceNumber(e.target.value)}
-                              required
-                            />
-                          </div>
+                          <>
+                            <div className='space-y-2'>
+                              <label className='block text-sm font-medium text-gray-700'>
+                                {billingData.balanceDue < 0 ? 'Refund Transaction Reference' : 'Transaction Reference'}
+                              </label>
+                              <input
+                                type='text'
+                                className='w-full p-3 border rounded-xl focus:ring-2 focus:ring-blue-200'
+                                placeholder='Enter transaction ID/reference'
+                                value={referenceNumber}
+                                onChange={e => setReferenceNumber(e.target.value)}
+                                required
+                              />
+                            </div>
+                            <div className='space-y-2'>
+                              <label className='block text-sm font-medium text-gray-700 mb-1'>Bank Account</label>
+                              <select
+                                value={selectedMethod}
+                                onChange={e => setSelectedMethod(e.target.value)}
+                                className='w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-400'
+                              >
+                                <option value=''>Select Bank Account</option>
+                                {paymentMethods.map(method => (
+                                  <option key={method.id} value={method.id}>
+                                    {method.name}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          </>
                         )}
                       </div>
                     )}
 
-                    {/* Payment Notes */}
-                    {billingData.balanceDue !== 0 && (
+                    {/* Payment Notes and Amount */}
+                    {(billingData.balanceDue > 0 || billingData.balanceDue < 0) && (
                       <div>
                         <div className='space-y-2 mb-6'>
                           <div className='grid grid-cols-1 md:grid-cols-2 gap-4 mb-4'>
@@ -622,72 +755,48 @@ export default function CheckoutPage() {
                               />
                             </div>
                             <div>
-                              {(paymentMethod === 2 || paymentMethod === 1) && (
-                                <>
-                                  <label className='block text-sm font-medium text-gray-700 mb-1'>Bank account</label>
-                                  <select
-                                    value={selectedMethod}
-                                    onChange={e => setSelectedMethod(e.target.value)}
-                                    className='w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-400'
-                                  >
-                                    <option value=''>Select Method</option>
-                                    {paymentMethods.map(method => (
-                                      <option key={method.id} value={method.id}>
-                                        {method.name}
-                                      </option>
-                                    ))}
-                                  </select>
-                                </>
-                              )}
-                            </div>
-                          </div>
-                          <div>
-                            <label className='block text-sm font-medium text-gray-700 my-2'>
-                              {billingData.balanceDue > 0 ? 'Amount paid now' : 'Refund amount'}
-                            </label>
-                            <input
-                              className='w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-200'
-                              value={amount}
-                              onChange={e => {
-                                // Remove non-numeric characters except decimal point
-                                let value = e.target.value.replace(/[^0-9.]/g, '')
-
-                                // Ensure only one decimal point
-                                const decimalCount = (value.match(/\./g) || []).length
-                                if (decimalCount > 1) {
-                                  value = value.slice(0, value.lastIndexOf('.'))
-                                }
-
-                                // Ensure maximum of 2 decimal places
-                                if (value.includes('.')) {
-                                  const parts = value.split('.')
-                                  if (parts[1].length > 2) {
-                                    value = parts[0] + '.' + parts[1].slice(0, 2)
+                              <label className='block text-sm font-medium text-gray-700 my-2'>
+                                {billingData.balanceDue > 0 ? 'Amount to Pay' : 'Refund Amount'}
+                              </label>
+                              <input
+                                className='w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-200'
+                                value={amount}
+                                onChange={e => {
+                                  let value = e.target.value.replace(/[^0-9.]/g, '')
+                                  const decimalCount = (value.match(/\./g) || []).length
+                                  if (decimalCount > 1) {
+                                    value = value.slice(0, value.lastIndexOf('.'))
                                   }
-                                }
-
-                                // Convert to number and check against balance
-                                const numValue = parseFloat(value || 0)
-                                if (!isNaN(numValue)) {
-                                  if (numValue > Math.abs(billingData.balanceDue)) {
-                                    setamount(Math.abs(billingData.balanceDue).toFixed(2))
-                                  } else {
-                                    setamount(value)
+                                  if (value.includes('.')) {
+                                    const parts = value.split('.')
+                                    if (parts[1].length > 2) {
+                                      value = parts[0] + '.' + parts[1].slice(0, 2)
+                                    }
                                   }
-                                } else {
-                                  setamount('')
-                                }
-                              }}
-                              onBlur={() => {
-                                // Format to 2 decimal places on blur
-                                if (amount) {
-                                  const numValue = parseFloat(amount)
+                                  const numValue = parseFloat(value || 0)
                                   if (!isNaN(numValue)) {
-                                    setamount(numValue.toFixed(2))
+                                    if (numValue > Math.abs(billingData.balanceDue)) {
+                                      setamount(Math.abs(billingData.balanceDue).toFixed(2))
+                                    } else {
+                                      setamount(value)
+                                    }
+                                  } else {
+                                    setamount('')
                                   }
-                                }
-                              }}
-                            />
+                                }}
+                                onBlur={() => {
+                                  if (amount) {
+                                    const numValue = parseFloat(amount)
+                                    if (!isNaN(numValue)) {
+                                      setamount(numValue.toFixed(2))
+                                    }
+                                  }
+                                }}
+                              />
+                              <p className='text-xs text-gray-500 mt-1'>
+                                Maximum: {formatCurrency(Math.abs(billingData.balanceDue))}
+                              </p>
+                            </div>
                           </div>
                         </div>
                       </div>
@@ -719,41 +828,89 @@ export default function CheckoutPage() {
                         Close
                       </button>
 
-                      {/* Unified Checkout Button */}
-                      <button
-                        onClick={() => {
-                          if (amount > 0 && billingData.balanceDue > 0) {
-                            handlePayment()
-                          } else {
-                            handleCheckoutOnly()
-                          }
-                        }}
-                        disabled={isPaying || isCheckingOut}
-                        className={`px-6 py-2.5 rounded-xl flex items-center gap-2 transition-colors ${
-                          isPaying || isCheckingOut
-                            ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
-                            : amount > 0 && billingData.balanceDue > 0
-                              ? 'bg-blue-600 text-white hover:bg-blue-700'
-                              : 'bg-green-600 text-white hover:bg-green-700'
-                        }`}
-                      >
-                        {isPaying || isCheckingOut ? (
-                          <>
-                            <div className='h-5 w-5 border-2 border-white border-t-transparent rounded-full animate-spin' />
-                            Processing...
-                          </>
-                        ) : amount > 0 && billingData.balanceDue > 0 ? (
-                          <>
-                            <span>Confirm Payment & Checkout</span>
-                            <span>→</span>
-                          </>
-                        ) : (
-                          <>
-                            <span>Checkout Only</span>
-                            <span>→</span>
-                          </>
-                        )}
-                      </button>
+                      {/* Conditional Buttons based on balance */}
+                      {billingData.balanceDue < 0 ? (
+                        // Refund Button (negative balance means overpaid)
+                        <button
+                          onClick={handleRefund}
+                          disabled={isProcessingRefund || isCheckingOut}
+                          className={`px-6 py-2.5 rounded-xl flex items-center gap-2 transition-colors ${
+                            isProcessingRefund || isCheckingOut
+                              ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                              : 'bg-red-600 text-white hover:bg-red-700'
+                          }`}
+                        >
+                          {isProcessingRefund ? (
+                            <>
+                              <div className='h-5 w-5 border-2 border-white border-t-transparent rounded-full animate-spin' />
+                              Processing Refund...
+                            </>
+                          ) : (
+                            <>
+                              <span>Process Refund & Checkout</span>
+                              <span>→</span>
+                            </>
+                          )}
+                        </button>
+                      ) : (
+                        <div className='flex gap-3'>
+                          {/* Payment Button - Only show if balance is positive */}
+                          {billingData.balanceDue > 0 && (
+                            <button
+                              onClick={handlePayment}
+                              disabled={isPaying || isCheckingOut}
+                              className={`px-6 py-2.5 rounded-xl flex items-center gap-2 transition-colors ${
+                                isPaying || isCheckingOut
+                                  ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                                  : 'bg-blue-600 text-white hover:bg-blue-700'
+                              }`}
+                            >
+                              {isPaying ? (
+                                <>
+                                  <div className='h-5 w-5 border-2 border-white border-t-transparent rounded-full animate-spin' />
+                                  Processing Payment...
+                                </>
+                              ) : (
+                                <>
+                                  <span>Pay ₹{billingData.balanceDue} & Checkout</span>
+                                  <span>→</span>
+                                </>
+                              )}
+                            </button>
+                          )}
+
+                          {/* Checkout Button - Always visible when balance is >= 0 */}
+                          <button
+                            onClick={handleCheckoutOnly}
+                            disabled={isPaying || isCheckingOut}
+                            className={`px-6 py-2.5 rounded-xl flex items-center gap-2 transition-colors ${
+                              isPaying || isCheckingOut
+                                ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                                : billingData.balanceDue > 0
+                                  ? 'bg-orange-600 text-white hover:bg-orange-700' // Different color when balance pending
+                                  : 'bg-green-600 text-white hover:bg-green-700' // Green when fully paid
+                            }`}
+                          >
+                            {isCheckingOut ? (
+                              <>
+                                <div className='h-5 w-5 border-2 border-white border-t-transparent rounded-full animate-spin' />
+                                Processing Checkout...
+                              </>
+                            ) : (
+                              <>
+                                <span>
+                                  {billingData.balanceDue > 0
+                                    ? `Checkout (Pay Later - ₹${billingData.balanceDue} Pending)`
+                                    : billingData.balanceDue === 0
+                                      ? 'Checkout (Fully Paid)'
+                                      : 'Checkout'}
+                                </span>
+                                <span>→</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>

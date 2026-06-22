@@ -13,6 +13,7 @@ import { ClipboardList, CalendarCheck, RefreshCw, Lock, BedDouble, Clock, AlertT
 import { format } from 'date-fns-tz'
 import { isSameDay, parseISO } from 'date-fns'
 import { toast } from 'react-toastify'
+import { set } from 'lodash'
 const INDIA_TIMEZONE = 'Asia/Kolkata'
 export default function BookingPage() {
   const searchParams = useSearchParams()
@@ -269,6 +270,8 @@ export default function BookingPage() {
             date: booking.date,
             customerId: booking.customerId,
             customerName: booking.customerName,
+            isonline: booking.isonline,
+            ismmt: booking.ismmt,
             phoneNumber: booking.phoneNumber,
             rooms: booking.rooms || [],
             payments: booking.payments || [], // Include payments
@@ -655,6 +658,7 @@ export default function BookingPage() {
   }
 
   const handleBookingClick = booking => {
+    console.log('Clicked booking:', booking)
     if (selectedRequestBooking === booking.id) {
       // Deselect
       setSelectedRequestBooking(null)
@@ -665,6 +669,7 @@ export default function BookingPage() {
       setSelectedRooms([])
       setNumberOfRooms(0)
       setExistingPayments([])
+      setmmt(false)
     } else {
       // Select the clicked booking
       setSelectedRequestBooking(booking.id)
@@ -672,6 +677,7 @@ export default function BookingPage() {
       setcustomername(booking.customerName)
       setcustomerphone(booking.phoneNumber)
       setbookid(booking.id)
+      setmmt(booking.ismmt || false)
 
       // FIX: Safely set existing payments
       if (booking.payments && Array.isArray(booking.payments) && booking.payments.length > 0) {

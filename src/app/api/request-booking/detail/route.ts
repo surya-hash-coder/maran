@@ -102,11 +102,6 @@ export const POST = withLogger(async (req: NextRequest) => {
         throw new Error('Booking not found')
       }
 
-      if (booking.userId !== user.id) {
-        console.log('[DEBUG] Unauthorized - booking user ID does not match token user ID')
-        throw new Error('Unauthorized to process refund for this booking')
-      }
-
       // 2. Check if there are any payments to refund
       if (!booking.payments || booking.payments.length === 0) {
         console.log('[DEBUG] No active payments found for booking')
@@ -133,7 +128,7 @@ export const POST = withLogger(async (req: NextRequest) => {
           method: Number(refundMethod),
           note: `Refund processed.`,
           isadvance: false,
-          status: false,
+          status: true,
           transactionid: `${transaction}`
         }
       })

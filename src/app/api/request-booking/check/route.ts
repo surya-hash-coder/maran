@@ -61,6 +61,8 @@ export const GET = withLogger(async (request: NextRequest) => {
         bookingref: true,
         date: true,
         rooms: true,
+        isonline: true,
+        is_mmt: true,
         customer: {
           select: {
             phoneNumber: true,
@@ -109,6 +111,8 @@ export const GET = withLogger(async (request: NextRequest) => {
         customerId: booking.customer?.id,
         customerName: booking.customer?.name,
         phoneNumber: booking.customer?.phoneNumber,
+        isonline: booking.isonline,
+        ismmt: booking.is_mmt,
         rooms: booking.bookedRooms.map(room => ({
           roomNumber: room.room.roomNumber,
           isCheckIn: room.isCheckIn ?? false

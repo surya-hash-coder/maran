@@ -667,6 +667,7 @@ export const GET = withLogger(async (req: NextRequest) => {
           id: true,
           date: true,
           isonline: true,
+          is_mmt: true,
           bookedBy: {
             select: {
               name: true
@@ -726,6 +727,7 @@ export const GET = withLogger(async (req: NextRequest) => {
         roomTypes,
         bookedBy: booking.bookedBy?.name || null,
         bookingStatus: booking.bookingstatus,
+        ismmt: booking.is_mmt,
         customerName: booking.customer.name,
         customerPhone: booking.customer.phoneNumber,
         paymentTotal,

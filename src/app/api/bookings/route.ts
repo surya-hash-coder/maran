@@ -3,8 +3,16 @@ import { NextRequest, NextResponse } from 'next/server'
 import jwt from 'jsonwebtoken'
 import { prisma } from '@/libs/prisma'
 import { withLogger } from '@/libs/withlogger'
-
+import { fromZonedTime, toZonedTime } from 'date-fns-tz'
 const JWT_SECRET = process.env.JWT_SECRET as string
+const USER_TIMEZONE = 'Asia/Kolkata' // IST = UTC+5:30
+
+// Helper function to convert local datetime to UTC for storage
+const localToUTC = (localDateTime: string): Date => {
+  if (!localDateTime) return new Date()
+  const zonedDate = fromZonedTime(localDateTime, USER_TIMEZONE)
+  return zonedDate
+}
 
 function verifyToken(req: NextRequest) {
   const authHeader = req.headers.get('authorization')
@@ -176,28 +184,31 @@ export const PUT = withLogger(async (request: NextRequest) => {
       bookingstatus,
       date,
       arriveFrom,
-      isadvance,
       rooms,
       bookedRooms,
       id,
-      roomChanges, // New field for room changes
-      isOnline // New field for online pricing
+      roomChanges,
+      isonline,
+      ismmt
     } = await request.json()
+
+    // Convert local date to UTC for storage
+    const utcDate = localToUTC(date)
 
     // Start a transaction to ensure data consistency
     const result = await prisma.$transaction(async tx => {
-      // First update the booking with online status
+      // First update the booking with online/MMT status
       const updatedBooking = await tx.booking.update({
         where: { id: parseInt(id) },
         data: {
           bookingTypeId,
           purposeOfVisitId,
-          bookingstatus,
-          date: new Date(date),
+          bookingstatus: parseInt(bookingstatus),
+          date: utcDate,
           arriveFrom,
-          isadvance,
-          rooms,
-          isonline: isOnline || false // Update online status
+          rooms: parseInt(rooms),
+          isonline: isonline || false,
+          is_mmt: ismmt || false // Note: database field is is_mmt
         }
       })
 
@@ -244,6 +255,31 @@ export const PUT = withLogger(async (request: NextRequest) => {
       // Get existing booking room IDs
       const existingBookingRoomIds = bookedRooms.filter((room: any) => room.id).map((room: any) => room.id)
 
+      // Delete removed rooms and update their status
+      const roomsToDelete = await tx.bookingRoom.findMany({
+        where: {
+          bookingId: parseInt(id),
+          NOT: {
+            id: { in: existingBookingRoomIds }
+          }
+        },
+        select: { roomId: true }
+      })
+
+      // Free up rooms that are being removed
+      for (const roomToDelete of roomsToDelete) {
+        if (roomToDelete.roomId) {
+          await tx.room.update({
+            where: { id: roomToDelete.roomId },
+            data: {
+              roomStatus: 0,
+              lastUpdatedById: user.id,
+              updatedAt: new Date()
+            }
+          })
+        }
+      }
+
       // Delete removed rooms
       if (existingBookingRoomIds.length > 0) {
         await tx.bookingRoom.deleteMany({
@@ -259,7 +295,7 @@ export const PUT = withLogger(async (request: NextRequest) => {
       // Update existing rooms and create new ones
       const updatedRooms = await Promise.all(
         bookedRooms.map(async (room: any) => {
-          // Calculate booked price based on online status and AC preference
+          // Calculate booked price based on online/MMT status and AC preference
           let bookedPrice = room.bookedPrice
 
           if (room.roomId) {
@@ -269,22 +305,59 @@ export const PUT = withLogger(async (request: NextRequest) => {
             })
 
             if (roomData) {
-              if (isOnline) {
+              if (isonline) {
                 bookedPrice = room.isAc ? roomData.online_acPrice || 0 : roomData.online_nonAcPrice || 0
+              } else if (ismmt) {
+                bookedPrice = room.isAc ? roomData.acPrice : roomData.nonAcPrice
               } else {
                 bookedPrice = room.isAc ? roomData.acPrice || 0 : roomData.nonAcPrice || 0
               }
             }
           }
 
+          // Convert check-in/out from local to UTC
+          const checkInUTC = localToUTC(room.checkIn)
+          const checkOutUTC = localToUTC(room.checkOut)
+
           if (room.id) {
+            // Check if room changed
+            const oldRoom = await tx.bookingRoom.findUnique({
+              where: { id: room.id },
+              select: { roomId: true }
+            })
+
+            if (oldRoom && oldRoom.roomId !== room.roomId) {
+              // Free up old room
+              if (oldRoom.roomId) {
+                await tx.room.update({
+                  where: { id: oldRoom.roomId },
+                  data: {
+                    roomStatus: 0,
+                    lastUpdatedById: user.id,
+                    updatedAt: new Date()
+                  }
+                })
+              }
+              // Occupy new room
+              if (room.roomId) {
+                await tx.room.update({
+                  where: { id: room.roomId },
+                  data: {
+                    roomStatus: 1,
+                    lastUpdatedById: user.id,
+                    updatedAt: new Date()
+                  }
+                })
+              }
+            }
+
             // Update existing room
             return await tx.bookingRoom.update({
               where: { id: room.id },
               data: {
                 roomId: room.roomId,
-                checkIn: new Date(room.checkIn),
-                checkOut: new Date(room.checkOut),
+                checkIn: checkInUTC,
+                checkOut: checkOutUTC,
                 adults: parseInt(room.adults) || 1,
                 children: parseInt(room.children) || 0,
                 extraBeds: parseInt(room.extraBeds) || 0,
@@ -312,8 +385,8 @@ export const PUT = withLogger(async (request: NextRequest) => {
               data: {
                 bookingId: parseInt(id),
                 roomId: room.roomId,
-                checkIn: new Date(room.checkIn),
-                checkOut: new Date(room.checkOut),
+                checkIn: checkInUTC,
+                checkOut: checkOutUTC,
                 adults: parseInt(room.adults) || 1,
                 children: parseInt(room.children) || 0,
                 extraBeds: parseInt(room.extraBeds) || 0,
@@ -334,6 +407,6 @@ export const PUT = withLogger(async (request: NextRequest) => {
     return NextResponse.json(result)
   } catch (error: any) {
     console.error('Error updating booking:', error)
-    throw error
+    return NextResponse.json({ error: error.message || 'Failed to update booking' }, { status: 500 })
   }
 })
