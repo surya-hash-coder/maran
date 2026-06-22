@@ -26,7 +26,11 @@ function verifyToken(req: NextRequest) {
 export const GET = withLogger(async (req: NextRequest) => {
   try {
     const { searchParams } = new URL(req.url)
-    const id = Number(searchParams.get('id') || 1)
+    const id = Number(searchParams.get('id'))
+
+    if (!id) {
+      return NextResponse.json({ error: 'Booking id required' }, { status: 400 })
+    }
 
     const booking = await prisma.booking.findUnique({
       where: { id: id },
@@ -38,6 +42,9 @@ export const GET = withLogger(async (req: NextRequest) => {
         purposeOfVisit: true,
         bookingReference: true,
         bookedRooms: {
+          where: {
+            status: true
+          },
           include: {
             room: true,
             stayedBy: true,
@@ -80,8 +87,7 @@ export const POST = withLogger(async (req: NextRequest) => {
     const nextDay = new Date(checkInDate)
 
     nextDay.setDate(nextDay.getDate() + 1)
-    const checkOutDate = checkOut ? new Date(checkOut) : new Date(checkInDate)
-    checkOutDate.setDate(checkOutDate.getDate() + 1)
+    const checkOutDate = checkOut ? new Date(checkOut) : new Date(nextDay)
 
     // Get all rooms that are marked as available (status = 0)
     const rooms = await prisma.room.findMany({
@@ -121,7 +127,7 @@ export const POST = withLogger(async (req: NextRequest) => {
             OR: [
               // Active booking that overlaps with the requested date
               {
-                checkIn: { lt: nextDay },
+                checkIn: { lt: checkOutDate },
                 checkOut: { gt: checkInDate },
                 booking: {
                   bookingstatus: 1
@@ -189,12 +195,16 @@ export const PUT = withLogger(async (request: NextRequest) => {
       id,
       roomChanges,
       isonline,
-      ismmt
+      ismmt,
+      isTaxable,
+      taxPercentage = 0,
+      removedRoomIds = []
     } = await request.json()
 
     // Convert local date to UTC for storage
     const utcDate = localToUTC(date)
 
+    const finalTaxPercentage = isTaxable ? Number(taxPercentage || 0) : 0
     // Start a transaction to ensure data consistency
     const result = await prisma.$transaction(async tx => {
       // First update the booking with online/MMT status
@@ -281,16 +291,17 @@ export const PUT = withLogger(async (request: NextRequest) => {
       }
 
       // Delete removed rooms
-      if (existingBookingRoomIds.length > 0) {
-        await tx.bookingRoom.deleteMany({
-          where: {
-            bookingId: parseInt(id),
-            NOT: {
-              id: { in: existingBookingRoomIds }
-            }
+
+      await tx.bookingRoom.updateMany({
+        where: {
+          id: {
+            in: removedRoomIds
           }
-        })
-      }
+        },
+        data: {
+          status: false
+        }
+      })
 
       // Update existing rooms and create new ones
       const updatedRooms = await Promise.all(
@@ -315,42 +326,15 @@ export const PUT = withLogger(async (request: NextRequest) => {
             }
           }
 
+          const roomPrice = Number(bookedPrice)
+
+          const taxAmount = isTaxable && finalTaxPercentage > 0 ? (roomPrice * finalTaxPercentage) / 100 : null
+
           // Convert check-in/out from local to UTC
           const checkInUTC = localToUTC(room.checkIn)
           const checkOutUTC = localToUTC(room.checkOut)
 
           if (room.id) {
-            // Check if room changed
-            const oldRoom = await tx.bookingRoom.findUnique({
-              where: { id: room.id },
-              select: { roomId: true }
-            })
-
-            if (oldRoom && oldRoom.roomId !== room.roomId) {
-              // Free up old room
-              if (oldRoom.roomId) {
-                await tx.room.update({
-                  where: { id: oldRoom.roomId },
-                  data: {
-                    roomStatus: 0,
-                    lastUpdatedById: user.id,
-                    updatedAt: new Date()
-                  }
-                })
-              }
-              // Occupy new room
-              if (room.roomId) {
-                await tx.room.update({
-                  where: { id: room.roomId },
-                  data: {
-                    roomStatus: 1,
-                    lastUpdatedById: user.id,
-                    updatedAt: new Date()
-                  }
-                })
-              }
-            }
-
             // Update existing room
             return await tx.bookingRoom.update({
               where: { id: room.id },
@@ -362,7 +346,9 @@ export const PUT = withLogger(async (request: NextRequest) => {
                 children: parseInt(room.children) || 0,
                 extraBeds: parseInt(room.extraBeds) || 0,
                 isAc: room.isAc,
-                bookedPrice: bookedPrice
+                bookedPrice: bookedPrice,
+                tax: taxAmount,
+                tax_percentage: isTaxable ? finalTaxPercentage : null
               }
             })
           } else {
@@ -391,7 +377,9 @@ export const PUT = withLogger(async (request: NextRequest) => {
                 children: parseInt(room.children) || 0,
                 extraBeds: parseInt(room.extraBeds) || 0,
                 isAc: room.isAc,
-                bookedPrice: bookedPrice
+                bookedPrice: bookedPrice,
+                tax: taxAmount,
+                tax_percentage: isTaxable ? finalTaxPercentage : null
               }
             })
           }

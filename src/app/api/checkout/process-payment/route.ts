@@ -32,7 +32,11 @@ export const POST = withLogger(async (request: NextRequest) => {
         include: {
           bill: true,
           payments: true,
-          bookedRooms: true,
+          bookedRooms: {
+            where: {
+              status: true
+            }
+          },
           customer: true
         }
       })
@@ -119,7 +123,16 @@ export const POST = withLogger(async (request: NextRequest) => {
       let bill
       const updatedBooking = await tx.booking.findUnique({
         where: { id: bookingId },
-        include: { bookedRooms: true, bill: true, payments: true, customer: true }
+        include: {
+          bookedRooms: {
+            where: {
+              status: true
+            }
+          },
+          bill: true,
+          payments: true,
+          customer: true
+        }
       })
 
       const totalTaxAmount = updatedBooking?.bookedRooms.reduce((sum, room) => {

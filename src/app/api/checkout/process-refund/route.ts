@@ -38,7 +38,11 @@ export const POST = withLogger(async (request: NextRequest) => {
     const booking = await prisma.booking.findUnique({
       where: { id: bookingId },
       include: {
-        bookedRooms: true,
+        bookedRooms: {
+          where: {
+            status: true
+          }
+        },
         bill: true,
         payments: true,
         customer: true
@@ -130,7 +134,7 @@ export const POST = withLogger(async (request: NextRequest) => {
       // 5. Create bill if not exists
       let billCreated = false
       const updatedRooms = await tx.bookingRoom.findMany({
-        where: { bookingId },
+        where: { bookingId, status: true },
         select: {
           bookedPrice: true,
           tax_percentage: true,

@@ -29,6 +29,9 @@ export const GET = withLogger(async (request: NextRequest) => {
           }
         },
         bookedRooms: {
+          where: {
+            status: true
+          },
           include: {
             room: true
           }

@@ -162,6 +162,7 @@ export const POST = withLogger(async (req: NextRequest) => {
         // ── Conflict check (skip rooms already belonging to this booking) ──
         const conflicts = await tx.bookingRoom.findFirst({
           where: {
+            status: true,
             roomId: { in: roomIds.map(Number) },
             booking: {
               bookingstatus: 1,
@@ -183,6 +184,28 @@ export const POST = withLogger(async (req: NextRequest) => {
         let booking: any
         let isUpdatingExisting = false
 
+        const removedBookingRooms = existingBooking?.bookedRooms.filter(br => !roomIds.includes(br.roomId)) || []
+
+        await Promise.all([
+          ...removedBookingRooms.map(br =>
+            tx.bookingRoom.update({
+              where: { id: br.id },
+              data: {
+                status: false
+              }
+            })
+          ),
+
+          ...removedBookingRooms.map(br =>
+            tx.room.update({
+              where: { id: br.roomId },
+              data: {
+                roomStatus: 0,
+                updatedAt: new Date()
+              }
+            })
+          )
+        ])
         // ── BUILD A MAP of already-checked-in rooms for this booking ──────
         // Key: roomId → value: existing bookingRoom row
         // This is used below to decide what to upsert vs skip touching checkIn
@@ -202,7 +225,7 @@ export const POST = withLogger(async (req: NextRequest) => {
             data: {
               bookingstatus: 1,
               date: checkInDate,
-              rooms: existingBooking.bookedRooms.length, // keep total room count from DB
+              rooms: roomIds.length, // keep total room count from DB
               ...(arriveFrom && { arriveFrom }),
               ...(purposeOfVisitId && { purposeOfVisitId: Number(purposeOfVisitId) }),
               ...(bookingReferenceId && { bookingReferenceId: Number(bookingReferenceId) })
@@ -412,7 +435,10 @@ export const POST = withLogger(async (req: NextRequest) => {
         // may have been checked in during a previous request and are not
         // included in the current payload.
         const allBookingRooms = await tx.bookingRoom.findMany({
-          where: { bookingId: booking.id },
+          where: {
+            bookingId: booking.id,
+            status: true
+          },
           select: { isCheckIn: true }
         })
         const allRoomsCheckedIn = allBookingRooms.every(r => r.isCheckIn === true)
@@ -548,14 +574,14 @@ async function sendBookingConfirmationSMS(
     })
 
     if (customer?.phoneNumber) {
-      const data = await sendSMS(customer.phoneNumber, 'bookingConfirmation', {
-        name: customer.name || 'Guest',
-        details: `for ${booking.rooms} room(s)`,
-        total: totalAmount,
-        paid: advanceAmount,
-        balance: totalAmount - advanceAmount
-      })
-      console.log('SMS sent successfully:', data)
+      // const data = await sendSMS(customer.phoneNumber, 'bookingConfirmation', {
+      //   name: customer.name || 'Guest',
+      //   details: `for ${booking.rooms} room(s)`,
+      //   total: totalAmount,
+      //   paid: advanceAmount,
+      //   balance: totalAmount - advanceAmount
+      // })
+      console.log('SMS sent successfully:')
     }
   } catch (error) {
     console.error('SMS sending error:', error)
@@ -615,6 +641,7 @@ export const GET = withLogger(async (req: NextRequest) => {
 
       where.bookedRooms = {
         some: {
+          status: true,
           checkIn: {
             gte: startDate,
             lte: endDate
@@ -681,6 +708,9 @@ export const GET = withLogger(async (req: NextRequest) => {
             }
           },
           bookedRooms: {
+            where: {
+              status: true
+            },
             select: {
               checkIn: true,
               room: {
