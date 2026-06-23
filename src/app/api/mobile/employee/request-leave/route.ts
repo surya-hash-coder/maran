@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/libs/prisma'
 import { employeeAuthMiddleware } from '@/libs/employeauth'
+import { withLogger } from '@/libs/withlogger'
 
-export async function POST(request: NextRequest) {
+export const POST = withLogger(async (request: NextRequest) => {
   try {
     const auth = await employeeAuthMiddleware(request)
     if (auth instanceof NextResponse) return auth
@@ -63,9 +64,9 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: false, message: 'Something went wrong' }, { status: 500 })
   }
-}
+})
 
-export async function GET(request: NextRequest) {
+export const GET = withLogger(async (request: NextRequest) => {
   try {
     const auth = await employeeAuthMiddleware(request)
     if (auth instanceof NextResponse) return auth
@@ -80,8 +81,26 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ success: false, message: 'Invalid employee Id' }, { status: 400 })
     }
 
-    const start = new Date(year, month - 1, 1)
-    const end = new Date(year, month, 0, 23, 59, 59)
+    const start = new Date(Date.UTC(year, month - 1, 1))
+    const end = new Date(Date.UTC(year, month, 0, 23, 59, 59))
+
+    const now = new Date()
+
+    const todayUTC = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
+
+    await prisma.request_leave.updateMany({
+      where: {
+        employeeId, // important: only update this user's leaves
+        requestStatus: 0, // pending
+        startDate: {
+          lt: todayUTC
+        }
+      },
+      data: {
+        requestStatus: 2,
+        userId: null
+      }
+    })
 
     const res = await prisma.request_leave.findMany({
       where: {
@@ -119,4 +138,4 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ success: false, message: 'Internal server error' }, { status: 500 })
   }
-}
+})

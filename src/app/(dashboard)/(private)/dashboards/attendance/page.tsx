@@ -1936,10 +1936,11 @@ function LeaveRequestModal({ state, onClose, userId }: { state: any; onClose: ()
               <button
                 onClick={() => setSelectedLeaveType(1)}
                 disabled={isSubmitting}
-                className={`rounded-lg px-3 py-2.5 text-sm font-medium transition flex items-center justify-center gap-2 ${selectedLeaveType === 1
+                className={`rounded-lg px-3 py-2.5 text-sm font-medium transition flex items-center justify-center gap-2 ${
+                  selectedLeaveType === 1
                     ? 'bg-emerald-600 text-white shadow-sm'
                     : 'bg-white text-gray-700 border border-gray-200 hover:border-emerald-300'
-                  } disabled:opacity-50 disabled:cursor-not-allowed`}
+                } disabled:opacity-50 disabled:cursor-not-allowed`}
               >
                 {selectedLeaveType === 1 && <CheckCircle2 className='w-4 h-4' />}
                 Paid Leave
@@ -1947,10 +1948,11 @@ function LeaveRequestModal({ state, onClose, userId }: { state: any; onClose: ()
               <button
                 onClick={() => setSelectedLeaveType(0)}
                 disabled={isSubmitting}
-                className={`rounded-lg px-3 py-2.5 text-sm font-medium transition flex items-center justify-center gap-2 ${selectedLeaveType === 0
+                className={`rounded-lg px-3 py-2.5 text-sm font-medium transition flex items-center justify-center gap-2 ${
+                  selectedLeaveType === 0
                     ? 'bg-amber-600 text-white shadow-sm'
                     : 'bg-white text-gray-700 border border-gray-200 hover:border-amber-300'
-                  } disabled:opacity-50 disabled:cursor-not-allowed`}
+                } disabled:opacity-50 disabled:cursor-not-allowed`}
               >
                 {selectedLeaveType === 0 && <CheckCircle2 className='w-4 h-4' />}
                 Unpaid Leave
@@ -2330,10 +2332,10 @@ const Attendance = () => {
                         <span className={!record.checkinTime ? 'text-amber-600' : ''}>
                           {record.checkinTime
                             ? new Date(record.checkinTime).toLocaleTimeString('en-IN', {
-                              hour: '2-digit',
-                              minute: '2-digit',
-                              hour12: true
-                            })
+                                hour: '2-digit',
+                                minute: '2-digit',
+                                hour12: true
+                              })
                             : 'Not checked in'}
                         </span>
                         {record.checkinTime && (
@@ -2352,10 +2354,10 @@ const Attendance = () => {
                         <span className={!record.checkoutTime ? 'text-amber-600' : ''}>
                           {record.checkoutTime
                             ? new Date(record.checkoutTime).toLocaleTimeString('en-IN', {
-                              hour: '2-digit',
-                              minute: '2-digit',
-                              hour12: true
-                            })
+                                hour: '2-digit',
+                                minute: '2-digit',
+                                hour12: true
+                              })
                             : 'Not checked out'}
                         </span>
                         {record.checkinTime && record.checkoutTime && (
@@ -2666,12 +2668,13 @@ const Attendance = () => {
                       </td>
                       <td className='px-3 py-2.5 text-center' style={{ borderRight: '1px solid #f3f4f6' }}>
                         <span
-                          className={`inline-flex px-2 py-0.5 rounded text-xs font-semibold ${parseFloat(rate) >= 75
+                          className={`inline-flex px-2 py-0.5 rounded text-xs font-semibold ${
+                            parseFloat(rate) >= 75
                               ? 'bg-emerald-100 text-emerald-800'
                               : parseFloat(rate) >= 50
                                 ? 'bg-amber-100 text-amber-800'
                                 : 'bg-red-100 text-red-800'
-                            }`}
+                          }`}
                         >
                           {rate}%
                         </span>
@@ -2753,7 +2756,7 @@ const Attendance = () => {
                   >
                     {formatNumber(
                       reportData.reduce((s, e) => s + parseFloat(formatNumber(e.attendanceRate)), 0) /
-                      reportData.length,
+                        reportData.length,
                       1
                     )}
                     %
@@ -2899,8 +2902,9 @@ const Attendance = () => {
                     setCandidateIndex(0)
                     setImageSrc(candidates[0] || null)
                   }}
-                  className={`flex-1 px-3 py-1.5 text-xs font-medium rounded-lg transition ${candidateIndex === 0 ? 'bg-blue-600 text-white' : 'bg-blue-50 text-blue-600 hover:bg-blue-100'
-                    }`}
+                  className={`flex-1 px-3 py-1.5 text-xs font-medium rounded-lg transition ${
+                    candidateIndex === 0 ? 'bg-blue-600 text-white' : 'bg-blue-50 text-blue-600 hover:bg-blue-100'
+                  }`}
                 >
                   Check-in Photo
                 </button>
@@ -2910,10 +2914,11 @@ const Attendance = () => {
                     setCandidateIndex(1)
                     setImageSrc(candidates[1] || null)
                   }}
-                  className={`flex-1 px-3 py-1.5 text-xs font-medium rounded-lg transition ${candidateIndex === 1
+                  className={`flex-1 px-3 py-1.5 text-xs font-medium rounded-lg transition ${
+                    candidateIndex === 1
                       ? 'bg-orange-600 text-white'
                       : 'bg-orange-50 text-orange-600 hover:bg-orange-100'
-                    }`}
+                  }`}
                 >
                   Check-out Photo
                 </button>
@@ -3011,10 +3016,11 @@ const Attendance = () => {
                     type='button'
                     disabled={!!manualCheckIn || !!manualCheckOut}
                     onClick={() => setEntryType('attendance')}
-                    className={`rounded-lg border px-3 py-2 text-sm font-medium transition ${entryType === 'attendance'
+                    className={`rounded-lg border px-3 py-2 text-sm font-medium transition ${
+                      entryType === 'attendance'
                         ? 'bg-blue-600 text-white border-blue-600'
                         : 'bg-white text-gray-700 border-gray-200 hover:border-blue-300'
-                      } disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed`}
+                    } disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed`}
                   >
                     Attendance
                   </button>
@@ -3023,10 +3029,11 @@ const Attendance = () => {
                     type='button'
                     disabled={!!manualCheckIn || !!manualCheckOut}
                     onClick={() => setEntryType('paid-leave')}
-                    className={`rounded-lg border px-3 py-2 text-sm font-medium transition ${entryType === 'paid-leave'
+                    className={`rounded-lg border px-3 py-2 text-sm font-medium transition ${
+                      entryType === 'paid-leave'
                         ? 'bg-emerald-600 text-white border-emerald-600'
                         : 'bg-white text-gray-700 border-gray-200 hover:border-emerald-300'
-                      } disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed`}
+                    } disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed`}
                   >
                     Paid Leave
                   </button>
@@ -3035,10 +3042,11 @@ const Attendance = () => {
                     type='button'
                     disabled={!!manualCheckIn || !!manualCheckOut}
                     onClick={() => setEntryType('unpaid-leave')}
-                    className={`rounded-lg border px-3 py-2 text-sm font-medium transition ${entryType === 'unpaid-leave'
+                    className={`rounded-lg border px-3 py-2 text-sm font-medium transition ${
+                      entryType === 'unpaid-leave'
                         ? 'bg-rose-600 text-white border-rose-600'
                         : 'bg-white text-gray-700 border-gray-200 hover:border-rose-300'
-                      } disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed`}
+                    } disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed`}
                   >
                     Unpaid Leave
                   </button>

@@ -268,12 +268,13 @@ export default function MonthlyReportPage() {
                           <td className='px-4 py-3 text-center'>
                             <span
                               className={`px-3 py-1 rounded-full text-xs font-semibold
-                            ${p.paymentStage === 'ADVANCE'
-                                  ? 'bg-yellow-100 text-yellow-800'
-                                  : p.paymentStage === 'CHECKIN'
-                                    ? 'bg-blue-100 text-blue-800'
-                                    : 'bg-green-100 text-green-800'
-                                }`}
+                            ${
+                              p.paymentStage === 'ADVANCE'
+                                ? 'bg-yellow-100 text-yellow-800'
+                                : p.paymentStage === 'CHECKIN'
+                                  ? 'bg-blue-100 text-blue-800'
+                                  : 'bg-green-100 text-green-800'
+                            }`}
                             >
                               {p.paymentStage === 'ADVANCE'
                                 ? 'Advance Payment'

@@ -393,299 +393,302 @@ import { useAuth } from '@/contexts/AuthContext'
 import { TransparentLoader } from '@/components/transparent'
 
 type User = {
-    id: number
-    name: string
-    email: string
-    role: number // 0: Staff, 1: Admin, 2: Manager
-    phone: string
-    address: string
+  id: number
+  name: string
+  email: string
+  role: number // 0: Staff, 1: Admin, 2: Manager
+  phone: string
+  address: string
 }
 
 export default function AddUserPage() {
-    const router = useRouter()
-    const { user } = useAuth()
-    const [users, setUsers] = useState<User[]>([])
-    const [loading, setLoading] = useState(false)
-    const [showModal, setShowModal] = useState(false)
-    const [deleteModal, setDeleteModal] = useState<{ show: boolean; userId: number | null }>({
-        show: false,
-        userId: null
-    })
-    const [deleteLoading, setDeleteLoading] = useState(false)
+  const router = useRouter()
+  const { user } = useAuth()
+  const [users, setUsers] = useState<User[]>([])
+  const [loading, setLoading] = useState(false)
+  const [showModal, setShowModal] = useState(false)
+  const [deleteModal, setDeleteModal] = useState<{ show: boolean; userId: number | null }>({
+    show: false,
+    userId: null
+  })
+  const [deleteLoading, setDeleteLoading] = useState(false)
 
-    const fetchUsers = async () => {
-        setLoading(true)
-        try {
-            const token = localStorage.getItem('token')
-            const res = await axios.get('/api/users', {
-                headers: { Authorization: `Bearer ${token}` }
-            })
+  const fetchUsers = async () => {
+    setLoading(true)
+    try {
+      const token = localStorage.getItem('token')
+      const res = await axios.get('/api/users', {
+        headers: { Authorization: `Bearer ${token}` }
+      })
 
-            // Ensure role is number
-            const normalizedUsers = res.data.map((u: User) => ({
-                ...u,
-                role: Number(u.role)
-            }))
+      // Ensure role is number
+      const normalizedUsers = res.data.map((u: User) => ({
+        ...u,
+        role: Number(u.role)
+      }))
 
-            setUsers(normalizedUsers)
-        } catch (err) {
-            console.error('Failed to fetch users', err)
-        } finally {
-            setLoading(false)
+      setUsers(normalizedUsers)
+    } catch (err) {
+      console.error('Failed to fetch users', err)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleEdit = (userId: number) => {
+    try {
+      setLoading(true)
+      router.push(`/dashboards/staff/edit?userId=${userId}`)
+    } catch (error) {
+      console.log('err', error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleDeleteClick = (userId: number) => {
+    setDeleteModal({ show: true, userId })
+  }
+
+  const handleDeleteConfirm = async () => {
+    if (!deleteModal.userId) return
+
+    setDeleteLoading(true)
+    try {
+      const token = localStorage.getItem('token')
+      await fetch(`/api/users/edit?id=${deleteModal.userId}`, {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${token}`
         }
+      })
+
+      // Refresh user list after successful deletion
+      await fetchUsers()
+      setDeleteModal({ show: false, userId: null })
+    } catch (err) {
+      console.error('Failed to delete user', err)
+    } finally {
+      setDeleteLoading(false)
+    }
+  }
+
+  const handleCloseDeleteModal = () => {
+    setDeleteModal({ show: false, userId: null })
+  }
+
+  // Handle click outside modal
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      const modal = document.getElementById('delete-confirm-modal')
+      if (modal && !modal.contains(event.target as Node)) {
+        handleCloseDeleteModal()
+      }
     }
 
-    const handleEdit = (userId: number) => {
-        try {
-            setLoading(true)
-            router.push(`/dashboards/staff/edit?userId=${userId}`)
-        } catch (error) {
-            console.log('err', error)
-        } finally {
-            setLoading(false)
-        }
+    if (deleteModal.show) {
+      document.addEventListener('mousedown', handleClickOutside)
     }
 
-    const handleDeleteClick = (userId: number) => {
-        setDeleteModal({ show: true, userId })
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
     }
+  }, [deleteModal.show])
 
-    const handleDeleteConfirm = async () => {
-        if (!deleteModal.userId) return
+  useEffect(() => {
+    fetchUsers()
+  }, [])
 
-        setDeleteLoading(true)
-        try {
-            const token = localStorage.getItem('token')
-            await fetch(`/api/users/edit?id=${deleteModal.userId}`, {
-                method: 'PATCH',
-                headers: {
-                    Authorization: `Bearer ${token}`
-                }
-            })
-
-            // Refresh user list after successful deletion
-            await fetchUsers()
-            setDeleteModal({ show: false, userId: null })
-        } catch (err) {
-            console.error('Failed to delete user', err)
-        } finally {
-            setDeleteLoading(false)
-        }
-    }
-
-    const handleCloseDeleteModal = () => {
-        setDeleteModal({ show: false, userId: null })
-    }
-
-    // Handle click outside modal
-    useEffect(() => {
-        const handleClickOutside = (event: MouseEvent) => {
-            const modal = document.getElementById('delete-confirm-modal')
-            if (modal && !modal.contains(event.target as Node)) {
-                handleCloseDeleteModal()
-            }
-        }
-
-        if (deleteModal.show) {
-            document.addEventListener('mousedown', handleClickOutside)
-        }
-
-        return () => {
-            document.removeEventListener('mousedown', handleClickOutside)
-        }
-    }, [deleteModal.show])
-
-    useEffect(() => {
-        fetchUsers()
-    }, [])
-
-    if (user?.role !== 'ADMIN') {
-        return (
-            <div className='min-h-screen flex items-center justify-center bg-gray-50 p-4'>
-                <div className='relative bg-white rounded-lg shadow-lg p-8 max-w-md w-full text-center border border-red-100'>
-                    <button
-                        onClick={() => router.back()}
-                        className='absolute top-4 left-4 text-gray-500 hover:text-gray-700 transition-colors'
-                    >
-                        <svg
-                            xmlns='http://www.w3.org/2000/svg'
-                            className='h-6 w-6'
-                            fill='none'
-                            viewBox='0 0 24 24'
-                            stroke='currentColor'
-                        >
-                            <path strokeLinecap='round' strokeLinejoin='round' strokeWidth={2} d='M10 19l-7-7m0 0l7-7m-7 7h18' />
-                        </svg>
-                    </button>
-
-                    <div className='mx-auto mb-4'>
-                        <svg
-                            className='h-16 w-16 text-red-500 mx-auto'
-                            fill='none'
-                            stroke='currentColor'
-                            viewBox='0 0 24 24'
-                            xmlns='http://www.w3.org/2000/svg'
-                        >
-                            <path
-                                strokeLinecap='round'
-                                strokeLinejoin='round'
-                                strokeWidth={2}
-                                d='M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z'
-                            />
-                        </svg>
-                    </div>
-
-                    <h2 className='text-2xl font-bold text-gray-800 mb-2'>Access Denied</h2>
-                    <p className='text-gray-600 mb-4'>
-                        You don't have permission to view this page.
-                        <br />
-                        Please contact your administrator for assistance.
-                    </p>
-                </div>
-            </div>
-        )
-    }
-    if (loading) {
-        return <TransparentLoader />
-    }
+  if (user?.role !== 'ADMIN') {
     return (
-        <div className='p-6 bg-gray-50 min-h-screen'>
-            <div className='max-w-7xl mx-auto'>
-                <div className='flex justify-between items-center mb-6'>
-                    <h1 className='text-2xl font-bold text-gray-800'>User Management</h1>
-                    <button
-                        onClick={() => setShowModal(true)}
-                        className='bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-all'
-                    >
-                        <FiPlus className='text-lg' />
-                        Add Staff
-                    </button>
-                </div>
+      <div className='min-h-screen flex items-center justify-center bg-gray-50 p-4'>
+        <div className='relative bg-white rounded-lg shadow-lg p-8 max-w-md w-full text-center border border-red-100'>
+          <button
+            onClick={() => router.back()}
+            className='absolute top-4 left-4 text-gray-500 hover:text-gray-700 transition-colors'
+          >
+            <svg
+              xmlns='http://www.w3.org/2000/svg'
+              className='h-6 w-6'
+              fill='none'
+              viewBox='0 0 24 24'
+              stroke='currentColor'
+            >
+              <path strokeLinecap='round' strokeLinejoin='round' strokeWidth={2} d='M10 19l-7-7m0 0l7-7m-7 7h18' />
+            </svg>
+          </button>
 
-                {loading ? (
-                    <TransparentLoader />
-                ) : users.length === 0 ? (
-                    <div className='bg-white rounded-xl p-8 text-center shadow-sm'>
-                        <div className='text-gray-500 mb-2'>No users found</div>
+          <div className='mx-auto mb-4'>
+            <svg
+              className='h-16 w-16 text-red-500 mx-auto'
+              fill='none'
+              stroke='currentColor'
+              viewBox='0 0 24 24'
+              xmlns='http://www.w3.org/2000/svg'
+            >
+              <path
+                strokeLinecap='round'
+                strokeLinejoin='round'
+                strokeWidth={2}
+                d='M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z'
+              />
+            </svg>
+          </div>
+
+          <h2 className='text-2xl font-bold text-gray-800 mb-2'>Access Denied</h2>
+          <p className='text-gray-600 mb-4'>
+            You don't have permission to view this page.
+            <br />
+            Please contact your administrator for assistance.
+          </p>
+        </div>
+      </div>
+    )
+  }
+  if (loading) {
+    return <TransparentLoader />
+  }
+  return (
+    <div className='p-6 bg-gray-50 min-h-screen'>
+      <div className='max-w-7xl mx-auto'>
+        <div className='flex justify-between items-center mb-6'>
+          <h1 className='text-2xl font-bold text-gray-800'>User Management</h1>
+          <button
+            onClick={() => setShowModal(true)}
+            className='bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-all'
+          >
+            <FiPlus className='text-lg' />
+            Add Staff
+          </button>
+        </div>
+
+        {loading ? (
+          <TransparentLoader />
+        ) : users.length === 0 ? (
+          <div className='bg-white rounded-xl p-8 text-center shadow-sm'>
+            <div className='text-gray-500 mb-2'>No users found</div>
+          </div>
+        ) : (
+          <div className='grid gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'>
+            {users.map(user => {
+              const roleColor = {
+                1: 'bg-red-100 text-red-800',
+                2: 'bg-purple-100 text-purple-800',
+                0: 'bg-blue-100 text-blue-800'
+              }[user.role]
+
+              return (
+                <div
+                  key={user.id}
+                  className='relative bg-white border border-gray-200 rounded-xl overflow-hidden hover:shadow-lg transition-all duration-300'
+                >
+                  <div
+                    className={`h-2 w-full ${
+                      user.role === 1 ? 'bg-red-500' : user.role === 2 ? 'bg-purple-500' : 'bg-blue-500'
+                    }`}
+                  />
+
+                  <div className='p-5'>
+                    <div className='flex items-start gap-4'>
+                      <div className='flex-shrink-0'>
+                        <div
+                          className={`w-14 h-14 rounded-full flex items-center justify-center ${
+                            user.role === 1
+                              ? 'bg-gradient-to-br from-red-100 to-red-200'
+                              : user.role === 2
+                                ? 'bg-gradient-to-br from-purple-100 to-purple-200'
+                                : 'bg-gradient-to-br from-blue-100 to-blue-200'
+                          }`}
+                        >
+                          <FiUser
+                            className={`text-xl ${
+                              user.role === 1 ? 'text-red-600' : user.role === 2 ? 'text-purple-600' : 'text-blue-600'
+                            }`}
+                          />
+                        </div>
+                      </div>
+
+                      <div className='flex-1 min-w-0'>
+                        <div className='flex items-center gap-2 mb-2'>
+                          <h2 className='text-lg font-semibold text-gray-800 truncate'>{user.name}</h2>
+                          <span className={`${roleColor} px-2 py-0.5 rounded-full text-xs font-medium`}>
+                            {user.role === 1 ? 'Admin' : user.role === 2 ? 'Manager' : 'Staff'}
+                          </span>
+                        </div>
+
+                        <div className='space-y-2 text-sm'>
+                          <div className='flex items-center gap-2 text-gray-600'>
+                            <FiMail className='flex-shrink-0 text-gray-400' />
+                            <span className='truncate'>{user.email}</span>
+                          </div>
+                          <div className='flex items-center gap-2 text-gray-600'>
+                            <FiPhone className='flex-shrink-0 text-gray-400' />
+                            <span className='truncate'>{user.phone}</span>
+                          </div>
+                          <div className='flex items-center gap-2 text-gray-600'>
+                            <FiMapPin className='flex-shrink-0 text-gray-400' />
+                            <span className='truncate'>{user.address}</span>
+                          </div>
+                        </div>
+                      </div>
                     </div>
-                ) : (
-                    <div className='grid gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'>
-                        {users.map(user => {
-                            const roleColor = {
-                                1: 'bg-red-100 text-red-800',
-                                2: 'bg-purple-100 text-purple-800',
-                                0: 'bg-blue-100 text-blue-800'
-                            }[user.role]
 
-                            return (
-                                <div
-                                    key={user.id}
-                                    className='relative bg-white border border-gray-200 rounded-xl overflow-hidden hover:shadow-lg transition-all duration-300'
-                                >
-                                    <div
-                                        className={`h-2 w-full ${user.role === 1 ? 'bg-red-500' : user.role === 2 ? 'bg-purple-500' : 'bg-blue-500'
-                                            }`}
-                                    />
-
-                                    <div className='p-5'>
-                                        <div className='flex items-start gap-4'>
-                                            <div className='flex-shrink-0'>
-                                                <div
-                                                    className={`w-14 h-14 rounded-full flex items-center justify-center ${user.role === 1
-                                                            ? 'bg-gradient-to-br from-red-100 to-red-200'
-                                                            : user.role === 2
-                                                                ? 'bg-gradient-to-br from-purple-100 to-purple-200'
-                                                                : 'bg-gradient-to-br from-blue-100 to-blue-200'
-                                                        }`}
-                                                >
-                                                    <FiUser
-                                                        className={`text-xl ${user.role === 1 ? 'text-red-600' : user.role === 2 ? 'text-purple-600' : 'text-blue-600'
-                                                            }`}
-                                                    />
-                                                </div>
-                                            </div>
-
-                                            <div className='flex-1 min-w-0'>
-                                                <div className='flex items-center gap-2 mb-2'>
-                                                    <h2 className='text-lg font-semibold text-gray-800 truncate'>{user.name}</h2>
-                                                    <span className={`${roleColor} px-2 py-0.5 rounded-full text-xs font-medium`}>
-                                                        {user.role === 1 ? 'Admin' : user.role === 2 ? 'Manager' : 'Staff'}
-                                                    </span>
-                                                </div>
-
-                                                <div className='space-y-2 text-sm'>
-                                                    <div className='flex items-center gap-2 text-gray-600'>
-                                                        <FiMail className='flex-shrink-0 text-gray-400' />
-                                                        <span className='truncate'>{user.email}</span>
-                                                    </div>
-                                                    <div className='flex items-center gap-2 text-gray-600'>
-                                                        <FiPhone className='flex-shrink-0 text-gray-400' />
-                                                        <span className='truncate'>{user.phone}</span>
-                                                    </div>
-                                                    <div className='flex items-center gap-2 text-gray-600'>
-                                                        <FiMapPin className='flex-shrink-0 text-gray-400' />
-                                                        <span className='truncate'>{user.address}</span>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <div className='mt-4 pt-4 border-t border-gray-100 flex justify-between'>
-                                            <button
-                                                onClick={() => handleEdit(user.id)}
-                                                className='flex items-center gap-1 text-blue-600 hover:text-blue-800 transition-colors px-3 py-1 rounded-lg hover:bg-blue-50'
-                                            >
-                                                <FiEdit2 className='text-sm' />
-                                                <span className='text-sm font-medium'>Edit</span>
-                                            </button>
-                                            <div className='flex-1'></div> {/* Empty space middle */}
-                                            <button
-                                                onClick={() => handleDeleteClick(user.id)}
-                                                className='flex items-center gap-1 text-red-600 hover:text-red-800 transition-colors px-3 py-1 rounded-lg hover:bg-red-50'
-                                            >
-                                                <FiTrash2 className='text-sm' />
-                                                <span className='text-sm font-medium'>Delete</span>
-                                            </button>
-                                            {/* <button className="flex items-center gap-1 text-gray-500 hover:text-gray-700 transition-colors px-3 py-1 rounded-lg hover:bg-gray-50">
+                    <div className='mt-4 pt-4 border-t border-gray-100 flex justify-between'>
+                      <button
+                        onClick={() => handleEdit(user.id)}
+                        className='flex items-center gap-1 text-blue-600 hover:text-blue-800 transition-colors px-3 py-1 rounded-lg hover:bg-blue-50'
+                      >
+                        <FiEdit2 className='text-sm' />
+                        <span className='text-sm font-medium'>Edit</span>
+                      </button>
+                      <div className='flex-1'></div> {/* Empty space middle */}
+                      <button
+                        onClick={() => handleDeleteClick(user.id)}
+                        className='flex items-center gap-1 text-red-600 hover:text-red-800 transition-colors px-3 py-1 rounded-lg hover:bg-red-50'
+                      >
+                        <FiTrash2 className='text-sm' />
+                        <span className='text-sm font-medium'>Delete</span>
+                      </button>
+                      {/* <button className="flex items-center gap-1 text-gray-500 hover:text-gray-700 transition-colors px-3 py-1 rounded-lg hover:bg-gray-50">
                                                 <FiEye className="text-sm" />
                                                 <span className="text-sm font-medium">View</span>
                                             </button> */}
-                                        </div>
-                                    </div>
-                                </div>
-                            )
-                        })}
                     </div>
-                )}
-            </div>
-            {showModal && <AddUserModal onClose={() => setShowModal(false)} onUserAdded={fetchUsers} />}
-            {/* Delete Confirmation Modal */}
-            {deleteModal.show && (
-                <div className='fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50'>
-                    <div id='delete-confirm-modal' className='bg-white rounded-lg p-6 max-w-md w-full mx-4 shadow-xl'>
-                        <h3 className='text-lg font-semibold text-gray-800 mb-4'>Confirm Delete</h3>
-                        <p className='text-gray-600 mb-6'>
-                            Are you sure you want to delete this user? This action cannot be undone.
-                        </p>
-                        <div className='flex justify-end gap-3'>
-                            <button
-                                onClick={handleCloseDeleteModal}
-                                className='px-4 py-2 text-gray-600 hover:text-gray-800 transition-colors rounded-lg hover:bg-gray-100'
-                                disabled={deleteLoading}
-                            >
-                                Cancel
-                            </button>
-                            <button
-                                onClick={handleDeleteConfirm}
-                                className='px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
-                                disabled={deleteLoading}
-                            >
-                                {deleteLoading ? 'Deleting...' : 'Delete'}
-                            </button>
-                        </div>
-                    </div>
+                  </div>
                 </div>
-            )}
+              )
+            })}
+          </div>
+        )}
+      </div>
+      {showModal && <AddUserModal onClose={() => setShowModal(false)} onUserAdded={fetchUsers} />}
+      {/* Delete Confirmation Modal */}
+      {deleteModal.show && (
+        <div className='fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50'>
+          <div id='delete-confirm-modal' className='bg-white rounded-lg p-6 max-w-md w-full mx-4 shadow-xl'>
+            <h3 className='text-lg font-semibold text-gray-800 mb-4'>Confirm Delete</h3>
+            <p className='text-gray-600 mb-6'>
+              Are you sure you want to delete this user? This action cannot be undone.
+            </p>
+            <div className='flex justify-end gap-3'>
+              <button
+                onClick={handleCloseDeleteModal}
+                className='px-4 py-2 text-gray-600 hover:text-gray-800 transition-colors rounded-lg hover:bg-gray-100'
+                disabled={deleteLoading}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleDeleteConfirm}
+                className='px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
+                disabled={deleteLoading}
+              >
+                {deleteLoading ? 'Deleting...' : 'Delete'}
+              </button>
+            </div>
+          </div>
         </div>
-    )
+      )}
+    </div>
+  )
 }
