@@ -66,6 +66,8 @@ export const POST = withLogger(async (request: NextRequest) => {
         })
         console.log('Room tax fetched:', roomTax)
 
+        const isTaxable = booking.bill?.istax ?? booking.bookedRooms.some(room => room.tax_percentage !== null)
+
         if (!roomTax) {
           return NextResponse.json({ success: false, error: 'Room tax configuration not found' }, { status: 400 })
         }
@@ -100,7 +102,7 @@ export const POST = withLogger(async (request: NextRequest) => {
             const extraBeds = Number(room.extraBeds) || 0
 
             const totalRoomPrice = (bookedPrice + (extraBeds > 0 ? extraBedPrice * extraBeds : 0)) * stayedDays
-            const newTaxAmount = (totalRoomPrice * roomTax.percentage) / 100
+            const newTaxAmount = isTaxable && roomTax ? (totalRoomPrice * roomTax.percentage) / 100 : null
 
             console.log(`Recalculated tax for room ${room.id}:`, newTaxAmount, roomTax.percentage, totalRoomPrice)
 
@@ -110,7 +112,8 @@ export const POST = withLogger(async (request: NextRequest) => {
                 isCheckedOut: true,
                 checkOut: currentDate,
                 stayed: stayedDays,
-                tax_percentage: roomTax.percentage
+                tax_percentage: isTaxable ? roomTax.percentage : null,
+                tax: isTaxable ? newTaxAmount : null
               }
             })
           })
@@ -140,6 +143,7 @@ export const POST = withLogger(async (request: NextRequest) => {
       }, 0)
 
       const isIGST = updatedBooking?.bookedRooms.some(room => room.is_igst)
+      const isTaxable = updatedBooking?.bill?.istax ?? booking.bill?.istax ?? false
 
       if (booking.bill) {
         bill = await tx.bill.update({
@@ -148,23 +152,21 @@ export const POST = withLogger(async (request: NextRequest) => {
             totalAmount,
             updatedAt: new Date(),
             taxAmount: totalTaxAmount,
-            is_igst: isIGST,
+            is_igst: isTaxable ? isIGST : false,
             serviceAmount
           }
         })
       } else {
+        let prefixName: string
         // Calculate total tax from ALL booking rooms (including already checked out)
         const totalTax = booking.bookedRooms.reduce((sum, room) => {
           return sum + (Number(room.tax) || 0)
         }, 0)
 
-        const isTaxBill = totalTax > 0
-        let prefixName: string
-
         if (booking.is_mmt) {
           prefixName = 'makemytrip'
         } else {
-          prefixName = isTaxBill ? 'tax' : 'non_tax'
+          prefixName = isTaxable ? 'tax' : 'non_tax'
         }
 
         const invoicePrefix = await tx.invoiceprefix.findFirst({
@@ -198,7 +200,7 @@ export const POST = withLogger(async (request: NextRequest) => {
             bookingId: booking.id,
             invoiceId,
             totalAmount: totalAmount || 0,
-            istax: isTaxBill,
+            istax: isTaxable,
             taxAmount: totalTaxAmount,
             is_igst: isIGST,
             serviceAmount,

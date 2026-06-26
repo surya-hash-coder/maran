@@ -347,7 +347,7 @@ export const PUT = withLogger(async (request: NextRequest) => {
                 extraBeds: parseInt(room.extraBeds) || 0,
                 isAc: room.isAc,
                 bookedPrice: bookedPrice,
-                tax: taxAmount,
+                tax: isTaxable ? taxAmount : null,
                 tax_percentage: isTaxable ? finalTaxPercentage : null
               }
             })
@@ -378,13 +378,54 @@ export const PUT = withLogger(async (request: NextRequest) => {
                 extraBeds: parseInt(room.extraBeds) || 0,
                 isAc: room.isAc,
                 bookedPrice: bookedPrice,
-                tax: taxAmount,
+                tax: isTaxable ? taxAmount : null,
                 tax_percentage: isTaxable ? finalTaxPercentage : null
               }
             })
           }
         })
       )
+      const bill = await tx.bill.findUnique({
+        where: {
+          bookingId: parseInt(id)
+        }
+      })
+
+      if (bill) {
+        const activeRooms = await tx.bookingRoom.findMany({
+          where: {
+            bookingId: parseInt(id)
+          }
+        })
+
+        const totalTaxAmount = activeRooms.reduce((sum, room) => {
+          return sum + Number(room.tax || 0)
+        }, 0)
+
+        await tx.bill.update({
+          where: {
+            bookingId: parseInt(id)
+          },
+          data: {
+            istax: isTaxable,
+            taxAmount: isTaxable ? totalTaxAmount : null,
+            is_igst: isTaxable ? activeRooms.some(room => room.is_igst === true) : false
+          }
+        })
+      }
+
+      const roomsAfterUpdate = await tx.bookingRoom.findMany({
+        where: {
+          bookingId: parseInt(id)
+        },
+        select: {
+          id: true,
+          tax: true,
+          tax_percentage: true
+        }
+      })
+
+      console.log(roomsAfterUpdate)
 
       return {
         booking: updatedBooking,
