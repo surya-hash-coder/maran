@@ -138,13 +138,12 @@ export const POST = withLogger(async (request: NextRequest) => {
         }
       })
 
-      const totalTaxAmount = updatedBooking?.bookedRooms.reduce((sum, room) => {
-        return sum + (Number(room.tax) || 0) * (room.stayed || 1)
-      }, 0)
+      const isTaxable = updatedBooking?.bookedRooms.some(room => room.tax_percentage !== null || Number(room.tax) > 0)
 
       const isIGST = updatedBooking?.bookedRooms.some(room => room.is_igst)
-      const isTaxable = updatedBooking?.bill?.istax ?? booking.bill?.istax ?? false
+      const totalTaxAmount = updatedBooking?.bookedRooms.reduce((sum, room) => sum + (Number(room.tax) || 0), 0)
 
+      const prefixName = booking.is_mmt ? 'makemytrip' : isTaxable ? 'tax' : 'non_tax'
       if (booking.bill) {
         bill = await tx.bill.update({
           where: { id: booking.bill.id },
@@ -153,21 +152,18 @@ export const POST = withLogger(async (request: NextRequest) => {
             updatedAt: new Date(),
             taxAmount: totalTaxAmount,
             is_igst: isTaxable ? isIGST : false,
-            serviceAmount
+            serviceAmount,
+            istax: isTaxable
           }
         })
       } else {
-        let prefixName: string
         // Calculate total tax from ALL booking rooms (including already checked out)
-        const totalTax = booking.bookedRooms.reduce((sum, room) => {
-          return sum + (Number(room.tax) || 0)
-        }, 0)
 
-        if (booking.is_mmt) {
-          prefixName = 'makemytrip'
-        } else {
-          prefixName = isTaxable ? 'tax' : 'non_tax'
-        }
+        console.log({
+          isTaxable,
+          prefixName,
+          bookingIsMMT: booking.is_mmt
+        })
 
         const invoicePrefix = await tx.invoiceprefix.findFirst({
           where: {
@@ -178,13 +174,7 @@ export const POST = withLogger(async (request: NextRequest) => {
         console.log('Invoice prefix fetched:', invoicePrefix)
 
         if (!invoicePrefix) {
-          return NextResponse.json(
-            {
-              success: false,
-              error: `No active invoice prefix found for ${prefixName}`
-            },
-            { status: 400 }
-          )
+          throw new Error(`No active prefix found for ${prefixName}`)
         }
 
         const formattedNumber = String(invoicePrefix.number).padStart(4, '0')
@@ -202,7 +192,7 @@ export const POST = withLogger(async (request: NextRequest) => {
             totalAmount: totalAmount || 0,
             istax: isTaxable,
             taxAmount: totalTaxAmount,
-            is_igst: isIGST,
+            is_igst: isTaxable ? isIGST : false,
             serviceAmount,
             is_mmt: booking.is_mmt
           }

@@ -1,6 +1,19 @@
 'use client'
 import { X, User, Phone, Calendar, Home, CreditCard, FileText, Clock, XCircle } from 'lucide-react'
 import { CheckCircle, AlertCircle, Wallet } from 'lucide-react'
+
+const formatDateTime = date => {
+  return new Intl.DateTimeFormat('en-IN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: true
+  }).format(new Date(date))
+}
+
 const BookingDetailsModal = ({ booking, onClose }) => {
   const statusInfo = {
     0: {
@@ -55,7 +68,7 @@ const BookingDetailsModal = ({ booking, onClose }) => {
         {/* Modal Body */}
         <div className='p-6 space-y-6'>
           {/* Customer Section */}
-          <div className='grid grid-cols-1 md:grid-cols-2 gap-6'>
+          <div className='grid grid-cols-1 md:grid-cols-2 gap-6 border-b'>
             <div className='bg-gray-50 p-4 rounded-lg'>
               <h3 className='font-medium text-gray-700 mb-3 flex items-center gap-2'>
                 <User className='text-blue-600' />
@@ -97,30 +110,55 @@ const BookingDetailsModal = ({ booking, onClose }) => {
           </div>
 
           {/* Payment Section */}
-          <div className='bg-gray-50 p-4 rounded-lg'>
+          <div className='bg-gray-50 p-4 rounded-lg border-b'>
             <h3 className='font-medium text-gray-700 mb-3 flex items-center gap-2'>
               <CreditCard className='text-blue-600' />
               Payment Information
             </h3>
             <div className='space-y-3'>
-              <div className='flex justify-between items-center'>
-                <span className='font-medium'>Total Paid:</span>
-                <span className='font-bold'>₹{booking.paymentTotal?.toLocaleString('en-IN') || 0}</span>
-              </div>
-
-              {booking.payments?.length > 0 && (
-                <div className='border-t border-gray-200 pt-3'>
-                  <h4 className='text-sm font-medium mb-2'>Payment History</h4>
-                  <div className='space-y-2'>
-                    {booking.payments.map((payment, index) => (
-                      <div key={index} className='flex justify-between text-sm'>
-                        <span>Payment #{index + 1}</span>
-                        <span>₹{Number(payment.amount).toLocaleString('en-IN')}</span>
-                      </div>
-                    ))}
-                  </div>
+              <div className='space-y-3'>
+                <div className='flex justify-between items-center'>
+                  <span className='font-medium'>Total Paid:</span>
+                  <span className='font-bold'>₹{booking.paymentTotal?.toLocaleString('en-IN') || 0}</span>
                 </div>
-              )}
+                {booking.payments.map((payment, index) => (
+                  <div key={payment.id ?? index} className='rounded-lg border border-gray-200 bg-white p-4 shadow-sm'>
+                    <div className='flex justify-between items-start'>
+                      <div>
+                        <p className='font-semibold text-gray-800'>₹{Number(payment.amount).toLocaleString('en-IN')}</p>
+
+                        <p className='text-sm text-gray-500 mt-1'>
+                          {payment.method === 0
+                            ? 'Cash'
+                            : payment.method === 1
+                              ? 'Card'
+                              : payment.method === 2
+                                ? 'Online'
+                                : 'Unknown'}
+                        </p>
+                      </div>
+
+                      <span className='text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full'>
+                        Payment #{index + 1}
+                      </span>
+                    </div>
+
+                    <div className='mt-3 pt-3 border-t border-gray-100 space-y-1'>
+                      <div className='flex items-center gap-2 text-sm text-gray-600'>
+                        <Clock className='w-4 h-4 text-blue-600' />
+                        <span>{formatDateTime(payment.date)}</span>
+                      </div>
+
+                      {payment.transactionid && (
+                        <div className='text-sm text-gray-600'>
+                          Transaction ID:
+                          <span className='font-medium ml-1'>{payment.transactionid}</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
 

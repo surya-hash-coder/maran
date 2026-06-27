@@ -6,7 +6,7 @@ import { Prisma } from '@prisma/client'
 export const POST = withLogger(async (req: NextRequest) => {
   try {
     const body = await req.json()
-    const { bookingId, amount, method, transactionid, bankAccountId } = body
+    const { bookingId, amount, method, transactionid, bankAccountId, paymentDate } = body
 
     if (!bookingId || !amount || method === undefined) {
       return NextResponse.json({ message: 'Missing fields' }, { status: 400 })
@@ -59,7 +59,8 @@ export const POST = withLogger(async (req: NextRequest) => {
         transactionid: transactionid || null,
         bankAccountId: bankAccountId ? Number(bankAccountId) : null,
         isadvance: true,
-        note: `AdvancePayment for booking ${bookingId}`
+        note: `AdvancePayment for booking ${bookingId}`,
+        date: paymentDate ? new Date(paymentDate) : new Date()
       }
     })
 

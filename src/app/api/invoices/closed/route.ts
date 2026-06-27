@@ -104,6 +104,9 @@ export const GET = withLogger(async (req: NextRequest) => {
             select: { id: true, name: true, email: true }
           },
           bookedRooms: {
+            where: {
+              status: true
+            },
             select: {
               room: { select: { id: true, roomNumber: true } },
               checkIn: true,
