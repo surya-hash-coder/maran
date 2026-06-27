@@ -1204,7 +1204,8 @@ export const EditAdvanceBookingModal = ({ booking, onClose, onUpdate }: EditBook
           },
           body: JSON.stringify({
             action: 'GET_AVAILABLE_ROOMS',
-            checkIn: bookingData.date
+            checkIn: bookingData.date,
+            bookingId: booking.id
           })
         })
 
@@ -1328,8 +1329,8 @@ export const EditAdvanceBookingModal = ({ booking, onClose, onUpdate }: EditBook
     const newRoom: BookedRoom = {
       id: null,
       roomId: null,
-      checkIn: toISTLocalDatetime(new Date().toISOString()),
-      checkOut: toISTLocalDatetime(new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()),
+      checkIn: toISTLocalDatetime(bookedRooms[0]?.checkIn),
+      checkOut: toISTLocalDatetime(bookedRooms[0]?.checkOut),
       adults: 1,
       isCheckIn: false,
       children: 0,
