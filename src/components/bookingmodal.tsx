@@ -856,6 +856,14 @@ const EditBookingModal: React.FC<EditBookingModalProps> = ({ booking, onClose, o
     return istDate.toISOString().slice(0, 16)
   }
 
+  function toDatetimeLocal(value: string | Date) {
+    const date = new Date(value)
+
+    const tzOffset = date.getTimezoneOffset() * 60000
+
+    return new Date(date.getTime() - tzOffset).toISOString().slice(0, 16)
+  }
+
   // Determine booking type based on existing data
   useEffect(() => {
     if (booking.isonline) {
@@ -918,7 +926,7 @@ const EditBookingModal: React.FC<EditBookingModalProps> = ({ booking, onClose, o
             'Content-Type': 'application/json',
             Authorization: `Bearer ${localStorage.getItem('token')}`
           },
-          body: JSON.stringify({ action: 'GET_AVAILABLE_ROOMS', checkIn: bookingData.date })
+          body: JSON.stringify({ action: 'GET_AVAILABLE_ROOMS', checkIn: bookingData.date, bookingId: booking.id })
         })
 
         if (!roomsResponse.ok) {
@@ -929,11 +937,11 @@ const EditBookingModal: React.FC<EditBookingModalProps> = ({ booking, onClose, o
 
         setFormData({
           ...bookingData,
-          date: toISTLocalDatetime(bookingData.date),
+          date: toDatetimeLocal(bookingData.date),
           bookedRooms: bookingData.bookedRooms.map((room: any) => ({
             ...room,
-            checkIn: toISTLocalDatetime(room.checkIn),
-            checkOut: toISTLocalDatetime(room.checkOut)
+            checkIn: toDatetimeLocal(room.checkIn),
+            checkOut: toDatetimeLocal(room.checkOut)
           }))
         })
         if (onOpen) onOpen()
@@ -1020,12 +1028,13 @@ const EditBookingModal: React.FC<EditBookingModalProps> = ({ booking, onClose, o
   }
 
   const addRoom = () => {
+    const firstRoom = formData.bookedRooms[0]
     const newRoom = {
       id: null,
       bookingId: booking.id,
       roomId: null,
-      checkIn: new Date().toISOString().slice(0, 16),
-      checkOut: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 16),
+      checkIn: firstRoom.checkIn,
+      checkOut: firstRoom.checkOut,
       bookedPrice: 0,
       adults: 1,
       children: 0,

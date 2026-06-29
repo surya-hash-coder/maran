@@ -71,7 +71,11 @@ export const BookingService = {
       const booking = await prisma.booking.findUnique({
         where: { id: bookingId },
         include: {
-          bookedRooms: true,
+          bookedRooms: {
+            where: {
+              status: true
+            }
+          },
           bill: true
         }
       })
