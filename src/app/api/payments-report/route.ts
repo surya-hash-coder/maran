@@ -54,6 +54,7 @@ export const GET = withLogger(async (request: NextRequest) => {
             bookingref: true,
             bookingstatus: true,
             createdAt: true,
+            date: true,
             customer: {
               select: {
                 name: true,
@@ -97,8 +98,8 @@ export const GET = withLogger(async (request: NextRequest) => {
       let paymentStage: 'ADVANCE' | 'CHECKIN' | 'CHECKOUT' = 'CHECKIN'
 
       // Time difference between booking creation and payment
-      const bookingCreatedAt = p.booking?.createdAt
-      const paymentCreatedAt = p.createdAt
+      const bookingCreatedAt = p.booking?.date
+      const paymentCreatedAt = p.date
 
       const diffMs =
         bookingCreatedAt && paymentCreatedAt

@@ -383,10 +383,7 @@ export default function CheckoutPage() {
     }
   }
 
-  const toLocalDateTimeString = (date, timeZone = 'Asia/Kolkata') => {
-    const zonedDate = toZonedTime(new Date(date), timeZone)
-    return formatInTimeZone(zonedDate, timeZone, "yyyy-MM-dd'T'HH:mm")
-  }
+  const toLocalDateTimeString = date => formatInTimeZone(new Date(date), 'Asia/Kolkata', "yyyy-MM-dd'T'HH:mm")
 
   return (
     <div className=''>
@@ -478,7 +475,7 @@ export default function CheckoutPage() {
                               <div className='flex gap-2'>
                                 <input
                                   type='datetime-local'
-                                  value={checkoutDateTime}
+                                  value={toLocalDateTimeString(checkoutDateTime)}
                                   defaultValue={new Date(billingData.checkOut).toISOString().slice(0, 16)}
                                   onChange={e => setCheckoutDateTime(e.target.value)}
                                   className='border rounded p-1 text-sm w-56'
