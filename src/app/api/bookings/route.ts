@@ -67,7 +67,7 @@ export const GET = withLogger(async (req: NextRequest) => {
   }
 })
 
-// GET all available rooms for room selection
+//  GET all available rooms for room selection
 export const POST = withLogger(async (req: NextRequest) => {
   try {
     const user = verifyToken(req)
@@ -75,7 +75,7 @@ export const POST = withLogger(async (req: NextRequest) => {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 403 })
     }
 
-    const { checkIn, checkOut } = await req.json()
+    const { bookingId, checkIn, checkOut } = await req.json()
     console.log(checkIn)
     if (!checkIn) {
       return NextResponse.json({ error: 'Check-in date is required' }, { status: 400 })
@@ -91,6 +91,8 @@ export const POST = withLogger(async (req: NextRequest) => {
 
     // Get all rooms that are marked as available (status = 0)
     const rooms = await prisma.room.findMany({
+      where: { status: true },
+      orderBy: { roomNumber: 'asc' },
       select: {
         id: true,
         roomNumber: true,
@@ -108,6 +110,26 @@ export const POST = withLogger(async (req: NextRequest) => {
           }
         },
         bookingRooms: {
+          where: {
+            status: true,
+            isCheckedOut: false,
+            checkIn: {
+              lt: checkOutDate
+            },
+            checkOut: {
+              gt: checkInDate
+            },
+            booking: {
+              bookingstatus: 1,
+              ...(bookingId
+                ? {
+                    id: {
+                      not: Number(bookingId)
+                    }
+                  }
+                : {})
+            }
+          },
           select: {
             id: true,
             extraBeds: true,
@@ -122,56 +144,32 @@ export const POST = withLogger(async (req: NextRequest) => {
                 customer: true
               }
             }
-          },
-          where: {
-            OR: [
-              // Active booking that overlaps with the requested date
-              {
-                checkIn: { lt: checkOutDate },
-                checkOut: { gt: checkInDate },
-                booking: {
-                  bookingstatus: 1
-                },
-                isCheckedOut: false
-              },
-              // Or any booking that hasn't checked out yet
-              {
-                isCheckedOut: false,
-                booking: {
-                  bookingstatus: 1
-                }
-              }
-            ]
           }
         }
       }
     })
 
-    // Filter out rooms with active bookings during the requested period
-    const trulyAvailableRooms = rooms.filter(room => room.bookingRooms.length === 0)
+    const availableRooms = rooms.filter(room => room.bookingRooms.length === 0)
 
-    // Format response
-    const response = {
+    return NextResponse.json({
       dateRange: {
         checkIn: checkInDate.toISOString(),
         checkOut: checkOutDate.toISOString(),
         durationDays: Math.ceil((checkOutDate.getTime() - checkInDate.getTime()) / (1000 * 60 * 60 * 24))
       },
-      availableRooms: trulyAvailableRooms,
+      availableRooms,
       allRooms: rooms.map(room => ({
         ...room,
         isAvailable: room.bookingRooms.length === 0,
-        conflictingBookings: room.bookingRooms.map(booking => ({
-          id: booking.id,
-          checkIn: booking.checkIn,
-          checkOut: booking.checkOut,
-          bookingRef: booking.booking.bookingref,
-          customerName: booking.booking.customer.name
+        conflictingBookings: room.bookingRooms.map(conflict => ({
+          bookingId: conflict.booking.id,
+          bookingRef: conflict.booking.bookingref,
+          customerName: conflict.booking.customer?.name,
+          checkIn: conflict.checkIn,
+          checkOut: conflict.checkOut
         }))
       }))
-    }
-
-    return NextResponse.json(response)
+    })
   } catch (error: any) {
     throw error
   }
@@ -347,7 +345,7 @@ export const PUT = withLogger(async (request: NextRequest) => {
                 extraBeds: parseInt(room.extraBeds) || 0,
                 isAc: room.isAc,
                 bookedPrice: bookedPrice,
-                tax: taxAmount,
+                tax: isTaxable ? taxAmount : null,
                 tax_percentage: isTaxable ? finalTaxPercentage : null
               }
             })
@@ -378,13 +376,54 @@ export const PUT = withLogger(async (request: NextRequest) => {
                 extraBeds: parseInt(room.extraBeds) || 0,
                 isAc: room.isAc,
                 bookedPrice: bookedPrice,
-                tax: taxAmount,
+                tax: isTaxable ? taxAmount : null,
                 tax_percentage: isTaxable ? finalTaxPercentage : null
               }
             })
           }
         })
       )
+      const bill = await tx.bill.findUnique({
+        where: {
+          bookingId: parseInt(id)
+        }
+      })
+
+      if (bill) {
+        const activeRooms = await tx.bookingRoom.findMany({
+          where: {
+            bookingId: parseInt(id)
+          }
+        })
+
+        const totalTaxAmount = activeRooms.reduce((sum, room) => {
+          return sum + Number(room.tax || 0)
+        }, 0)
+
+        await tx.bill.update({
+          where: {
+            bookingId: parseInt(id)
+          },
+          data: {
+            istax: isTaxable,
+            taxAmount: isTaxable ? totalTaxAmount : null,
+            is_igst: isTaxable ? activeRooms.some(room => room.is_igst === true) : false
+          }
+        })
+      }
+
+      const roomsAfterUpdate = await tx.bookingRoom.findMany({
+        where: {
+          bookingId: parseInt(id)
+        },
+        select: {
+          id: true,
+          tax: true,
+          tax_percentage: true
+        }
+      })
+
+      console.log(roomsAfterUpdate)
 
       return {
         booking: updatedBooking,

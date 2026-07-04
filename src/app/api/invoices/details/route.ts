@@ -1,4 +1,4 @@
-// app/api/bookings/closed/route.ts
+// app/api/invoice/detials/route.ts
 import { NextResponse } from 'next/server'
 import { prisma } from '@/libs/prisma'
 import { withLogger } from '@/libs/withlogger'
@@ -24,6 +24,9 @@ export const GET = withLogger(async (req: Request) => {
         bookedBy: true,
         payments: true,
         bookedRooms: {
+          where: {
+            status: true
+          },
           include: {
             room: {
               include: {

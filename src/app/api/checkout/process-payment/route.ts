@@ -66,6 +66,8 @@ export const POST = withLogger(async (request: NextRequest) => {
         })
         console.log('Room tax fetched:', roomTax)
 
+        const isTaxable = booking.bill?.istax ?? booking.bookedRooms.some(room => room.tax_percentage !== null)
+
         if (!roomTax) {
           return NextResponse.json({ success: false, error: 'Room tax configuration not found' }, { status: 400 })
         }
@@ -100,7 +102,7 @@ export const POST = withLogger(async (request: NextRequest) => {
             const extraBeds = Number(room.extraBeds) || 0
 
             const totalRoomPrice = (bookedPrice + (extraBeds > 0 ? extraBedPrice * extraBeds : 0)) * stayedDays
-            const newTaxAmount = (totalRoomPrice * roomTax.percentage) / 100
+            const newTaxAmount = isTaxable && roomTax ? (totalRoomPrice * roomTax.percentage) / 100 : null
 
             console.log(`Recalculated tax for room ${room.id}:`, newTaxAmount, roomTax.percentage, totalRoomPrice)
 
@@ -110,7 +112,8 @@ export const POST = withLogger(async (request: NextRequest) => {
                 isCheckedOut: true,
                 checkOut: currentDate,
                 stayed: stayedDays,
-                tax_percentage: roomTax.percentage
+                tax_percentage: isTaxable ? roomTax.percentage : null,
+                tax: isTaxable ? newTaxAmount : null
               }
             })
           })
@@ -135,12 +138,12 @@ export const POST = withLogger(async (request: NextRequest) => {
         }
       })
 
-      const totalTaxAmount = updatedBooking?.bookedRooms.reduce((sum, room) => {
-        return sum + (Number(room.tax) || 0) * (room.stayed || 1)
-      }, 0)
+      const isTaxable = updatedBooking?.bookedRooms.some(room => room.tax_percentage !== null || Number(room.tax) > 0)
 
       const isIGST = updatedBooking?.bookedRooms.some(room => room.is_igst)
+      const totalTaxAmount = updatedBooking?.bookedRooms.reduce((sum, room) => sum + (Number(room.tax) || 0), 0)
 
+      const prefixName = booking.is_mmt ? 'makemytrip' : isTaxable ? 'tax' : 'non_tax'
       if (booking.bill) {
         bill = await tx.bill.update({
           where: { id: booking.bill.id },
@@ -148,24 +151,19 @@ export const POST = withLogger(async (request: NextRequest) => {
             totalAmount,
             updatedAt: new Date(),
             taxAmount: totalTaxAmount,
-            is_igst: isIGST,
-            serviceAmount
+            is_igst: isTaxable ? isIGST : false,
+            serviceAmount,
+            istax: isTaxable
           }
         })
       } else {
         // Calculate total tax from ALL booking rooms (including already checked out)
-        const totalTax = booking.bookedRooms.reduce((sum, room) => {
-          return sum + (Number(room.tax) || 0)
-        }, 0)
 
-        const isTaxBill = totalTax > 0
-        let prefixName: string
-
-        if (booking.is_mmt) {
-          prefixName = 'makemytrip'
-        } else {
-          prefixName = isTaxBill ? 'tax' : 'non_tax'
-        }
+        console.log({
+          isTaxable,
+          prefixName,
+          bookingIsMMT: booking.is_mmt
+        })
 
         const invoicePrefix = await tx.invoiceprefix.findFirst({
           where: {
@@ -176,13 +174,7 @@ export const POST = withLogger(async (request: NextRequest) => {
         console.log('Invoice prefix fetched:', invoicePrefix)
 
         if (!invoicePrefix) {
-          return NextResponse.json(
-            {
-              success: false,
-              error: `No active invoice prefix found for ${prefixName}`
-            },
-            { status: 400 }
-          )
+          throw new Error(`No active prefix found for ${prefixName}`)
         }
 
         const formattedNumber = String(invoicePrefix.number).padStart(4, '0')
@@ -198,9 +190,9 @@ export const POST = withLogger(async (request: NextRequest) => {
             bookingId: booking.id,
             invoiceId,
             totalAmount: totalAmount || 0,
-            istax: isTaxBill,
+            istax: isTaxable,
             taxAmount: totalTaxAmount,
-            is_igst: isIGST,
+            is_igst: isTaxable ? isIGST : false,
             serviceAmount,
             is_mmt: booking.is_mmt
           }

@@ -56,6 +56,8 @@ export const GET = withLogger(async (request: NextRequest) => {
       )
     }
 
+    const isTaxable = booking.bill?.istax ?? true
+
     // Fetch current room tax percentage from tax table
     const roomTax = await prisma.tax.findUnique({
       where: { name: 'room' }
@@ -135,13 +137,18 @@ export const GET = withLogger(async (request: NextRequest) => {
       const roomTotalBeforeTax = roomCharge + extraBedCharges
 
       // Check if tax_percentage exists in bookingRoom
-      if (bookedRoom.tax_percentage !== null && bookedRoom.tax_percentage !== undefined) {
-        // Use the stored tax percentage from bookingRoom
+      // if (bookedRoom.tax_percentage !== null && bookedRoom.tax_percentage !== undefined) {
+      //   // Use the stored tax percentage from bookingRoom
+      //   const storedTaxPercentage = parseFloat(bookedRoom.tax_percentage.toString())
+      //   roomTaxAmount = (roomTotalBeforeTax * storedTaxPercentage) / 100
+      // } else if (roomTax) {
+      //   // Fall back to current tax if no stored percentage
+      //   roomTaxAmount = (roomTotalBeforeTax * roomTax.percentage) / 100
+      // }
+
+      if (isTaxable && bookedRoom.tax_percentage !== null && bookedRoom.tax_percentage !== undefined) {
         const storedTaxPercentage = parseFloat(bookedRoom.tax_percentage.toString())
         roomTaxAmount = (roomTotalBeforeTax * storedTaxPercentage) / 100
-      } else if (roomTax) {
-        // Fall back to current tax if no stored percentage
-        roomTaxAmount = (roomTotalBeforeTax * roomTax.percentage) / 100
       }
 
       totalRoomTax += roomTaxAmount

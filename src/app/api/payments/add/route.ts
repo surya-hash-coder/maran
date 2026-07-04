@@ -6,7 +6,7 @@ import { Prisma } from '@prisma/client'
 export const POST = withLogger(async (req: NextRequest) => {
   try {
     const body = await req.json()
-    const { bookingId, amount, method, transactionid, bankAccountId } = body
+    const { bookingId, amount, method, transactionid, bankAccountId, paymentDate } = body
 
     if (!bookingId || !amount || method === undefined) {
       return NextResponse.json({ message: 'Missing fields' }, { status: 400 })
@@ -15,7 +15,8 @@ export const POST = withLogger(async (req: NextRequest) => {
     // 🔥 Get booking with rooms + payments
     const booking = await prisma.booking.findUnique({
       where: { id: bookingId },
-      include: {
+      select: {
+        bookingstatus: true,
         bookedRooms: {
           select: {
             bookedPrice: true,
@@ -44,7 +45,7 @@ export const POST = withLogger(async (req: NextRequest) => {
     const paidAmount = booking.payments.reduce((sum, p) => sum + Number(p.amount), 0)
 
     const pendingAmount = totalAmount - paidAmount
-
+    const isAdvance = booking.bookingstatus === 2
     // ❌ Prevent overpayment
     if (Number(amount) > pendingAmount) {
       return NextResponse.json({ message: `Amount exceeds pending ₹${pendingAmount}` }, { status: 400 })
@@ -58,8 +59,9 @@ export const POST = withLogger(async (req: NextRequest) => {
         method: Number(method),
         transactionid: transactionid || null,
         bankAccountId: bankAccountId ? Number(bankAccountId) : null,
-        isadvance: true,
-        note: `AdvancePayment for booking ${bookingId}`
+        isadvance: isAdvance,
+        note: isAdvance ? `AdvancePayment for booking ${bookingId}` : (body.note ?? null),
+        date: paymentDate ? new Date(paymentDate) : new Date()
       }
     })
 

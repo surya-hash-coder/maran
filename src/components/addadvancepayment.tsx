@@ -3,12 +3,15 @@
 import { useState, useEffect } from 'react'
 import axios from 'axios'
 import { X, CreditCard, Wallet, Building2, AlertCircle, CheckCircle, IndianRupee } from 'lucide-react'
+import DatePicker from 'react-datepicker'
+import 'react-datepicker/dist/react-datepicker.css'
 
 const AddPaymentModal = ({ booking, max, onClose, onSuccess, isOpen }: any) => {
   const [loading, setLoading] = useState(false)
   const [bankAccounts, setBankAccounts] = useState([])
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [touched, setTouched] = useState<Record<string, boolean>>({})
+  const [paymentDate, setPaymentDate] = useState<Date | null>(new Date())
 
   const [form, setForm] = useState({
     amount: '',
@@ -43,6 +46,7 @@ const AddPaymentModal = ({ booking, max, onClose, onSuccess, isOpen }: any) => {
         note: '',
         bankAccountId: ''
       })
+      setPaymentDate(new Date())
       setErrors({})
       setTouched({})
     }
@@ -144,6 +148,10 @@ const AddPaymentModal = ({ booking, max, onClose, onSuccess, isOpen }: any) => {
       newErrors.bankAccountId = 'Please select a bank account'
     }
 
+    if (!paymentDate) {
+      newErrors.paymentDate = 'Please select payment date and time'
+    }
+
     setErrors(newErrors)
     return Object.keys(newErrors).length === 0
   }
@@ -178,6 +186,7 @@ const AddPaymentModal = ({ booking, max, onClose, onSuccess, isOpen }: any) => {
         transactionid: form.transactionid || null,
         note: form.note || null,
         bankAccountId: form.bankAccountId || null,
+        paymentDate: paymentDate?.toISOString(),
         startDateTime: booking.date,
         endDateTime: checkOutDate
       })
@@ -217,10 +226,7 @@ const AddPaymentModal = ({ booking, max, onClose, onSuccess, isOpen }: any) => {
             <CreditCard className='text-blue-600' />
             Add Payment
           </h2>
-          <button
-            onClick={onClose}
-            className='p-1 hover:bg-gray-100 rounded-full transition-colors'
-          >
+          <button onClick={onClose} className='p-1 hover:bg-gray-100 rounded-full transition-colors'>
             <X className='w-5 h-5 text-gray-500' />
           </button>
         </div>
@@ -245,6 +251,24 @@ const AddPaymentModal = ({ booking, max, onClose, onSuccess, isOpen }: any) => {
             </div>
           </div>
 
+          {/* Date and time of payment */}
+          <div>
+            <label className='text-sm font-medium text-gray-700 mb-1 block'>
+              Select date and time <span className='text-red-500'>*</span>
+            </label>
+            <DatePicker
+              selected={paymentDate}
+              onChange={(date: any) => setPaymentDate(date)}
+              showTimeSelect
+              timeCaption='Time'
+              todayButton='Now'
+              maxDate={new Date()}
+              timeFormat='HH:mm'
+              timeIntervals={5}
+              dateFormat='dd/MM/yyyy HH:mm'
+              className='w-full rounded-md border px-3 py-2'
+            />
+          </div>
           {/* Amount */}
           <div>
             <label className='text-sm font-medium text-gray-700 mb-1 block'>
@@ -260,18 +284,17 @@ const AddPaymentModal = ({ booking, max, onClose, onSuccess, isOpen }: any) => {
                 value={form.amount}
                 onChange={e => handleChange('amount', e.target.value)}
                 onBlur={() => handleBlur('amount')}
-                className={`w-full pl-8 pr-4 py-2 border rounded-lg focus:outline-none focus:ring-2 transition-all ${errors.amount && touched.amount
-                  ? 'border-red-300 focus:ring-red-200 focus:border-red-500'
-                  : 'border-gray-300 focus:ring-blue-200 focus:border-blue-500'
-                  }`}
+                className={`w-full pl-8 pr-4 py-2 border rounded-lg focus:outline-none focus:ring-2 transition-all ${
+                  errors.amount && touched.amount
+                    ? 'border-red-300 focus:ring-red-200 focus:border-red-500'
+                    : 'border-gray-300 focus:ring-blue-200 focus:border-blue-500'
+                }`}
                 placeholder='Enter amount'
               />
             </div>
             {pendingAmount > 0 && (
               <div className='flex justify-between items-center mt-1'>
-                <p className='text-xs text-gray-500'>
-                  Maximum: ₹{pendingAmount.toLocaleString()}
-                </p>
+                <p className='text-xs text-gray-500'>Maximum: ₹{pendingAmount.toLocaleString()}</p>
                 <button
                   type='button'
                   onClick={handleSetMaxAmount}
@@ -308,14 +331,13 @@ const AddPaymentModal = ({ booking, max, onClose, onSuccess, isOpen }: any) => {
                   key={m.value}
                   type='button'
                   onClick={() => handleChange('method', m.value)}
-                  className={`flex flex-col items-center justify-center gap-2 p-3 rounded-lg border-2 transition-all ${form.method === m.value
-                    ? `${m.color} text-white border-transparent shadow-md transform scale-105`
-                    : 'bg-white border-gray-200 hover:border-gray-300 hover:shadow-sm'
-                    }`}
+                  className={`flex flex-col items-center justify-center gap-2 p-3 rounded-lg border-2 transition-all ${
+                    form.method === m.value
+                      ? `${m.color} text-white border-transparent shadow-md transform scale-105`
+                      : 'bg-white border-gray-200 hover:border-gray-300 hover:shadow-sm'
+                  }`}
                 >
-                  <div className={`${form.method === m.value ? 'text-white' : 'text-gray-600'}`}>
-                    {m.icon}
-                  </div>
+                  <div className={`${form.method === m.value ? 'text-white' : 'text-gray-600'}`}>{m.icon}</div>
                   <span className='text-sm font-medium'>{m.label}</span>
                 </button>
               ))}
@@ -339,10 +361,11 @@ const AddPaymentModal = ({ booking, max, onClose, onSuccess, isOpen }: any) => {
                   type='text'
                   value={form.transactionid}
                   onChange={e => handleChange('transactionid', e.target.value)}
-                  className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 transition-all ${errors.transactionid
-                    ? 'border-red-300 focus:ring-red-200 focus:border-red-500'
-                    : 'border-gray-300 focus:ring-blue-200 focus:border-blue-500'
-                    }`}
+                  className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 transition-all ${
+                    errors.transactionid
+                      ? 'border-red-300 focus:ring-red-200 focus:border-red-500'
+                      : 'border-gray-300 focus:ring-blue-200 focus:border-blue-500'
+                  }`}
                   placeholder='Enter transaction ID'
                 />
                 {errors.transactionid && (
@@ -360,10 +383,11 @@ const AddPaymentModal = ({ booking, max, onClose, onSuccess, isOpen }: any) => {
                 <select
                   value={form.bankAccountId}
                   onChange={e => handleChange('bankAccountId', e.target.value)}
-                  className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 transition-all ${errors.bankAccountId
-                    ? 'border-red-300 focus:ring-red-200 focus:border-red-500'
-                    : 'border-gray-300 focus:ring-blue-200 focus:border-blue-500'
-                    }`}
+                  className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 transition-all ${
+                    errors.bankAccountId
+                      ? 'border-red-300 focus:ring-red-200 focus:border-red-500'
+                      : 'border-gray-300 focus:ring-blue-200 focus:border-blue-500'
+                  }`}
                 >
                   <option value=''>Select Bank Account</option>
                   {bankAccounts.map((bank: any) => (
@@ -423,9 +447,18 @@ const AddPaymentModal = ({ booking, max, onClose, onSuccess, isOpen }: any) => {
           >
             {loading ? (
               <span className='flex items-center gap-2'>
-                <svg className="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                <svg
+                  className='animate-spin h-4 w-4 text-white'
+                  xmlns='http://www.w3.org/2000/svg'
+                  fill='none'
+                  viewBox='0 0 24 24'
+                >
+                  <circle className='opacity-25' cx='12' cy='12' r='10' stroke='currentColor' strokeWidth='4'></circle>
+                  <path
+                    className='opacity-75'
+                    fill='currentColor'
+                    d='M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z'
+                  ></path>
                 </svg>
                 Processing...
               </span>
