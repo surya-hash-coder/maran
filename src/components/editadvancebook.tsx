@@ -1454,33 +1454,36 @@ export const EditAdvanceBookingModal = ({ booking, onClose, onUpdate }: EditBook
       return
     }
 
-    // Validate payments
-    const totalAmount = calculateTotalAmount()
-    if (totalAmount <= 0) {
-      toast.error('Please add at least one payment amount')
-      return
-    }
+    const hasPayment = data.payments.some((payment: any) => Number(payment.amount) > 0)
 
-    // Validate bank account for card/online payments
-    for (const payment of data.payments) {
-      if (payment.method !== 0 && !payment.bankAccountId) {
-        toast.error(
-          `Please select bank account for ${paymentMethods.find(m => m.id === Number(payment.method))?.name} payment`
-        )
+    if (hasPayment) {
+      // Validate payments
+      const totalAmount = calculateTotalAmount()
+      if (totalAmount <= 0) {
+        toast.error('Please add at least one payment amount')
         return
       }
-      if ((payment.method === 1 || payment.method === 2) && !payment.transactionid) {
-        toast.error(
-          `Please enter transaction ID for ${paymentMethods.find(m => m.id === Number(payment.method))?.name} payment`
-        )
-        return
+
+      // Validate bank account for card/online payments
+      for (const payment of data.payments) {
+        if (payment.method !== 0 && !payment.bankAccountId) {
+          toast.error(
+            `Please select bank account for ${paymentMethods.find(m => m.id === Number(payment.method))?.name} payment`
+          )
+          return
+        }
+        if ((payment.method === 1 || payment.method === 2) && !payment.transactionid) {
+          toast.error(
+            `Please enter transaction ID for ${paymentMethods.find(m => m.id === Number(payment.method))?.name} payment`
+          )
+          return
+        }
       }
     }
 
     setIsSubmitting(true)
     try {
-      const checkIn = new Date(data.checkIn)
-
+      console.log('bookedRooms PUT endpoint data', bookedRooms)
       const response = await fetch('/api/advance-booking/update', {
         method: 'PUT',
         headers: {

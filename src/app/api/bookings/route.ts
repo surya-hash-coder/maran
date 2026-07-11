@@ -383,38 +383,11 @@ export const PUT = withLogger(async (request: NextRequest) => {
           }
         })
       )
-      const bill = await tx.bill.findUnique({
-        where: {
-          bookingId: parseInt(id)
-        }
-      })
-
-      if (bill) {
-        const activeRooms = await tx.bookingRoom.findMany({
-          where: {
-            bookingId: parseInt(id)
-          }
-        })
-
-        const totalTaxAmount = activeRooms.reduce((sum, room) => {
-          return sum + Number(room.tax || 0)
-        }, 0)
-
-        await tx.bill.update({
-          where: {
-            bookingId: parseInt(id)
-          },
-          data: {
-            istax: isTaxable,
-            taxAmount: isTaxable ? totalTaxAmount : null,
-            is_igst: isTaxable ? activeRooms.some(room => room.is_igst === true) : false
-          }
-        })
-      }
 
       const roomsAfterUpdate = await tx.bookingRoom.findMany({
         where: {
-          bookingId: parseInt(id)
+          bookingId: parseInt(id),
+          status: true
         },
         select: {
           id: true,
@@ -424,6 +397,64 @@ export const PUT = withLogger(async (request: NextRequest) => {
       })
 
       console.log(roomsAfterUpdate)
+
+      const activeRooms = await tx.bookingRoom.findMany({
+        where: {
+          bookingId: parseInt(id),
+          status: true
+        },
+        include: {
+          booking: {
+            include: {
+              services: true
+            }
+          }
+        }
+      })
+
+      let roomCharge = 0
+      let totalTax = 0
+      let extraBedCharge = 0
+
+      for (const room of activeRooms) {
+        const nights = Math.max(
+          1,
+          Math.ceil((room.checkOut.getTime() - room.checkIn.getTime()) / (1000 * 60 * 60 * 24))
+        )
+
+        roomCharge += Number(room.bookedPrice) * nights
+
+        extraBedCharge += Number(room.extraBeds || 0) * Number(room.extraBedPrice || 0) * nights
+
+        totalTax += Number(room.tax || 0) * nights
+      }
+
+      const services = activeRooms[0]?.booking?.services ?? []
+      const serviceCharge = services.reduce((sum, s) => sum + Number(s.price), 0)
+
+      const subtotal = roomCharge + extraBedCharge + serviceCharge
+
+      const totalAmount = subtotal + totalTax
+
+      const bill = await tx.bill.findUnique({
+        where: {
+          bookingId: parseInt(id)
+        }
+      })
+
+      if (bill) {
+        await tx.bill.update({
+          where: {
+            bookingId: parseInt(id)
+          },
+          data: {
+            istax: isTaxable,
+            taxAmount: isTaxable ? totalTax : null,
+            totalAmount,
+            is_igst: isTaxable ? activeRooms.some(r => r.is_igst) : false
+          }
+        })
+      }
 
       return {
         booking: updatedBooking,

@@ -127,6 +127,7 @@ export const POST = withLogger(async (request: NextRequest) => {
       const updatedBooking = await tx.booking.findUnique({
         where: { id: bookingId },
         include: {
+          services: true,
           bookedRooms: {
             where: {
               status: true
@@ -143,16 +144,41 @@ export const POST = withLogger(async (request: NextRequest) => {
       const isIGST = updatedBooking?.bookedRooms.some(room => room.is_igst)
       const totalTaxAmount = updatedBooking?.bookedRooms.reduce((sum, room) => sum + (Number(room.tax) || 0), 0)
 
+      let roomAmount = 0
+      let extraBedAmount = 0
+
+      for (const room of updatedBooking?.bookedRooms ?? []) {
+        const stayed = Number(room.stayed || 1)
+
+        roomAmount += Number(room.bookedPrice) * stayed
+
+        extraBedAmount += Number(room.extraBeds || 0) * Number(room.extraBedPrice || 0) * stayed
+      }
+
+      const backendServiceAmount =
+        updatedBooking?.services?.reduce((sum, service) => sum + Number(service.price || 0), 0) ?? serviceAmount
+
+      const backendTotalAmount = roomAmount + extraBedAmount + backendServiceAmount + Number(totalTaxAmount || 0)
+
+      console.log('Amount comparison', {
+        frontendTotal: Number(totalAmount),
+        backendTotal: backendTotalAmount,
+        frontendService: serviceAmount,
+        backendService: backendServiceAmount,
+        frontendTax: Number(body.taxAmount || 0),
+        backendTax: Number(totalTaxAmount || 0)
+      })
+
       const prefixName = booking.is_mmt ? 'makemytrip' : isTaxable ? 'tax' : 'non_tax'
       if (booking.bill) {
         bill = await tx.bill.update({
           where: { id: booking.bill.id },
           data: {
-            totalAmount,
+            totalAmount: backendTotalAmount,
             updatedAt: new Date(),
             taxAmount: totalTaxAmount,
             is_igst: isTaxable ? isIGST : false,
-            serviceAmount,
+            serviceAmount: backendServiceAmount,
             istax: isTaxable
           }
         })
@@ -189,11 +215,11 @@ export const POST = withLogger(async (request: NextRequest) => {
           data: {
             bookingId: booking.id,
             invoiceId,
-            totalAmount: totalAmount || 0,
+            totalAmount: backendTotalAmount || 0,
             istax: isTaxable,
             taxAmount: totalTaxAmount,
             is_igst: isTaxable ? isIGST : false,
-            serviceAmount,
+            serviceAmount: backendServiceAmount,
             is_mmt: booking.is_mmt
           }
         })
