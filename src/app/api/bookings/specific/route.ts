@@ -171,18 +171,9 @@ export const PUT = withLogger(async (req: NextRequest) => {
           bookedRooms.map(async room => {
             if (!room.id) return
 
-            const existingRoom = await tx.bookingRoom.findUnique({
-              where: { id: room.id },
-              select: {
-                tax_percentage: true,
-                bookedPrice: true,
-                extraBeds: true,
-                extraBedPrice: true
-              }
-            })
-
             const updateData: any = {
               ...(room.bookedPrice !== undefined && { bookedPrice: room.bookedPrice }),
+              ...(room.tax !== undefined && { tax: room.tax }),
               ...(room.adults !== undefined && { adults: room.adults }),
               ...(room.children !== undefined && { children: room.children }),
               ...(room.extraBeds !== undefined && { extraBeds: room.extraBeds }),
@@ -198,16 +189,6 @@ export const PUT = withLogger(async (req: NextRequest) => {
               updateData.checkIn = checkIn
               updateData.checkOut = checkOut
               updateData.stayed = calculateStayedDays(checkIn, checkOut)
-
-              const stayed = updateData.stayed
-              const roomAmount =
-                Number(updateData.bookedPrice ?? existingRoom?.bookedPrice ?? 0) +
-                Number(updateData.extraBeds ?? existingRoom?.extraBeds ?? 0) *
-                  Number(updateData.extraBedPrice ?? existingRoom?.extraBedPrice ?? 0)
-
-              const taxPercentage = Number(existingRoom?.tax_percentage ?? 0)
-
-              updateData.tax = (roomAmount * stayed * taxPercentage) / 100
             }
 
             return tx.bookingRoom.update({ where: { id: room.id }, data: updateData })
@@ -231,7 +212,7 @@ export const PUT = withLogger(async (req: NextRequest) => {
         const stay = r.stayed ?? 1
         roomTotal += Number(r.bookedPrice) * stay
         extraTotal += Number(r.extraBedPrice || 0) * (r.extraBeds || 0) * stay
-        taxTotal += Number(r.tax || 0)
+        taxTotal += Number(r.tax || 0) * stay
       })
 
       const newBillAmount = roomTotal + extraTotal + taxTotal
