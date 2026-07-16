@@ -501,6 +501,7 @@ const Attendance = () => {
   const [reportData, setReportData] = useState<AttendanceReport[]>([])
   const [attendanceList, setAttendanceList] = useState<AttendanceRecord[]>([])
   const [attendanceLoading, setAttendanceLoading] = useState(false)
+  const [reportLoading, setReportLoading] = useState(true)
 
   // Image modal for today's table
   const [imageModal, setImageModal] = useState<{ open: boolean; record: AttendanceRecord | null }>({
@@ -584,6 +585,7 @@ const Attendance = () => {
       toast.error(err.message || 'Failed to fetch report data')
     } finally {
       setLoading(false)
+      setReportLoading(false)
     }
   }
 
@@ -797,7 +799,19 @@ const Attendance = () => {
       </div>
 
       {/* ── Report Grid ── */}
-      {reportData.length > 0 && (
+      {reportLoading && (
+        <div className='bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden'>
+          <div className='px-6 py-4 border-b border-gray-100 bg-gray-50'>
+            <h3 className='text-sm font-semibold text-gray-700'>Attendance Report</h3>
+          </div>
+
+          <div className='p-10 flex items-center justify-center gap-3 text-gray-500'>
+            <Loader2 className='w-5 h-5 animate-spin text-blue-600' />
+            <span>Loading attendance report...</span>
+          </div>
+        </div>
+      )}
+      {!reportLoading && reportData.length > 0 && (
         <div className='bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden'>
           {/* Legend */}
           <div className='px-5 py-3 border-b border-gray-100 bg-gray-50 flex items-center gap-5 text-xs text-gray-500 flex-wrap'>
