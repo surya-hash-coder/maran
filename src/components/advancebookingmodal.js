@@ -1,6 +1,7 @@
 'use client'
 import { X, User, Phone, Calendar, Home, CreditCard, FileText, Clock, XCircle } from 'lucide-react'
 import { CheckCircle, AlertCircle, Wallet } from 'lucide-react'
+import { useEffect, useState } from 'react'
 
 const formatDateTime = date => {
   return new Intl.DateTimeFormat('en-IN', {
@@ -15,6 +16,38 @@ const formatDateTime = date => {
 }
 
 const BookingDetailsModal = ({ booking, onClose }) => {
+  const [bookingDetails, setBookingDetails] = useState(null)
+
+  useEffect(() => {
+    const fetchBookingDetails = async () => {
+      try {
+        const response = await fetch(`/api/bookings?id=${booking.id}`)
+
+        if (!response.ok) {
+          throw new Error('Failed to fetch booking details')
+        }
+
+        const data = await response.json()
+        setBookingDetails(data)
+      } catch (error) {
+        console.error(error)
+      }
+    }
+
+    if (booking?.id) {
+      fetchBookingDetails()
+    }
+  }, [booking.id])
+
+  const roomNumbers =
+    bookingDetails?.bookedRooms
+      ?.map(room => room.room.roomNumber)
+      .filter(Boolean)
+      .join(', ') || 'N/A'
+  const firstRoom = bookingDetails?.bookedRooms?.[0]
+  const bookingType = booking.isonline ? 'Online' : booking.ismmt ? 'MMT' : 'Normal'
+  console.log('booking data', booking)
+
   const statusInfo = {
     0: {
       text: 'Checked Out',
@@ -40,7 +73,7 @@ const BookingDetailsModal = ({ booking, onClose }) => {
 
   return (
     <div className='fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50'>
-      <div className='bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto'>
+      <div className='bg-white rounded-lg shadow-xl w-full max-w-3xl max-h-[90vh] overflow-y-auto'>
         {/* Modal Header */}
         <div className='border-b border-gray-200 p-6 sticky top-0 bg-white z-10'>
           <div className='flex justify-between items-center'>
@@ -58,6 +91,9 @@ const BookingDetailsModal = ({ booking, onClose }) => {
             >
               {statusInfo[booking.bookingstatus]?.icon}
               {statusInfo[booking.bookingstatus]?.text || 'Unknown Status'}
+            </span>
+            <span className='px-2 py-1 rounded-full text-xs font-medium bg-purple-100 text-purple-800'>
+              {bookingType}
             </span>
             <span className='text-sm text-gray-500'>
               Created: {new Date(booking.createdAt).toLocaleDateString('en-IN')}
@@ -100,11 +136,17 @@ const BookingDetailsModal = ({ booking, onClose }) => {
                 <p>
                   <span className='font-medium'>Rooms:</span> {booking.rooms}
                 </p>
-                {booking.roomNumbers && (
-                  <p>
-                    <span className='font-medium'>Room Numbers:</span> {booking.roomNumbers.join(', ')}
-                  </p>
-                )}
+                <p>
+                  <span className='font-medium'>Room Numbers:</span> {roomNumbers}
+                </p>
+                <p>
+                  <span className='font-medium'>Room 1 check-In</span>{' '}
+                  {firstRoom?.checkIn ? new Date(firstRoom.checkIn).toLocaleString('en-IN') : 'N/A'}
+                </p>
+                <p>
+                  <span className='font-medium'>Room 1 check-Out</span>{' '}
+                  {firstRoom?.checkOut ? new Date(firstRoom.checkOut).toLocaleString('en-IN') : 'N/A'}
+                </p>
               </div>
             </div>
           </div>
