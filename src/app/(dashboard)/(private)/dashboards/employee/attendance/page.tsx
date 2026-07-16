@@ -608,34 +608,6 @@ const Attendance = () => {
     return candidates
   }
 
-  // ── Download Excel ────────────────────────────────────────────────────────
-
-  //   const downloadExcel = async () => {
-  //     if (reportData.length === 0) {
-  //       toast.error('No data to download')
-  //       return
-  //     }
-  //     setDownloading(true)
-  //     try {
-  //       const res = await fetch(`/api/attendance/download?month=${selectedMonth}&year=${selectedYear}`)
-  //       if (!res.ok) throw new Error('Failed to download report')
-  //       const blob = await res.blob()
-  //       const url = window.URL.createObjectURL(blob)
-  //       const a = document.createElement('a')
-  //       a.href = url
-  //       a.download = `attendance-report-${selectedYear}-${selectedMonth}.xlsx`
-  //       document.body.appendChild(a)
-  //       a.click()
-  //       window.URL.revokeObjectURL(url)
-  //       document.body.removeChild(a)
-  //       toast.success('Report downloaded successfully')
-  //     } catch {
-  //       toast.error('Failed to download report')
-  //     } finally {
-  //       setDownloading(false)
-  //     }
-  //   }
-
   //  Handle Cell Click open modal
   const handleCellClick = (status: string, employee: AttendanceReport, day: number) => {
     const key = day.toString()
@@ -851,304 +823,238 @@ const Attendance = () => {
             <span className='ml-auto text-gray-400 italic'>Click attendance cells to view details</span>
           </div>
 
-          <div className='overflow-x-auto relative'>
-            <table className='min-w-max text-sm' style={{ borderCollapse: 'separate', borderSpacing: 0 }}>
-              <thead className='bg-gray-50' style={{ position: 'sticky', top: 0, zIndex: 30 }}>
-                <tr className='border-b border-gray-200'>
-                  <th
-                    className='px-4 py-3 sticky left-0 z-20 text-left font-semibold text-gray-600 border-r border-gray-200 text-xs uppercase tracking-wider'
-                    style={{
-                      minWidth: 52,
-                      position: 'sticky',
-                      left: 0,
-                      backgroundColor: '#f9fafb'
-                    }}
-                  >
-                    Sl.No
-                  </th>
-                  <th
-                    className='px-4 py-3 sticky left-[52px] z-20 text-left font-semibold text-gray-600 border-r border-gray-200 text-xs uppercase tracking-wider'
-                    style={{
-                      minWidth: 160,
-                      position: 'sticky',
-                      left: '52px',
-                      backgroundColor: '#f9fafb'
-                    }}
-                  >
-                    Employee
-                  </th>
-                  <th
-                    className='px-4 py-3 sticky left-[212px] z-20 text-left font-semibold text-gray-600 border-r border-gray-200 text-xs uppercase tracking-wider'
-                    style={{
-                      minWidth: 120,
-                      position: 'sticky',
-                      left: '212px',
-                      backgroundColor: '#f9fafb'
-                    }}
-                  >
-                    Phone
-                  </th>
-                  {dayNumbers.map(d => (
+          <div className='relative'>
+            {loading && (
+              <div className='absolute inset-0 z-50 bg-white/70 backdrop-blur-sm flex items-center justify-center'>
+                <Loader2 className='w-8 h-8 animate-spin text-blue-600' />
+              </div>
+            )}
+            <div className='overflow-x-auto'>
+              <table className='min-w-max text-sm' style={{ borderCollapse: 'separate', borderSpacing: 0 }}>
+                <thead className='bg-gray-50' style={{ position: 'sticky', top: 0, zIndex: 30 }}>
+                  <tr className='border-b border-gray-200'>
                     <th
-                      key={d}
-                      className='px-1 py-3 text-center font-semibold text-gray-500 border-r border-gray-200 text-xs'
-                      style={{ minWidth: 40, backgroundColor: '#f9fafb' }}
+                      className='px-4 py-3 sticky left-0 z-20 text-left font-semibold text-gray-600 border-r border-gray-200 text-xs uppercase tracking-wider'
+                      style={{
+                        minWidth: 52,
+                        position: 'sticky',
+                        left: 0,
+                        backgroundColor: '#f9fafb'
+                      }}
                     >
-                      {d}
+                      Sl.No
                     </th>
-                  ))}
-                  {[
-                    { label: 'Present', w: 72 },
-                    { label: 'Absent', w: 72 },
-                    { label: 'Half', w: 60 },
-                    { label: 'Hours', w: 80 },
-                    { label: 'Rate', w: 80 },
-                    { label: 'Salary', w: 110 },
-                    { label: 'Deduction', w: 110 },
-                    { label: 'Payable', w: 120 }
-                  ].map(({ label, w }) => (
                     <th
-                      key={label}
-                      className='px-3 py-3 text-center font-semibold text-gray-600 border-r last:border-r-0 border-gray-200 text-xs uppercase tracking-wider'
-                      style={{ minWidth: w, backgroundColor: '#f9fafb' }}
+                      className='px-4 py-3 sticky left-[52px] z-20 text-left font-semibold text-gray-600 border-r border-gray-200 text-xs uppercase tracking-wider'
+                      style={{
+                        minWidth: 160,
+                        position: 'sticky',
+                        left: '52px',
+                        backgroundColor: '#f9fafb'
+                      }}
                     >
-                      {label}
+                      Employee
                     </th>
-                  ))}
-                </tr>
-              </thead>
-
-              <tbody>
-                {reportData.map((emp, idx) => {
-                  const hours = formatNumber(emp.totalWorkingHours, 1)
-                  const rate = formatNumber(emp.attendanceRate, 1)
-                  const even = idx % 2 === 0
-                  const rowBgColor = even ? '#ffffff' : '#f9fafb'
-
-                  return (
-                    <tr
-                      key={emp.employeeId}
-                      className={`border-b border-gray-100 ${even ? 'hover:bg-blue-50/50' : 'hover:bg-blue-50/50'}`}
-                      style={{ backgroundColor: rowBgColor }}
+                    <th
+                      className='px-4 py-3 sticky left-[212px] z-20 text-left font-semibold text-gray-600 border-r border-gray-200 text-xs uppercase tracking-wider'
+                      style={{
+                        minWidth: 120,
+                        position: 'sticky',
+                        left: '212px',
+                        backgroundColor: '#f9fafb'
+                      }}
                     >
-                      <td
-                        className='px-4 py-2.5 sticky left-0 z-20 text-gray-500 text-xs font-medium'
-                        style={{
-                          minWidth: 52,
-                          position: 'sticky',
-                          left: 0,
-                          backgroundColor: rowBgColor,
-                          borderRight: '1px solid #f3f4f6'
-                        }}
+                      Phone
+                    </th>
+                    {dayNumbers.map(d => (
+                      <th
+                        key={d}
+                        className='px-1 py-3 text-center font-semibold text-gray-500 border-r border-gray-200 text-xs'
+                        style={{ minWidth: 40, backgroundColor: '#f9fafb' }}
                       >
-                        {idx + 1}
-                      </td>
-                      <td
-                        className='px-4 py-2.5 sticky left-[52px] z-20 font-medium text-gray-900 text-sm'
-                        style={{
-                          minWidth: 160,
-                          position: 'sticky',
-                          left: '52px',
-                          backgroundColor: rowBgColor,
-                          borderRight: '1px solid #f3f4f6'
-                        }}
+                        {d}
+                      </th>
+                    ))}
+                    {[
+                      { label: 'Present', w: 72 },
+                      { label: 'Absent', w: 72 },
+                      { label: 'Half', w: 60 },
+                      { label: 'Hours', w: 80 }
+                    ].map(({ label, w }) => (
+                      <th
+                        key={label}
+                        className='px-3 py-3 text-center font-semibold text-gray-600 border-r last:border-r-0 border-gray-200 text-xs uppercase tracking-wider'
+                        style={{ minWidth: w, backgroundColor: '#f9fafb' }}
                       >
-                        {emp.employeeName}
-                      </td>
-                      <td
-                        className='px-4 py-2.5 sticky left-[212px] z-20 text-gray-600 text-xs'
-                        style={{
-                          minWidth: 120,
-                          position: 'sticky',
-                          left: '212px',
-                          backgroundColor: rowBgColor,
-                          borderRight: '1px solid #f3f4f6'
-                        }}
-                      >
-                        {emp.employeePhone || '—'}
-                      </td>
+                        {label}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
 
-                      {dayNumbers.map(day => {
-                        const key = day.toString()
-                        const status = emp.dailyStatus[key] ?? 'none'
-                        const display = getStatusDisplay(status, day)
+                <tbody>
+                  {reportData.map((emp, idx) => {
+                    const hours = formatNumber(emp.totalWorkingHours, 1)
+                    const rate = formatNumber(emp.attendanceRate, 1)
+                    const even = idx % 2 === 0
+                    const rowBgColor = even ? '#ffffff' : '#f9fafb'
 
-                        return (
-                          <td
-                            key={`${emp.employeeId}-${day}`}
-                            className='px-1 py-2.5 text-center'
-                            style={{ minWidth: 40, borderRight: '1px solid #f3f4f6' }}
-                          >
-                            <button
-                              onClick={() => {
-                                handleCellClick(status, emp, day)
-                              }}
-                              disabled={!display.clickable}
-                              title={display.tooltip}
-                              className={`
+                    return (
+                      <tr
+                        key={emp.employeeId}
+                        className={`border-b border-gray-100 ${even ? 'hover:bg-blue-50/50' : 'hover:bg-blue-50/50'}`}
+                        style={{ backgroundColor: rowBgColor }}
+                      >
+                        <td
+                          className='px-4 py-2.5 sticky left-0 z-20 text-gray-500 text-xs font-medium'
+                          style={{
+                            minWidth: 52,
+                            position: 'sticky',
+                            left: 0,
+                            backgroundColor: rowBgColor,
+                            borderRight: '1px solid #f3f4f6'
+                          }}
+                        >
+                          {idx + 1}
+                        </td>
+                        <td
+                          className='px-4 py-2.5 sticky left-[52px] z-20 font-medium text-gray-900 text-sm'
+                          style={{
+                            minWidth: 160,
+                            position: 'sticky',
+                            left: '52px',
+                            backgroundColor: rowBgColor,
+                            borderRight: '1px solid #f3f4f6'
+                          }}
+                        >
+                          {emp.employeeName}
+                        </td>
+                        <td
+                          className='px-4 py-2.5 sticky left-[212px] z-20 text-gray-600 text-xs'
+                          style={{
+                            minWidth: 120,
+                            position: 'sticky',
+                            left: '212px',
+                            backgroundColor: rowBgColor,
+                            borderRight: '1px solid #f3f4f6'
+                          }}
+                        >
+                          {emp.employeePhone || '—'}
+                        </td>
+
+                        {dayNumbers.map(day => {
+                          const key = day.toString()
+                          const status = emp.dailyStatus[key] ?? 'none'
+                          const display = getStatusDisplay(status, day)
+
+                          return (
+                            <td
+                              key={`${emp.employeeId}-${day}`}
+                              className='px-1 py-2.5 text-center'
+                              style={{ minWidth: 40, borderRight: '1px solid #f3f4f6' }}
+                            >
+                              <button
+                                onClick={() => {
+                                  handleCellClick(status, emp, day)
+                                }}
+                                disabled={!display.clickable}
+                                title={display.tooltip}
+                                className={`
                       w-7 h-7 rounded text-xs font-bold border transition-all duration-150
                       ${display.bg} ${display.text} ${display.border}
                       ${display.clickable ? 'cursor-pointer hover:scale-110 hover:shadow-sm active:scale-95' : 'cursor-default opacity-60'}
                     `}
-                            >
-                              {display.label}
-                            </button>
-                          </td>
-                        )
-                      })}
+                              >
+                                {display.label}
+                              </button>
+                            </td>
+                          )
+                        })}
 
-                      <td
-                        className='px-3 py-2.5 text-center font-semibold text-emerald-700 text-sm'
-                        style={{ borderRight: '1px solid #f3f4f6' }}
-                      >
-                        {emp.presentDays}
-                      </td>
-                      <td
-                        className='px-3 py-2.5 text-center font-semibold text-red-600 text-sm'
-                        style={{ borderRight: '1px solid #f3f4f6' }}
-                      >
-                        {emp.absentDays}
-                      </td>
-                      <td
-                        className='px-3 py-2.5 text-center font-semibold text-amber-600 text-sm'
-                        style={{ borderRight: '1px solid #f3f4f6' }}
-                      >
-                        {emp.halfDays}
-                      </td>
-                      <td
-                        className='px-3 py-2.5 text-center text-gray-700 text-sm'
-                        style={{ borderRight: '1px solid #f3f4f6' }}
-                      >
-                        {hours}h
-                      </td>
-                      <td className='px-3 py-2.5 text-center' style={{ borderRight: '1px solid #f3f4f6' }}>
-                        <span
-                          className={`inline-flex px-2 py-0.5 rounded text-xs font-semibold ${
-                            parseFloat(rate) >= 75
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : parseFloat(rate) >= 50
-                                ? 'bg-amber-100 text-amber-800'
-                                : 'bg-red-100 text-red-800'
-                          }`}
+                        <td
+                          className='px-3 py-2.5 text-center font-semibold text-emerald-700 text-sm'
+                          style={{ borderRight: '1px solid #f3f4f6' }}
                         >
-                          {rate}%
-                        </span>
-                      </td>
-                      <td
-                        className='px-3 py-2.5 text-right text-sm text-gray-700'
-                        style={{ borderRight: '1px solid #f3f4f6' }}
-                      >
-                        ₹{formatNumber(emp.monthlySalary, 2)}
-                      </td>
-                      <td
-                        className='px-3 py-2.5 text-right text-sm text-red-600'
-                        style={{ borderRight: '1px solid #f3f4f6' }}
-                      >
-                        ₹{formatNumber(emp.deduction, 2)}
-                      </td>
-                      <td className='px-3 py-2.5 text-right text-sm font-semibold text-gray-900'>
-                        ₹{formatNumber(emp.payableSalary, 2)}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
+                          {emp.presentDays}
+                        </td>
+                        <td
+                          className='px-3 py-2.5 text-center font-semibold text-red-600 text-sm'
+                          style={{ borderRight: '1px solid #f3f4f6' }}
+                        >
+                          {emp.absentDays}
+                        </td>
+                        <td
+                          className='px-3 py-2.5 text-center font-semibold text-amber-600 text-sm'
+                          style={{ borderRight: '1px solid #f3f4f6' }}
+                        >
+                          {emp.halfDays}
+                        </td>
+                        <td
+                          className='px-3 py-2.5 text-center text-gray-700 text-sm'
+                          style={{ borderRight: '1px solid #f3f4f6' }}
+                        >
+                          {hours}h
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
 
-              <tfoot style={{ position: 'sticky', bottom: 0, zIndex: 30 }}>
-                <tr className='bg-gray-100 border-t-2 border-gray-300'>
-                  <td
-                    colSpan={3}
-                    className='px-4 py-2.5 text-xs font-bold text-gray-600 uppercase tracking-wider'
-                    style={{
-                      position: 'sticky',
-                      left: 0,
-                      backgroundColor: '#f3f4f6',
-                      borderRight: '1px solid #d1d5db'
-                    }}
-                  >
-                    Summary
-                  </td>
-                  {dayNumbers.map(d => (
+                <tfoot style={{ position: 'sticky', bottom: 0, zIndex: 30 }}>
+                  <tr className='bg-gray-100 border-t-2 border-gray-300'>
                     <td
-                      key={`s-${d}`}
-                      className='px-1 py-2.5 text-center text-xs text-gray-400'
+                      colSpan={3}
+                      className='px-4 py-2.5 text-xs font-bold text-gray-600 uppercase tracking-wider'
+                      style={{
+                        position: 'sticky',
+                        left: 0,
+                        backgroundColor: '#f3f4f6',
+                        borderRight: '1px solid #d1d5db'
+                      }}
+                    >
+                      Summary
+                    </td>
+                    {dayNumbers.map(d => (
+                      <td
+                        key={`s-${d}`}
+                        className='px-1 py-2.5 text-center text-xs text-gray-400'
+                        style={{ borderRight: '1px solid #e5e7eb', backgroundColor: '#f3f4f6' }}
+                      >
+                        —
+                      </td>
+                    ))}
+                    <td
+                      className='px-3 py-2.5 text-center text-sm font-bold text-emerald-700'
                       style={{ borderRight: '1px solid #e5e7eb', backgroundColor: '#f3f4f6' }}
                     >
-                      —
+                      {reportData.reduce((s, e) => s + e.presentDays, 0)}
                     </td>
-                  ))}
-                  <td
-                    className='px-3 py-2.5 text-center text-sm font-bold text-emerald-700'
-                    style={{ borderRight: '1px solid #e5e7eb', backgroundColor: '#f3f4f6' }}
-                  >
-                    {reportData.reduce((s, e) => s + e.presentDays, 0)}
-                  </td>
-                  <td
-                    className='px-3 py-2.5 text-center text-sm font-bold text-red-600'
-                    style={{ borderRight: '1px solid #e5e7eb', backgroundColor: '#f3f4f6' }}
-                  >
-                    {reportData.reduce((s, e) => s + e.absentDays, 0)}
-                  </td>
-                  <td
-                    className='px-3 py-2.5 text-center text-sm font-bold text-amber-600'
-                    style={{ borderRight: '1px solid #e5e7eb', backgroundColor: '#f3f4f6' }}
-                  >
-                    {reportData.reduce((s, e) => s + e.halfDays, 0)}
-                  </td>
-                  <td
-                    className='px-3 py-2.5 text-center text-sm font-bold text-gray-700'
-                    style={{ borderRight: '1px solid #e5e7eb', backgroundColor: '#f3f4f6' }}
-                  >
-                    {formatNumber(
-                      reportData.reduce((s, e) => s + parseFloat(formatNumber(e.totalWorkingHours)), 0),
-                      1
-                    )}
-                    h
-                  </td>
-                  <td
-                    className='px-3 py-2.5 text-center text-sm font-bold text-gray-700'
-                    style={{ borderRight: '1px solid #e5e7eb', backgroundColor: '#f3f4f6' }}
-                  >
-                    {formatNumber(
-                      reportData.reduce((s, e) => s + parseFloat(formatNumber(e.attendanceRate)), 0) /
-                        reportData.length,
-                      1
-                    )}
-                    %
-                  </td>
-                  <td
-                    className='px-3 py-2.5 text-right text-sm font-bold text-gray-700'
-                    style={{ borderRight: '1px solid #e5e7eb', backgroundColor: '#f3f4f6' }}
-                  >
-                    ₹
-                    {formatNumber(
-                      reportData.reduce((s, e) => s + (e.monthlySalary || 0), 0),
-                      2
-                    )}
-                  </td>
-                  <td
-                    className='px-3 py-2.5 text-right text-sm font-bold text-red-600'
-                    style={{ borderRight: '1px solid #e5e7eb', backgroundColor: '#f3f4f6' }}
-                  >
-                    ₹
-                    {formatNumber(
-                      reportData.reduce((s, e) => s + (e.deduction || 0), 0),
-                      2
-                    )}
-                  </td>
-                  <td
-                    className='px-3 py-2.5 text-right text-sm font-bold text-gray-900'
-                    style={{ backgroundColor: '#f3f4f6' }}
-                  >
-                    ₹
-                    {formatNumber(
-                      reportData.reduce((s, e) => s + (e.payableSalary || 0), 0),
-                      2
-                    )}
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
+                    <td
+                      className='px-3 py-2.5 text-center text-sm font-bold text-red-600'
+                      style={{ borderRight: '1px solid #e5e7eb', backgroundColor: '#f3f4f6' }}
+                    >
+                      {reportData.reduce((s, e) => s + e.absentDays, 0)}
+                    </td>
+                    <td
+                      className='px-3 py-2.5 text-center text-sm font-bold text-amber-600'
+                      style={{ borderRight: '1px solid #e5e7eb', backgroundColor: '#f3f4f6' }}
+                    >
+                      {reportData.reduce((s, e) => s + e.halfDays, 0)}
+                    </td>
+                    <td
+                      className='px-3 py-2.5 text-center text-sm font-bold text-gray-700'
+                      style={{ borderRight: '1px solid #e5e7eb', backgroundColor: '#f3f4f6' }}
+                    >
+                      {formatNumber(
+                        reportData.reduce((s, e) => s + parseFloat(formatNumber(e.totalWorkingHours)), 0),
+                        1
+                      )}
+                      h
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
           </div>
 
           <div className='bg-gray-50 px-5 py-2.5 text-xs text-gray-400 border-t border-gray-100 flex items-center justify-between flex-wrap gap-2'>
