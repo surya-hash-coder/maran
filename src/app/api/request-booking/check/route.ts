@@ -2,6 +2,8 @@
 import { prisma } from '@/libs/prisma'
 import { withLogger } from '@/libs/withlogger'
 import { NextRequest, NextResponse } from 'next/server'
+import { differenceInCalendarDays } from 'date-fns'
+import { toZonedTime } from 'date-fns-tz'
 
 export const GET = withLogger(async (request: NextRequest) => {
   try {
@@ -77,7 +79,9 @@ export const GET = withLogger(async (request: NextRequest) => {
               select: {
                 roomNumber: true
               }
-            }
+            },
+            checkIn: true,
+            checkOut: true
           }
         },
         payments: {
@@ -104,9 +108,19 @@ export const GET = withLogger(async (request: NextRequest) => {
         return sum + parseFloat(payment.amount.toString())
       }, 0)
 
+      const firstRoom = booking?.bookedRooms[0]
+      const stay =
+        firstRoom?.checkIn && firstRoom?.checkOut
+          ? differenceInCalendarDays(
+              toZonedTime(firstRoom.checkOut, 'Asia/Kolkata'),
+              toZonedTime(firstRoom.checkIn, 'Asia/Kolkata')
+            )
+          : 0
+
       return {
         id: booking.id,
         reference: booking.bookingref,
+        stay,
         date: booking.date,
         customerId: booking.customer?.id,
         customerName: booking.customer?.name,
@@ -115,7 +129,9 @@ export const GET = withLogger(async (request: NextRequest) => {
         ismmt: booking.is_mmt,
         rooms: booking.bookedRooms.map(room => ({
           roomNumber: room.room.roomNumber,
-          isCheckIn: room.isCheckIn ?? false
+          isCheckIn: room.isCheckIn ?? false,
+          checkIn: room.checkIn,
+          checkOut: room.checkOut
         })),
         payments: booking.payments.map(payment => ({
           id: payment.id,

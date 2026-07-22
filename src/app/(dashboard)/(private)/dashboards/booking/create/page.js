@@ -10,7 +10,7 @@ import AddCustomerModal from '@/components/dashboard/booking/customermodal'
 import CameraModal from '@/components/camero'
 import { Users, ChevronUp, ChevronDown, Camera, X } from 'lucide-react'
 import { ClipboardList, CalendarCheck, RefreshCw, Lock, BedDouble, Clock, AlertTriangle } from 'lucide-react'
-import { format } from 'date-fns-tz'
+import { format, toZonedTime } from 'date-fns-tz'
 import { isSameDay, parseISO } from 'date-fns'
 import { toast } from 'react-toastify'
 import { set } from 'lodash'
@@ -24,8 +24,9 @@ export default function BookingPage() {
   const now = new Date()
   const [advancePaymentReference, setAdvancePaymentReference] = useState('')
   const [checkInDate, setCheckInDate] = useState(() => {
-    now.setHours(now.getHours(), now.getMinutes(), 0, 0)
-    return new Date(now)
+    const initialCheckIn = new Date(now)
+    initialCheckIn.setHours(now.getHours(), now.getMinutes(), 0, 0)
+    return initialCheckIn
   })
   const paymentMethod = [
     { id: 0, name: 'Cash' },
@@ -35,13 +36,8 @@ export default function BookingPage() {
   const [paymentMethods, setPaymentMethods] = useState([])
   const [selectedMethod, setSelectedMethod] = useState(null)
   const [checkInTime, setCheckInTime] = useState(() => {
-    return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
-  })
-
-  const [checkOut, setCheckOut] = useState(() => {
-    const checkout = new Date(now)
-    checkout.setDate(checkout.getDate() + 1)
-    return checkout
+    const initialCheckIn = new Date(now)
+    return `${String(initialCheckIn.getHours()).padStart(2, '0')}:${String(initialCheckIn.getMinutes()).padStart(2, '0')}`
   })
 
   const isToday = checkInDate.toDateString() === new Date().toDateString()
@@ -113,6 +109,25 @@ export default function BookingPage() {
     return newDate.toISOString()
   }
 
+  const getCheckInDateTime = () => {
+    const [hours, minutes] = checkInTime.split(':').map(Number)
+
+    const date = new Date(checkInDate)
+    date.setHours(hours, minutes, 0, 0)
+
+    return date
+  }
+
+  const getCheckOutDateTime = () => {
+    const checkout = new Date(getCheckInDateTime())
+    checkout.setDate(checkout.getDate() + Number(stay))
+    return checkout
+  }
+
+  function getCheckInUTCISO() {
+    return getCheckInDateTime().toISOString()
+  }
+
   // const grandTotal = grossTotal - (isAdvance1 ? advanceamount1 : 0)
 
   useEffect(() => {
@@ -157,18 +172,6 @@ export default function BookingPage() {
   }, [selectedRooms])
 
   useEffect(() => {
-    const newCheckOut = new Date(checkInDate)
-    newCheckOut.setDate(newCheckOut.getDate() + 1)
-    newCheckOut.setHours(
-      checkInDate.getHours(),
-      checkInDate.getMinutes(),
-      checkInDate.getSeconds(),
-      checkInDate.getMilliseconds()
-    )
-    setCheckOut(newCheckOut)
-  }, [checkInDate])
-
-  useEffect(() => {
     const fetchBookingOptions = async () => {
       try {
         const response = await fetch('/api/booking-options')
@@ -191,18 +194,12 @@ export default function BookingPage() {
     const inputValue = e.target.value
     if (inputValue === '') {
       setstay('')
-      const newCheckOut = new Date(checkInDate)
-      newCheckOut.setDate(newCheckOut.getDate() + 1)
-      setCheckOut(newCheckOut)
       return
     }
 
     if (/^[1-9]\d*$/.test(inputValue)) {
       const numericValue = parseInt(inputValue, 10)
       setstay(numericValue)
-      const newCheckOut = new Date(checkInDate)
-      newCheckOut.setDate(newCheckOut.getDate() + numericValue)
-      setCheckOut(newCheckOut)
     }
   }
 
@@ -214,7 +211,7 @@ export default function BookingPage() {
         setisLoading(true)
         const datetimeString = getDateTimeString(checkInDate, checkInTime)
 
-        const response = await fetch(`/api/room/filter?checkInDateTime=${encodeURIComponent(datetimeString)}`)
+        const response = await fetch(`/api/room/filter?checkInDateTime=${encodeURIComponent(getCheckInUTCISO())}`)
         const data = await response.json()
         setRooms(data)
 
@@ -252,7 +249,7 @@ export default function BookingPage() {
       const utcISOString = utcDate.toISOString()
       try {
         setisLoading(true)
-        const url = `/api/request-booking/check?date=${encodeURIComponent(utcISOString)}${
+        const url = `/api/request-booking/check?date=${encodeURIComponent(getCheckInDateTime().toISOString())}${
           requestbookid ? `&exclude=${requestbookid}` : ''
         }`
 
@@ -267,6 +264,7 @@ export default function BookingPage() {
           bookings: data.bookings.map(booking => ({
             id: booking.id,
             reference: booking.reference || '',
+            stay: booking.stay || 1,
             date: booking.date,
             customerId: booking.customerId,
             customerName: booking.customerName,
@@ -290,7 +288,7 @@ export default function BookingPage() {
       console.log('checkin (UTC)', new Date(checkInDate).toISOString())
       fetchreuest()
     }
-  }, [checkInDate])
+  }, [checkInDate, checkInTime, requestbookid])
 
   const toggleAccordion = index => {
     setExpandedRooms(prev => {
@@ -300,7 +298,11 @@ export default function BookingPage() {
     })
   }
   const formatDateToInput = date => {
-    return date.toISOString().split('T')[0]
+    const y = date.getFullYear()
+    const m = String(date.getMonth() + 1).padStart(2, '0')
+    const d = String(date.getDate()).padStart(2, '0')
+
+    return `${y}-${m}-${d}`
   }
 
   const formatDateToDDMMYYYY = date => {
@@ -312,10 +314,10 @@ export default function BookingPage() {
 
   const handleManualDateChange = e => {
     try {
-      const newDate = new Date(e.target.value)
+      const [y, m, d] = e.target.value.split('-').map(Number)
+      const newDate = new Date(y, m - 1, d)
       if (!isNaN(newDate.getTime())) {
         setCheckInDate(newDate)
-        updateCheckInAndCheckOut()
       }
     } catch (error) {
       console.error('Invalid date format')
@@ -337,18 +339,6 @@ export default function BookingPage() {
     // }
 
     setCheckInTime(newTime)
-    updateCheckInAndCheckOut()
-  }
-  const updateCheckInAndCheckOut = () => {
-    const [hours, minutes] = checkInTime.split(':').map(Number)
-    const newCheckIn = new Date(checkInDate)
-    newCheckIn.setHours(hours, minutes, 0, 0)
-
-    // Always set checkout to next day same time
-    const newCheckOut = new Date(newCheckIn)
-    newCheckOut.setDate(newCheckIn.getDate() + 1)
-
-    setCheckOut(newCheckOut)
   }
 
   // Toggle occupancy details for a specific room
@@ -443,11 +433,10 @@ export default function BookingPage() {
       }
 
       // ==== 2. BUILD CHECK-IN AND CHECK-OUT DATES ====
-      const checkIn = new Date(checkInDate)
-      const [hours, minutes] = checkInTime.split(':')
-      checkIn.setHours(Number(hours), Number(minutes), 0, 0)
+      // const [hours, minutes] = checkInTime.split(':')
+      // checkIn.setHours(Number(hours), Number(minutes), 0, 0)
 
-      function formatDateForAPI(date) {
+      function formatISTLocalDateTime(date) {
         return [
           date.getFullYear(),
           String(date.getMonth() + 1).padStart(2, '0'),
@@ -463,9 +452,12 @@ export default function BookingPage() {
       const constructFormDataPayload = () => {
         const formData = new FormData()
 
+        const checkIn = getCheckInDateTime()
+        const checkOut = getCheckOutDateTime()
+
         // Basic booking details
-        formData.append('checkIn', formatDateForAPI(checkIn))
-        formData.append('checkOut', formatDateForAPI(checkOut))
+        formData.append('checkIn', formatISTLocalDateTime(checkIn))
+        formData.append('checkOut', formatISTLocalDateTime(checkOut))
         formData.append('stay', stay)
         formData.append('customerId', Number(customerid))
         formData.append('customerphone', customerphone)
@@ -498,6 +490,8 @@ export default function BookingPage() {
           formData.append(`isAcs[${index}]`, room.acSelected)
           formData.append(`isCheckInNow[${index}]`, room.isCheckInNow ?? false)
         })
+
+        //console.log(newRoomsOnly.map(r => r.id))
 
         // Occupancy details (only for rooms that have them)
         let occupancyCount = 0
@@ -652,9 +646,8 @@ export default function BookingPage() {
     setCheckInTime(`${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`)
 
     // Reset check-out date (next day)
-    const checkout = new Date(now)
-    checkout.setDate(checkout.getDate() + 1)
-    setCheckOut(checkout)
+    // const checkout = new Date(now)
+    // checkout.setDate(checkout.getDate() + 1)
   }
 
   const handleBookingClick = booking => {
@@ -678,6 +671,8 @@ export default function BookingPage() {
       setcustomerphone(booking.phoneNumber)
       setbookid(booking.id)
       setmmt(booking.ismmt || false)
+      setstay(Number(booking.stay))
+      //setCheckOut(toZonedTime(booking.rooms[0].checkOut), 'Asia/Kolkata')
 
       // FIX: Safely set existing payments
       if (booking.payments && Array.isArray(booking.payments) && booking.payments.length > 0) {
@@ -769,7 +764,7 @@ export default function BookingPage() {
                   <label className='block mb-1 text-sm font-medium text-gray-700'>Check-out (auto)</label>
                   <input
                     type='text'
-                    value={checkOut ? formatDateToDDMMYYYY(checkOut) : ''}
+                    value={formatDateToDDMMYYYY(getCheckOutDateTime())}
                     disabled
                     className='w-full px-3 py-2 border bg-gray-100 rounded-lg'
                   />
@@ -787,7 +782,7 @@ export default function BookingPage() {
                     className='w-24 px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500'
                   />
                   <p className='text-xs text-gray-500 mt-1'>
-                    Check-out will be: {checkOut.toLocaleDateString('en-IN')}
+                    Check-out will be: {getCheckOutDateTime().toLocaleDateString('en-IN')}
                   </p>
                 </div>
 

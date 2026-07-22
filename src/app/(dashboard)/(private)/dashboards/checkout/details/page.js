@@ -84,7 +84,7 @@ export default function CheckoutPage() {
   }
 
   const validateRefund = () => {
-    if (!paymentMethod || paymentMethod === undefined) {
+    if (paymentMethod === null || paymentMethod === undefined) {
       toast.error('Please select a payment method for refund')
       return false
     }

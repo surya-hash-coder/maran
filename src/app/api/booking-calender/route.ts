@@ -18,8 +18,8 @@ export const GET = withLogger(async (request: NextRequest) => {
     }
 
     // Parse dates properly - treat input as IST dates
-    const startDateIST = parseISO(startDate)
-    const endDateIST = parseISO(endDate)
+    const startDateIST = startOfDay(toZonedTime(parseISO(startDate), TIMEZONE))
+    const endDateIST = endOfDay(toZonedTime(parseISO(endDate), TIMEZONE))
 
     // Get current date in IST for comparison
     const todayIST = toZonedTime(new Date(), TIMEZONE)
@@ -119,10 +119,23 @@ export const GET = withLogger(async (request: NextRequest) => {
         console.log(`  Extended to: ${format(effectiveEndDate, 'yyyy-MM-dd')} (overstay)`)
       }
 
-      // Find overlapping days within the requested range
-      const occupancyStart = checkInDate > startDateIST ? checkInDate : startDateIST
-      const occupancyEnd = effectiveEndDate < endDateIST ? effectiveEndDate : endDateIST
+      const rangeStart = startOfDay(startDateIST)
+      const rangeEnd = endOfDay(endDateIST)
 
+      // Find overlapping days within the requested range
+      const occupancyStart = checkInDate > rangeStart ? checkInDate : rangeStart
+      const occupancyEnd = effectiveEndDate < rangeEnd ? effectiveEndDate : rangeEnd
+
+      console.log({
+        room: bookingRoom.room.roomNumber,
+        rawCheckIn: bookingRoom.checkIn,
+        rawCheckOut: bookingRoom.checkOut,
+        checkIn: format(checkInDate, 'yyyy-MM-dd'),
+        checkOut: format(checkOutDate, 'yyyy-MM-dd'),
+        effectiveEnd: format(effectiveEndDate, 'yyyy-MM-dd'),
+        occupancyStart: format(occupancyStart, 'yyyy-MM-dd'),
+        occupancyEnd: format(occupancyEnd, 'yyyy-MM-dd')
+      })
       if (occupancyStart <= occupancyEnd) {
         const occupiedDays = eachDayOfInterval({
           start: occupancyStart,
@@ -130,6 +143,10 @@ export const GET = withLogger(async (request: NextRequest) => {
         })
 
         // console.log(`  Occupied days: ${occupiedDays.map(d => format(d, 'yyyy-MM-dd')).join(', ')}`)
+        console.log(
+          bookingRoom.room.roomNumber,
+          occupiedDays.map(d => format(d, 'yyyy-MM-dd'))
+        )
 
         for (const day of occupiedDays) {
           const dateStr = format(day, 'yyyy-MM-dd')
