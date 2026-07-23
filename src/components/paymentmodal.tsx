@@ -14,6 +14,9 @@ import {
   Home,
   ArrowRight
 } from 'lucide-react'
+import DatePicker from 'react-datepicker'
+import 'react-datepicker/dist/react-datepicker.css'
+
 type Booking = {
   bookingref: string
   id: number
@@ -50,6 +53,7 @@ export default function PaymentModal({
   const [trans, settrans] = useState<string>('')
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
+  const [paymentDate, setPaymentDate] = useState<Date | null>(new Date())
 
   useEffect(() => {
     // Reset form on modal open
@@ -58,6 +62,7 @@ export default function PaymentModal({
       setMethod('CASH')
       setNote('')
       setError(null)
+      setPaymentDate(new Date())
     }
   }, [isOpen])
   const convertPaymentMethodToNumber = (method: string): number => {
@@ -99,6 +104,11 @@ export default function PaymentModal({
       return
     }
 
+    if (!paymentDate) {
+      setError('Please select payment date and time')
+      return
+    }
+
     setError(null)
     setIsLoading(true)
     console.log('method', convertPaymentMethodToNumber(method))
@@ -108,7 +118,8 @@ export default function PaymentModal({
         amount: Number(amount),
         method: convertPaymentMethodToNumber(method),
         transact: trans,
-        note: note.trim()
+        note: note.trim(),
+        paymentDate: paymentDate.toISOString()
       }
 
       const res = await fetch('/api/checkout/process-payment', {
@@ -276,6 +287,25 @@ export default function PaymentModal({
         {/* Payment Form */}
         <form onSubmit={handleSubmit}>
           <input type='hidden' value={bookingId} />
+
+          {/* Date and time of payment */}
+          <div>
+            <label className='text-sm font-medium text-gray-700 mb-1 block'>
+              Select date and time <span className='text-red-500'>*</span>
+            </label>
+            <DatePicker
+              selected={paymentDate}
+              onChange={(date: any) => setPaymentDate(date)}
+              showTimeSelect
+              timeCaption='Time'
+              todayButton='Now'
+              maxDate={new Date()}
+              timeFormat='HH:mm'
+              timeIntervals={5}
+              dateFormat='dd/MM/yyyy HH:mm'
+              className='w-full rounded-md border px-3 py-2'
+            />
+          </div>
 
           <div className='mb-6'>
             <label className='block text-sm font-medium mb-2 text-gray-700'>Payment Amount (₹)</label>
