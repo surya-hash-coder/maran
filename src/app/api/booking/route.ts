@@ -235,7 +235,6 @@ export const POST = withLogger(async (req: NextRequest) => {
             where: { id: Number(existingid) },
             data: {
               bookingstatus: 1,
-              date: checkInDate,
               rooms: allRoomIds.length, // keep total room count from DB
               ...(arriveFrom && { arriveFrom }),
               ...(purposeOfVisitId && { purposeOfVisitId: Number(purposeOfVisitId) }),
