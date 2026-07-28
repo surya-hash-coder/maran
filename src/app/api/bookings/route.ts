@@ -149,6 +149,21 @@ export const POST = withLogger(async (req: NextRequest) => {
       }
     })
 
+    console.log('Available room query')
+
+    rooms.forEach(room => {
+      room.bookingRooms.forEach(br => {
+        console.log({
+          roomId: room.id,
+          bookingRoomId: br.id,
+          checkIn: br.checkIn,
+          checkOut: br.checkOut,
+          status: br.isCheckedOut,
+          bookingStatus: br.booking.bookingstatus
+        })
+      })
+    })
+
     const availableRooms = rooms.filter(room => room.bookingRooms.length === 0)
 
     return NextResponse.json({

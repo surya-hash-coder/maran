@@ -11,6 +11,7 @@ const paymentSchema = z.object({
   amount: z.number().positive(),
   method: z.number(),
   note: z.string().optional(),
+  paymentDate: z.string().optional(),
   totalAmount: z.number().positive().optional(),
   checkout: z.boolean().optional().default(false),
   checkoutDate: z.string().optional(),
@@ -24,7 +25,7 @@ export const POST = withLogger(async (request: NextRequest) => {
     console.log('Request body:', body)
     const { transact } = body
     const validatedData = paymentSchema.parse(body)
-    const { bookingId, amount, totalAmount, checkout, checkoutDate } = validatedData
+    const { bookingId, amount, totalAmount, checkout, checkoutDate, paymentDate } = validatedData
     const serviceAmount = Number(body.serviceAmount) || 0
     return await prisma.$transaction(async tx => {
       const booking = await tx.booking.findUnique({
@@ -234,6 +235,7 @@ export const POST = withLogger(async (request: NextRequest) => {
           amount,
           method: validatedData.method,
           note: validatedData.note,
+          date: paymentDate ? new Date(paymentDate) : new Date(),
           transactionid: transact,
           bankAccountId: validatedData.bank || null,
           isadvance: false

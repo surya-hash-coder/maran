@@ -184,7 +184,29 @@ export const POST = withLogger(async (req: NextRequest) => {
         let booking: any
         let isUpdatingExisting = false
 
-        const removedBookingRooms = existingBooking?.bookedRooms.filter(br => !roomIds.includes(br.roomId)) || []
+        // ── BUILD A MAP of already-checked-in rooms for this booking ──────
+        // Key: roomId → value: existing bookingRoom row
+        // This is used below to decide what to upsert vs skip touching checkIn
+        const alreadyCheckedInMap = new Map<number, any>()
+        if (existingBooking) {
+          for (const br of existingBooking.bookedRooms) {
+            if (br.status && br.isCheckIn) {
+              alreadyCheckedInMap.set(br.roomId, br)
+            }
+          }
+        }
+
+        const incomingRoomIds = roomIds
+
+        let allRoomIds = incomingRoomIds
+
+        if (existingBooking) {
+          const existingRoomIds = existingBooking.bookedRooms.filter(br => br.status).map(br => br.roomId)
+          allRoomIds = [...new Set([...existingRoomIds, ...incomingRoomIds])]
+        }
+
+        const removedBookingRooms =
+          existingBooking?.bookedRooms.filter(br => br.status && !allRoomIds.includes(br.roomId)) || []
 
         await Promise.all([
           ...removedBookingRooms.map(br =>
@@ -206,17 +228,6 @@ export const POST = withLogger(async (req: NextRequest) => {
             })
           )
         ])
-        // ── BUILD A MAP of already-checked-in rooms for this booking ──────
-        // Key: roomId → value: existing bookingRoom row
-        // This is used below to decide what to upsert vs skip touching checkIn
-        const alreadyCheckedInMap = new Map<number, any>()
-        if (existingBooking?.bookedRooms) {
-          existingBooking.bookedRooms.forEach(br => {
-            if (br.isCheckIn === true) {
-              alreadyCheckedInMap.set(br.roomId, br)
-            }
-          })
-        }
 
         if (existingid && existingBooking) {
           // ── UPDATE EXISTING BOOKING HEADER ────────────────────────────
@@ -224,8 +235,7 @@ export const POST = withLogger(async (req: NextRequest) => {
             where: { id: Number(existingid) },
             data: {
               bookingstatus: 1,
-              date: checkInDate,
-              rooms: roomIds.length, // keep total room count from DB
+              rooms: allRoomIds.length, // keep total room count from DB
               ...(arriveFrom && { arriveFrom }),
               ...(purposeOfVisitId && { purposeOfVisitId: Number(purposeOfVisitId) }),
               ...(bookingReferenceId && { bookingReferenceId: Number(bookingReferenceId) })
