@@ -34,7 +34,9 @@ export const GET = withLogger(async (request: NextRequest) => {
         status: true,
         isCheckedOut: false,
         booking: {
-          bookingstatus: 1,
+          bookingstatus: {
+            in: [1, 2]
+          },
           status: true
         }
       },

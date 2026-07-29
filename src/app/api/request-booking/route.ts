@@ -195,7 +195,10 @@ export const GET = withLogger(async (req: NextRequest) => {
             select: {
               checkIn: true,
               checkOut: true,
-              bookedPrice: true
+              bookedPrice: true,
+              extraBedPrice: true,
+              isAc: true,
+              extraBeds: true,
             }
           }
         }
@@ -219,9 +222,10 @@ export const GET = withLogger(async (req: NextRequest) => {
 
       // ✅ Room total (already includes all days)
       const totalRoomAmount = booking.bookedRooms.reduce((sum, room) => {
-        const price = room.bookedPrice ?? 0
-        return sum + Number(price)
+        return sum + parseFloat(room.bookedPrice.toString())
       }, 0)
+
+      
 
       // ✅ Tax
       const taxAmount = (totalRoomAmount * (taxPercent ?? 0)) / 100
@@ -229,6 +233,12 @@ export const GET = withLogger(async (req: NextRequest) => {
       // ✅ Final total
       const finalAmount = totalRoomAmount + taxAmount
 
+      // console.log({
+      //   expectedBase: totalRoomAmount,
+      //   taxPercent,
+      //   taxAmount,
+      //   finalAmount
+      // })
       // ✅ Pending
       const pendingAmount = Math.max(0, finalAmount - paidAmount)
 
@@ -379,13 +389,39 @@ export const POST = withLogger(async (req: NextRequest) => {
       // ✅ Create booking
       const booking = await tx.booking.create({ data: bookingData })
 
+      const roomIds = selectedRooms.map((r: any) => r.roomId)
+
+      const dbRooms = await tx.room.findMany({
+        where: {
+          id: {
+            in: roomIds
+          }
+        },
+        select: {
+          id: true,
+          isAc: true,
+          acPrice: true,
+          nonAcPrice: true,
+        }
+      })
+
+      const roomMap = new Map(dbRooms.map(r => [r.id, r]))
+
       // ✅ Create booking rooms
       const bookingRooms = await Promise.all(
         selectedRooms.map((room: any) => {
+
+          const dbRoom = roomMap.get(room.roomId)
+
+          if(!dbRoom) {
+            throw new Error(`Room ${room.roomId} not found`)
+          }
+
+          const roomPrice = dbRoom.isAc ? Number(dbRoom.acPrice) : Number(dbRoom.nonAcPrice)
+
+          const baseAmount = roomPrice * numberOfDays
           const taxPercent = Number(tax?.percentage ?? 0)
-          const baseAmount = Number(room.price) * numberOfDays
           const taxAmount = (baseAmount * taxPercent) / 100
-          const totalAmount = baseAmount + taxAmount
 
           return tx.bookingRoom.create({
             data: {
