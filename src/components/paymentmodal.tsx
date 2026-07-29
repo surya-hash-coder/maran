@@ -289,7 +289,7 @@ export default function PaymentModal({
           {/* Date and time of payment */}
           <div>
             <label className='text-sm font-medium text-gray-700 mb-1 block'>
-              Select date and time <span className='text-red-500'>*</span>
+              Select payment date and time <span className='text-red-500'>*</span>
             </label>
             <input
               type="datetime-local"
