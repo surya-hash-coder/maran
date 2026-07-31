@@ -14,8 +14,6 @@ import {
   Home,
   ArrowRight
 } from 'lucide-react'
-import DatePicker from 'react-datepicker'
-import 'react-datepicker/dist/react-datepicker.css'
 
 type Booking = {
   bookingref: string
@@ -291,19 +289,24 @@ export default function PaymentModal({
           {/* Date and time of payment */}
           <div>
             <label className='text-sm font-medium text-gray-700 mb-1 block'>
-              Select date and time <span className='text-red-500'>*</span>
+              Select payment date and time <span className='text-red-500'>*</span>
             </label>
-            <DatePicker
-              selected={paymentDate}
-              onChange={(date: any) => setPaymentDate(date)}
-              showTimeSelect
-              timeCaption='Time'
-              todayButton='Now'
-              maxDate={new Date()}
-              timeFormat='HH:mm'
-              timeIntervals={5}
-              dateFormat='dd/MM/yyyy HH:mm'
-              className='w-full rounded-md border px-3 py-2'
+            <input
+              type="datetime-local"
+              value={
+                paymentDate
+                  ? new Date(paymentDate.getTime() - paymentDate.getTimezoneOffset() * 60000)
+                      .toISOString()
+                      .slice(0, 16)
+                  : ""
+              }
+              onChange={(e) =>
+                setPaymentDate(e.target.value ? new Date(e.target.value) : null)
+              }
+              max={new Date(new Date().getTime() - new Date().getTimezoneOffset() * 60000)
+                .toISOString()
+                .slice(0, 16)}
+              className="w-full rounded-md border px-3 py-2"
             />
           </div>
 

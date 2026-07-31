@@ -733,7 +733,8 @@ export const GET = withLogger(async (req: NextRequest) => {
                   }
                 }
               },
-              bookedPrice: true
+              bookedPrice: true,
+              tax: true,
             }
           },
           payments: {
@@ -756,10 +757,17 @@ export const GET = withLogger(async (req: NextRequest) => {
       const roomNumbers = booking.bookedRooms.map(br => br.room.roomNumber)
       const roomTypes = [...new Set(booking.bookedRooms.map(br => br.room.type.name))]
       const paymentTotal = booking.payments.reduce((sum, p) => sum + Number(p.amount), 0)
-      const totalAmount = booking.bookedRooms.reduce((sum, room) => {
-        const price = room.bookedPrice ?? 0
-        return sum + Number(price)
-      }, 0)
+      const totalRoomAmount = booking.bookedRooms.reduce(
+        (sum, room) => sum + Number(room.bookedPrice),
+        0
+      )
+
+      const taxAmount = booking.bookedRooms.reduce(
+        (sum, room) => sum + Number(room.tax ?? 0),
+        0
+      )
+
+      const totalAmount = totalRoomAmount + taxAmount
 
       return {
         bookingref: booking.bookingref,
