@@ -20,6 +20,7 @@
     "@headlessui/react": "^2.2.9",
     "@mui/material": "^7.3.6",
     "@mui/material-nextjs": "^7.3.6",
+    "@mui/x-date-pickers": "^9.17.0",
     "@prisma/client": "^6.5.0",
     "@reduxjs/toolkit": "2.5.0",
     "@sparticuz/chromium": "^138.0.2",
