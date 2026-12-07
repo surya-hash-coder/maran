@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import {
   AlertCircle,
   AlertTriangle,
+  Bed,
   Calendar,
   Check,
   ChevronDown,
@@ -26,6 +27,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { TransparentLoader } from '@/components/transparent'
 import BookingModal from '@/components/bookingdetailmodal'
 import AddPaymentModal from '@/components/addadvancepayment'
+import AddExtraBedModal from './extrabedmodal'
 type Booking = {
   bookingref: string
   customerName: string
@@ -82,6 +84,7 @@ interface BookingFilters {
   customerPhone?: string
   roomNumber?: string
   status?: string
+  search?: string
 }
 type Customer = {
   id: number
@@ -123,7 +126,9 @@ export default function BookingTable() {
   const [isNavigating, setIsNavigating] = useState(false)
   const [isPaymentModalOpen, setPaymentModalOpen] = useState(false)
   const [selectMaxAmount, setSelectMaxAmount] = useState(0)
-
+  const [searchTerm, setSearchTerm] = useState('')
+  const [extraBedModalOpen, setExtraBedModalOpen] = useState(false)
+  const [selectedBookingForExtraBed, setSelectedBookingForExtraBed] = useState<any>(null)
   const handleNavigate = () => {
     setIsNavigating(true)
     router.push('/dashboards/booking/create')
@@ -240,7 +245,8 @@ export default function BookingTable() {
       customerName,
       customerPhone,
       roomNumber,
-      status: statusFilter
+      status: statusFilter,
+      search: searchTerm.trim() || undefined
     })
     setCurrentPage(1) // Reset to first page when filters change
   }
@@ -255,6 +261,7 @@ export default function BookingTable() {
     setPhoneNumber('')
     setRoomNumber('')
     setStatusFilter('')
+    setSearchTerm('')
     setAppliedFilters({})
     setCurrentPage(1)
   }
@@ -269,6 +276,7 @@ export default function BookingTable() {
         Object.entries({
           page: currentPage.toString(),
           pageSize: '10',
+          ...(appliedFilters.search && { search: appliedFilters.search }),
           ...(appliedFilters.startDate && { startDate: appliedFilters.startDate }),
           ...(appliedFilters.endDate && { endDate: appliedFilters.endDate }),
           ...(customer?.id && { customerId: customer.id.toString() }),
@@ -513,7 +521,29 @@ export default function BookingTable() {
                       )}
                     </div>
                   </div>
-
+                  {/* Universal Search */}
+                  <div className='mb-4'>
+                    <label className='block text-sm font-medium text-gray-700 mb-2'>Search</label>
+                    <div className='relative'>
+                      <input
+                        type='text'
+                        value={searchTerm}
+                        onChange={e => setSearchTerm(e.target.value)}
+                        onKeyDown={e => { if (e.key === 'Enter') applyFilters() }}
+                        className='w-full border border-gray-300 rounded-lg px-4 py-2.5 pr-10 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all'
+                        placeholder='Search by booking ref, customer name or phone...'
+                      />
+                      {searchTerm && (
+                        <button
+                          type='button'
+                          onClick={() => { setSearchTerm(''); setAppliedFilters(prev => ({ ...prev, search: undefined })) }}
+                          className='absolute right-3 top-2.5 text-gray-400 hover:text-gray-600'
+                        >
+                          <X size={16} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
                   {/* Status */}
                   <div className='space-y-2'>
                     <label className='block text-sm font-medium text-gray-700'>Status</label>
@@ -561,7 +591,7 @@ export default function BookingTable() {
               <table className='min-w-full divide-y divide-gray-200'>
                 <thead className='bg-blue-50/60'>
                   <tr>
-                    {['Booking Ref', 'Check-In', 'Customer', 'Room Numbers', 'Booked By', 'Status'].map(header => (
+                    {['S.No', 'Booking Ref', 'Check-In', 'Customer', 'Room Numbers', 'Booked By', 'Status'].map(header => (
                       <th
                         key={header}
                         className='px-6 py-4 text-left text-sm font-semibold text-blue-800 uppercase tracking-wider border-b'
@@ -590,16 +620,19 @@ export default function BookingTable() {
                       </td>
                     </tr>
                   ) : (
-                    bookings.map((booking: any) => {
+                    bookings.map((booking: any, index: number) => {
                       const pendingAmount = Number(booking.balanceDue || 0)
                       const showAddPaymentButton = booking.bookingStatus !== 3 && pendingAmount > 0.01
                       return (
                         <tr
                           key={booking.id}
                           className='hover:bg-gray-50 transition-colors cursor-pointer '
-                          // onClick={() =>
-                          //     router.push(`/dashboards/booking/details?id=${booking.id}`)}
+                        // onClick={() =>
+                        //     router.push(`/dashboards/booking/details?id=${booking.id}`)}
                         >
+                          <td className='px-6 py-4 whitespace-nowrap text-sm text-gray-600 font-medium border-r border-b'>
+                            {(currentPage - 1) * 10 + index + 1}
+                          </td>
                           {/* Booking Ref */}
                           <td className='pl-6 whitespace-nowrap border-r border-b'>
                             <div className='flex items-center'>
@@ -613,9 +646,8 @@ export default function BookingTable() {
                                 </span>
                                 <div className='relative flex items-center'>
                                   <ChevronDownIcon
-                                    className={`h-5 w-5 text-blue-500 group-hover:text-blue-700 transition-all duration-300 ${
-                                      dropdownState.id === booking.id ? 'rotate-180' : ''
-                                    }`}
+                                    className={`h-5 w-5 text-blue-500 group-hover:text-blue-700 transition-all duration-300 ${dropdownState.id === booking.id ? 'rotate-180' : ''
+                                      }`}
                                   />
                                   {/* <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-blue-600 group-hover:w-full transition-all duration-300 ease-out"></span> */}
                                 </div>
@@ -643,11 +675,22 @@ export default function BookingTable() {
                                     View Details
                                   </button>
                                   <button
-                                    className={`flex items-center w-full px-4 py-2 text-sm transition-colors duration-150 ${
-                                      booking.bookingStatus !== 1 || !isAdmin
-                                        ? 'text-gray-400 cursor-not-allowed hover:bg-transparent'
-                                        : 'text-gray-700 hover:bg-blue-50 hover:text-blue-600'
-                                    }`}
+                                    onClick={e => {
+                                      e.stopPropagation()
+                                      setSelectedBookingForExtraBed(booking)
+                                      setExtraBedModalOpen(true)
+                                      setDropdownState({ id: null, x: 0, y: 0 })
+                                    }}
+                                    className='flex items-center w-full px-4 py-2 text-sm text-blue-700 hover:bg-blue-50 hover:text-blue-600 transition-colors'
+                                  >
+                                    <Bed className='w-4 h-4 mr-3' />
+                                    Add / Edit Extra Bed
+                                  </button>
+                                  <button
+                                    className={`flex items-center w-full px-4 py-2 text-sm transition-colors duration-150 ${booking.bookingStatus !== 1 || !isAdmin
+                                      ? 'text-gray-400 cursor-not-allowed hover:bg-transparent'
+                                      : 'text-gray-700 hover:bg-blue-50 hover:text-blue-600'
+                                      }`}
                                     onClick={async e => {
                                       e.stopPropagation()
 
@@ -674,14 +717,11 @@ export default function BookingTable() {
                                     disabled={booking.bookingStatus !== 1 || !isAdmin}
                                   >
                                     <Pencil
-                                      className={`w-4 h-4 mr-3 ${
-                                        booking.bookingStatus !== 1 || !isAdmin ? 'opacity-50' : ''
-                                      }`}
+                                      className={`w-4 h-4 mr-3 ${booking.bookingStatus !== 1 || !isAdmin ? 'opacity-50' : ''
+                                        }`}
                                     />
                                     Edit
-                                    {/* {booking.bookingStatus !== 1 && isAdmin && (
-                                                                        <span className="ml-2 text-xs text-gray-500">(Checkin only)</span>
-                                                                    )} */}
+
                                   </button>
                                   {/* Add Payment Button - Conditionally rendered based on pending balance */}
                                   {showAddPaymentButton && (
@@ -704,11 +744,10 @@ export default function BookingTable() {
                                     </button>
                                   )}
                                   <button
-                                    className={`flex items-center w-full px-4 py-2 text-sm transition-colors duration-150 ${
-                                      booking.bookingStatus === 0 || (!isAdmin && booking.bookingStatus !== 0)
-                                        ? 'text-gray-400 cursor-not-allowed'
-                                        : 'text-red-600 hover:bg-red-50'
-                                    }`}
+                                    className={`flex items-center w-full px-4 py-2 text-sm transition-colors duration-150 ${booking.bookingStatus === 0 || (!isAdmin && booking.bookingStatus !== 0)
+                                      ? 'text-gray-400 cursor-not-allowed'
+                                      : 'text-red-600 hover:bg-red-50'
+                                      }`}
                                     onClick={e => {
                                       e.stopPropagation()
 
@@ -730,9 +769,8 @@ export default function BookingTable() {
                                     disabled={booking.bookingStatus === 0 || !isAdmin}
                                   >
                                     <Trash2
-                                      className={`w-4 h-4 mr-3 ${
-                                        booking.bookingStatus === 0 || !isAdmin ? 'opacity-50' : ''
-                                      }`}
+                                      className={`w-4 h-4 mr-3 ${booking.bookingStatus === 0 || !isAdmin ? 'opacity-50' : ''
+                                        }`}
                                     />
                                     Delete
                                     {/* {booking.bookingStatus === 0 && (
@@ -794,17 +832,16 @@ export default function BookingTable() {
                           {/* Status */}
                           <td className='px-6 py-4 whitespace-nowrap border-b'>
                             <span
-                              className={`px-3 py-1 rounded-full text-xs font-medium ${
-                                booking.bookingStatus === 1 // Checkin
-                                  ? 'bg-green-100 text-green-800'
-                                  : booking.bookingStatus === 0 // Checkout
-                                    ? 'bg-blue-100 text-blue-800'
-                                    : booking.bookingStatus === 2 // Advance
-                                      ? 'bg-yellow-100 text-yellow-800'
-                                      : booking.bookingStatus === 3 // Cancelled
-                                        ? 'bg-red-100 text-red-800'
-                                        : 'bg-gray-100 text-gray-800'
-                              }`}
+                              className={`px-3 py-1 rounded-full text-xs font-medium ${booking.bookingStatus === 1 // Checkin
+                                ? 'bg-green-100 text-green-800'
+                                : booking.bookingStatus === 0 // Checkout
+                                  ? 'bg-blue-100 text-blue-800'
+                                  : booking.bookingStatus === 2 // Advance
+                                    ? 'bg-yellow-100 text-yellow-800'
+                                    : booking.bookingStatus === 3 // Cancelled
+                                      ? 'bg-red-100 text-red-800'
+                                      : 'bg-gray-100 text-gray-800'
+                                }`}
                             >
                               {booking.bookingStatus === 1
                                 ? 'Checkin'
@@ -835,11 +872,10 @@ export default function BookingTable() {
               <button
                 onClick={() => goToPage(currentPage - 1)}
                 disabled={currentPage === 1}
-                className={`px-3 py-1 rounded border ${
-                  currentPage === 1
-                    ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                    : 'bg-white text-gray-800 hover:bg-gray-50'
-                }`}
+                className={`px-3 py-1 rounded border ${currentPage === 1
+                  ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                  : 'bg-white text-gray-800 hover:bg-gray-50'
+                  }`}
               >
                 Previous
               </button>
@@ -858,9 +894,8 @@ export default function BookingTable() {
                   <button
                     key={i}
                     onClick={() => setCurrentPage(pageNum)}
-                    className={`px-3 py-1 rounded border ${
-                      currentPage === pageNum ? 'bg-[#C59F56] text-white' : 'bg-white text-gray-800 hover:bg-gray-50'
-                    }`}
+                    className={`px-3 py-1 rounded border ${currentPage === pageNum ? 'bg-[#C59F56] text-white' : 'bg-white text-gray-800 hover:bg-gray-50'
+                      }`}
                   >
                     {pageNum}
                   </button>
@@ -869,11 +904,10 @@ export default function BookingTable() {
               <button
                 onClick={() => goToPage(currentPage + 1)}
                 disabled={currentPage === totalPages}
-                className={`px-3 py-1 rounded border ${
-                  currentPage === totalPages
-                    ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                    : 'bg-white text-gray-800 hover:bg-gray-50'
-                }`}
+                className={`px-3 py-1 rounded border ${currentPage === totalPages
+                  ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                  : 'bg-white text-gray-800 hover:bg-gray-50'
+                  }`}
               >
                 Next
               </button>
@@ -929,6 +963,17 @@ export default function BookingTable() {
           </div>
         </div>
       )}
+      {extraBedModalOpen && selectedBookingForExtraBed && (
+        <AddExtraBedModal
+          booking={selectedBookingForExtraBed}
+          onClose={() => setExtraBedModalOpen(false)}
+          onSave={data => {
+            setExtraBedModalOpen(false)
+            // refresh bookings list here
+          }}
+        />
+      )}
+
       {editingBooking && selectedBooking && (
         <EditBookingModal
           booking={selectedBooking}

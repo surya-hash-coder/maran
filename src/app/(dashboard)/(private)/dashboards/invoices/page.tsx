@@ -357,328 +357,87 @@ export default function BillingTable() {
         }
     };
 
-    // const handlePrint = async (bookingId: string) => {
-    //     let timeoutId: NodeJS.Timeout | null = null;
-    //     let cleanupExecuted = false;
-    //     let iframe: HTMLIFrameElement | null = null;
-    //     let blobUrl: string | null = null;
-
-    //     const cleanup = () => {
-    //         if (cleanupExecuted) return;
-    //         cleanupExecuted = true;
-
-    //         try {
-    //             if (timeoutId) {
-    //                 clearTimeout(timeoutId);
-    //             }
-
-    //             if (blobUrl) {
-    //                 window.URL.revokeObjectURL(blobUrl);
-    //             }
-
-    //             if (iframe && document.body.contains(iframe)) {
-    //                 document.body.removeChild(iframe);
-    //             }
-    //         } catch (cleanupError) {
-    //             console.warn('Cleanup error:', cleanupError);
-    //         }
-
-    //         setIsLoading(false);
-    //     };
-
-    //     try {
-    //         setDropdownState({ id: null, x: 0, y: 0 });
-    //         setIsLoading(true);
-
-    //         // Overall operation timeout - reduced from 45s to 15s
-    //         timeoutId = setTimeout(() => {
-    //             console.warn('PDF print operation timed out');
-    //             cleanup();
-    //         }, 15000);
-
-    //         const response = await fetch('/api/invoices/pdf', {
-    //             method: 'POST',
-    //             headers: {
-    //                 'Content-Type': 'application/json',
-    //             },
-    //             body: JSON.stringify({ bookingId }),
-    //         });
-
-    //         if (!response.ok) {
-    //             const errorText = await response.text();
-    //             throw new Error(`Failed to generate PDF: ${response.status} - ${errorText}`);
-    //         }
-
-    //         const blob = await response.blob();
-
-    //         if (blob.size === 0) {
-    //             throw new Error('Generated PDF is empty');
-    //         }
-
-    //         blobUrl = window.URL.createObjectURL(blob);
-    //         iframe = document.createElement('iframe');
-
-    //         iframe.style.position = 'absolute';
-    //         iframe.style.left = '-9999px';
-    //         iframe.style.top = '-9999px';
-    //         iframe.style.width = '1px';
-    //         iframe.style.height = '1px';
-    //         iframe.style.border = 'none';
-    //         iframe.src = blobUrl;
-
-    //         document.body.appendChild(iframe);
-
-    //         // Improved print handlers with better cancel detection
-    //         const setupPrintHandlers = () => {
-    //             let printHandled = false;
-    //             let printDialogOpened = false;
-    //             let dialogOpenTime = 0;
-
-    //             // Clear the main timeout since we're setting up print-specific timeouts
-    //             if (timeoutId) {
-    //                 clearTimeout(timeoutId);
-    //                 timeoutId = null;
-    //             }
-
-    //             const handlePrintComplete = () => {
-    //                 if (printHandled) return;
-    //                 printHandled = true;
-
-    //                 // Remove all listeners
-    //                 window.removeEventListener('afterprint', handleAfterPrint);
-    //                 window.removeEventListener('beforeprint', handleBeforePrint);
-    //                 window.removeEventListener('focus', handleWindowFocus);
-    //                 document.removeEventListener('visibilitychange', handleVisibilityChange);
-
-    //                 cleanup();
-    //             };
-
-    //             const handleAfterPrint = () => {
-    //                 console.log('After print event detected');
-    //                 handlePrintComplete();
-    //             };
-
-    //             const handleBeforePrint = () => {
-    //                 console.log('Before print event detected');
-    //                 printDialogOpened = true;
-    //                 dialogOpenTime = Date.now();
-    //             };
-
-    //             // Enhanced focus handler with timing detection
-    //             const handleWindowFocus = () => {
-    //                 if (printHandled) return;
-
-    //                 // If dialog was opened, check timing to detect cancel vs print completion
-    //                 if (printDialogOpened) {
-    //                     const dialogDuration = Date.now() - dialogOpenTime;
-
-    //                     // If dialog was closed very quickly (< 1 second), likely cancelled
-    //                     // If longer, user probably printed or took time to decide
-    //                     setTimeout(() => {
-    //                         if (!printHandled) {
-    //                             console.log(`Print dialog was open for ${dialogDuration}ms, cleaning up`);
-    //                             handlePrintComplete();
-    //                         }
-    //                     }, dialogDuration < 1000 ? 100 : 1000);
-    //                 } else {
-    //                     // No beforeprint detected, might be mobile or different browser behavior
-    //                     setTimeout(() => {
-    //                         if (!printHandled) {
-    //                             console.log('Focus returned without beforeprint, cleaning up');
-    //                             handlePrintComplete();
-    //                         }
-    //                     }, 500);
-    //                 }
-    //             };
-
-    //             // Enhanced visibility change handler
-    //             const handleVisibilityChange = () => {
-    //                 if (printHandled || document.visibilityState !== 'visible') return;
-
-    //                 setTimeout(() => {
-    //                     if (!printHandled) {
-    //                         console.log('Visibility change detected, cleaning up');
-    //                         handlePrintComplete();
-    //                     }
-    //                 }, 800);
-    //             };
-
-    //             // Set up event listeners
-    //             window.addEventListener('afterprint', handleAfterPrint);
-    //             window.addEventListener('beforeprint', handleBeforePrint);
-    //             window.addEventListener('focus', handleWindowFocus);
-    //             document.addEventListener('visibilitychange', handleVisibilityChange);
-
-    //             // Reduced fallback timeout - if nothing happens in 10 seconds, assume cancelled
-    //             setTimeout(() => {
-    //                 if (!printHandled) {
-    //                     console.warn('Print operation timeout (10s), assuming cancelled');
-    //                     handlePrintComplete();
-    //                 }
-    //             }, 10000);
-    //         };
-
-    //         // Wait for iframe to load, then trigger print
-    //         iframe.onload = () => {
-    //             try {
-    //                 setupPrintHandlers();
-
-    //                 // Small delay to ensure PDF is fully rendered
-    //                 setTimeout(() => {
-    //                     try {
-    //                         const iframeWindow = iframe?.contentWindow;
-    //                         if (iframeWindow) {
-    //                             iframeWindow.focus();
-    //                             iframeWindow.print();
-    //                         } else {
-    //                             throw new Error('Cannot access iframe content');
-    //                         }
-    //                     } catch (printError) {
-    //                         console.error('Print trigger error:', printError);
-    //                         // Fallback: open in new window
-    //                         const printWindow = window.open(blobUrl!, '_blank');
-    //                         if (printWindow) {
-    //                             printWindow.onload = () => {
-    //                                 printWindow.print();
-    //                                 // Shorter timeout for new window approach
-    //                                 setTimeout(() => {
-    //                                     try {
-    //                                         printWindow.close();
-    //                                     } catch (e) {
-    //                                         // Ignore close errors
-    //                                     }
-    //                                     cleanup();
-    //                                 }, 5000);
-    //                             };
-    //                         } else {
-    //                             throw new Error('Failed to open print window');
-    //                         }
-    //                     }
-    //                 }, 500);
-
-    //             } catch (setupError) {
-    //                 console.error('Print setup error:', setupError);
-    //                 cleanup();
-    //             }
-    //         };
-
-    //         // Handle iframe load errors
-    //         iframe.onerror = () => {
-    //             console.error('Failed to load PDF in iframe');
-    //             cleanup();
-    //         };
-
-    //         // Fallback if iframe doesn't load - reduced timeout
-    //         setTimeout(() => {
-    //             if (!iframe?.contentDocument?.readyState || iframe.contentDocument.readyState !== 'complete') {
-    //                 console.warn('Iframe load timeout, using window.open fallback');
-    //                 try {
-    //                     const printWindow = window.open(blobUrl!, '_blank');
-    //                     if (printWindow) {
-    //                         printWindow.onload = () => {
-    //                             printWindow.print();
-    //                             setTimeout(() => {
-    //                                 cleanup();
-    //                             }, 3000);
-    //                         };
-    //                     }
-    //                 } catch (fallbackError) {
-    //                     console.error('Fallback print method failed:', fallbackError);
-    //                     cleanup();
-    //                 }
-    //             }
-    //         }, 8000); // Reduced from 10s to 8s
-
-    //     } catch (error) {
-    //         console.error('Error printing PDF:', error);
-
-    //         const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
-    //         alert(`Failed to print invoice: ${errorMessage}. Please try again.`);
-
-    //         cleanup();
-    //     }
-    // };
     const handlePrint = async (bookingId: string) => {
-    let timeoutId: NodeJS.Timeout | null = null;
-    let cleanupExecuted = false;
+        let timeoutId: NodeJS.Timeout | null = null;
+        let cleanupExecuted = false;
 
-    const cleanup = () => {
-        if (cleanupExecuted) return;
-        cleanupExecuted = true;
+        const cleanup = () => {
+            if (cleanupExecuted) return;
+            cleanupExecuted = true;
 
-        if (timeoutId) {
-            clearTimeout(timeoutId);
-        }
-        setIsLoading(false);
-    };
+            if (timeoutId) {
+                clearTimeout(timeoutId);
+            }
+            setIsLoading(false);
+        };
 
-    try {
-        setDropdownState({ id: null, x: 0, y: 0 });
-        setIsLoading(true);
+        try {
+            setDropdownState({ id: null, x: 0, y: 0 });
+            setIsLoading(true);
 
-        // Overall operation timeout
-        timeoutId = setTimeout(() => {
-            console.warn('HTML operation timed out');
+            // Overall operation timeout
+            timeoutId = setTimeout(() => {
+                console.warn('HTML operation timed out');
+                cleanup();
+            }, 30000);
+
+            // Fetch HTML instead of PDF
+            const response = await fetch('/api/invoices/html', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ bookingId }),
+            });
+
+            if (!response.ok) {
+                const errorText = await response.text();
+                throw new Error(`Failed to generate invoice: ${response.status} - ${errorText}`);
+            }
+
+            // Get HTML content
+            const htmlContent = await response.text();
+
+            if (!htmlContent || htmlContent.trim().length === 0) {
+                throw new Error('Generated HTML is empty');
+            }
+
+            // Create a blob with the HTML content
+            const blob = new Blob([htmlContent], { type: 'text/html; charset=utf-8' });
+            const blobUrl = window.URL.createObjectURL(blob);
+
+            // Open HTML in new tab
+            const newTab = window.open(blobUrl, '_blank');
+
+            if (!newTab) {
+                // If popup is blocked, fallback to download
+                const a = document.createElement('a');
+                a.href = blobUrl;
+                a.download = `invoice-${bookingId}.html`;
+                a.style.display = 'none';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+
+                toast.info('Popup blocked. HTML invoice downloaded instead.');
+            } else {
+                // Clean up the blob URL after a delay (to allow the new tab to load)
+                setTimeout(() => {
+                    window.URL.revokeObjectURL(blobUrl);
+                }, 5000);
+            }
+
             cleanup();
-        }, 30000);
 
-        // Fetch HTML instead of PDF
-        const response = await fetch('/api/invoices/html', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({ bookingId }),
-        });
+        } catch (error) {
+            console.error('Error opening invoice:', error);
 
-        if (!response.ok) {
-            const errorText = await response.text();
-            throw new Error(`Failed to generate invoice: ${response.status} - ${errorText}`);
+            const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+            toast.error(`Failed to open invoice: ${errorMessage}`);
+
+            cleanup();
         }
-
-        // Get HTML content
-        const htmlContent = await response.text();
-
-        if (!htmlContent || htmlContent.trim().length === 0) {
-            throw new Error('Generated HTML is empty');
-        }
-
-        // Create a blob with the HTML content
-        const blob = new Blob([htmlContent], { type: 'text/html; charset=utf-8' });
-        const blobUrl = window.URL.createObjectURL(blob);
-
-        // Open HTML in new tab
-        const newTab = window.open(blobUrl, '_blank');
-        
-        if (!newTab) {
-            // If popup is blocked, fallback to download
-            const a = document.createElement('a');
-            a.href = blobUrl;
-            a.download = `invoice-${bookingId}.html`;
-            a.style.display = 'none';
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            
-            toast.info('Popup blocked. HTML invoice downloaded instead.');
-        } else {
-            // Clean up the blob URL after a delay (to allow the new tab to load)
-            setTimeout(() => {
-                window.URL.revokeObjectURL(blobUrl);
-            }, 5000);
-        }
-
-        cleanup();
-
-    } catch (error) {
-        console.error('Error opening invoice:', error);
-
-        const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
-        toast.error(`Failed to open invoice: ${errorMessage}`);
-        
-        cleanup();
-    }
-};
+    };
 
 
     useEffect(() => {

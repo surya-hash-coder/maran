@@ -232,30 +232,31 @@ export default function BookingPage() {
     fetchRoomsByFloor()
   }, [checkInDate, checkInTime, ready])
 
+  // Build an exact instant from IST inputs, independent of the browser's timezone.
+  // dateStr = 'YYYY-MM-DD', timeStr = 'HH:mm'
+  const istToInstant = (dateStr, timeStr) => new Date(`${dateStr}T${timeStr}:00+05:30`)
+
   useEffect(() => {
-    async function fetchreuest() {
-      // Convert local date to UTC ISO string
-      const localDate = new Date(checkInDate)
-      const utcDate = new Date(
-        Date.UTC(
-          localDate.getFullYear(),
-          localDate.getMonth(),
-          localDate.getDate(),
-          localDate.getHours(),
-          localDate.getMinutes(),
-          localDate.getSeconds()
-        )
-      )
-      const utcISOString = utcDate.toISOString()
+    if (!checkInDate) return
+
+    const controller = new AbortController()
+
+    async function fetchRequests() {
       try {
         setisLoading(true)
-        const url = `/api/request-booking/check?date=${encodeURIComponent(getCheckInDateTime().toISOString())}${
-          requestbookid ? `&exclude=${requestbookid}` : ''
-        }`
 
-        const response = await fetch(url)
+        // getCheckInDateTime() must return the real check-in instant (IST date + IST time).
+        // If you keep the date and time as strings, use istToInstant(dateStr, timeStr) instead.
+        const params = new URLSearchParams({ date: getCheckInDateTime().toISOString() })
+        if (requestbookid) params.set('exclude', String(requestbookid))
+
+        const response = await fetch(`/api/request-booking/check?${params.toString()}`, {
+          signal: controller.signal,
+          cache: 'no-store'
+        })
+        if (!response.ok) throw new Error(`Request failed: ${response.status}`)
         const data = await response.json()
-        console.log('request booking data with payments', data)
+
         setRequest(data.totalRooms)
         setRequestDetail(data.bookings)
         setrequestAvailability({
@@ -272,22 +273,20 @@ export default function BookingPage() {
             ismmt: booking.ismmt,
             phoneNumber: booking.phoneNumber,
             rooms: booking.rooms || [],
-            payments: booking.payments || [], // Include payments
+            payments: booking.payments || [],
             totalPaid: booking.totalPaid || 0,
             hasPayments: booking.hasPayments || false
           }))
         })
       } catch (error) {
-        console.log('error in request booking', error)
+        if (error.name !== 'AbortError') console.error('error in request booking', error)
       } finally {
-        setisLoading(false)
+        if (!controller.signal.aborted) setisLoading(false)
       }
     }
 
-    if (checkInDate) {
-      console.log('checkin (UTC)', new Date(checkInDate).toISOString())
-      fetchreuest()
-    }
+    fetchRequests()
+    return () => controller.abort() // ignore stale responses when date/time changes quickly
   }, [checkInDate, checkInTime, requestbookid])
 
   const toggleAccordion = index => {

@@ -328,6 +328,7 @@ export const PUT = withLogger(async (req: NextRequest) => {
               const updateData = {
                 ...(p.amount !== undefined && { amount: p.amount }),
                 ...(p.method !== undefined && { method: p.method }),
+                ...(p.date !== undefined && { date: new Date(p.date) }),
                 ...(p.note !== undefined && { note: p.note }),
                 ...(p.transactionid !== undefined && { transactionid: p.transactionid })
               }

@@ -189,6 +189,7 @@ export const POST = withLogger(async (req: NextRequest) => {
     throw error
   }
 })
+
 // UPDATE booking and related rooms with complete room change functionality
 export const PUT = withLogger(async (request: NextRequest) => {
   try {

@@ -9,10 +9,8 @@ import { format, startOfMonth, endOfMonth } from 'date-fns';
 
 export default function CustomerReportPage() {
   const today = new Date();
-  
   const [startDate, setStartDate] = useState<Date | null>(startOfMonth(today));
   const [endDate, setEndDate] = useState<Date | null>(endOfMonth(today));
-  
   const [searchTerm, setSearchTerm] = useState('');
   const [data, setData] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
@@ -63,10 +61,10 @@ export default function CustomerReportPage() {
     worksheet.getRow(1).fill = {
       type: 'pattern',
       pattern: 'solid',
-      fgColor: { argb: 'FF2563EB' }, 
+      fgColor: { argb: 'FF2563EB' },
     };
 
-    const sortedData = [...data].sort((a, b) => 
+    const sortedData = [...data].sort((a, b) =>
       new Date(a.rawDate).getTime() - new Date(b.rawDate).getTime()
     );
 
@@ -79,16 +77,16 @@ export default function CustomerReportPage() {
 
       if (rowMonthStr !== currentMonthStr) {
         currentMonthStr = rowMonthStr;
-        
+
         // Merged across 6 columns now (A to F)
         const dividerRow = worksheet.addRow([currentMonthStr]);
         worksheet.mergeCells(`A${dividerRow.number}:F${dividerRow.number}`);
-        
+
         dividerRow.font = { bold: true, size: 12, color: { argb: 'FF000000' } };
         dividerRow.fill = {
           type: 'pattern',
           pattern: 'solid',
-          fgColor: { argb: 'FFF3F4F6' }, 
+          fgColor: { argb: 'FFF3F4F6' },
         };
         dividerRow.alignment = { vertical: 'middle', horizontal: 'left' };
       }
@@ -114,8 +112,8 @@ export default function CustomerReportPage() {
     window.URL.revokeObjectURL(url);
   };
 
-  const filteredData = data.filter(row => 
-    row.name?.toLowerCase().includes(searchTerm.toLowerCase()) || 
+  const filteredData = data.filter(row =>
+    row.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
     row.phone?.includes(searchTerm)
   );
 
@@ -145,7 +143,7 @@ export default function CustomerReportPage() {
             />
           </div>
 
-          <button 
+          <button
             onClick={generateReport}
             disabled={loading}
             className="bg-blue-600 text-white px-8 py-2 rounded-lg hover:bg-blue-700 disabled:bg-blue-300 h-[40px] font-medium transition-colors"
@@ -157,9 +155,9 @@ export default function CustomerReportPage() {
         <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden w-full">
           <div className="p-4 flex flex-wrap justify-between items-center gap-4 border-b border-gray-100">
             <div className="flex flex-1 gap-2 max-w-2xl">
-              <input 
-                type="text" 
-                placeholder="Search by name or phone number" 
+              <input
+                type="text"
+                placeholder="Search by name or phone number"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none focus:border-blue-500"
@@ -168,9 +166,9 @@ export default function CustomerReportPage() {
                 Search
               </button>
             </div>
-            
+
             <div className="flex gap-2">
-              <button 
+              <button
                 onClick={downloadExcel}
                 className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 flex items-center gap-2 font-medium"
               >

@@ -638,11 +638,17 @@ export const GET = withLogger(async (req: NextRequest) => {
     const customerId = searchParams.get('customerId') || ''
     const roomNumber = searchParams.get('roomNumber') || ''
     const statusFilter = searchParams.get('status') || ''
-
+    const search = searchParams.get('search')?.trim() || ''
     let where: any = {
       status: true // Only active bookings
     }
-
+    if (search) {
+      where.OR = [
+        { bookingref: { contains: search } },
+        { customer: { name: { contains: search } } },
+        { customer: { phoneNumber: { contains: search } } }
+      ]
+    }
     // Date range filter
     if (startDateParam || endDateParam) {
       const startDate = startDateParam ? new Date(startDateParam) : new Date(0)
@@ -734,7 +740,7 @@ export const GET = withLogger(async (req: NextRequest) => {
                 }
               },
               bookedPrice: true,
-              tax: true,
+              tax: true
             }
           },
           payments: {
@@ -757,15 +763,9 @@ export const GET = withLogger(async (req: NextRequest) => {
       const roomNumbers = booking.bookedRooms.map(br => br.room.roomNumber)
       const roomTypes = [...new Set(booking.bookedRooms.map(br => br.room.type.name))]
       const paymentTotal = booking.payments.reduce((sum, p) => sum + Number(p.amount), 0)
-      const totalRoomAmount = booking.bookedRooms.reduce(
-        (sum, room) => sum + Number(room.bookedPrice),
-        0
-      )
+      const totalRoomAmount = booking.bookedRooms.reduce((sum, room) => sum + Number(room.bookedPrice), 0)
 
-      const taxAmount = booking.bookedRooms.reduce(
-        (sum, room) => sum + Number(room.tax ?? 0),
-        0
-      )
+      const taxAmount = booking.bookedRooms.reduce((sum, room) => sum + Number(room.tax ?? 0), 0)
 
       const totalAmount = totalRoomAmount + taxAmount
 
