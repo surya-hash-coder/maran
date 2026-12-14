@@ -6,15 +6,24 @@ import path from 'path'
 import fs from 'fs'
 import { parseISO } from 'date-fns'
 import { withLogger } from '@/libs/withlogger'
-let puppeteer: any
-let chromium: any
 const isVercel = !!process.env.VERCEL
 
-if (isVercel) {
-  puppeteer = require('puppeteer-core')
-  chromium = require('@sparticuz/chromium')
-} else {
-  puppeteer = require('puppeteer')
+const loadPdfDependencies = async () => {
+  if (isVercel) {
+    const [puppeteerModule, chromiumModule] = await Promise.all([
+      import('puppeteer-core'),
+      import('@sparticuz/chromium')
+    ])
+
+    return {
+      isVercel: true as const,
+      puppeteer: puppeteerModule.default,
+      chromium: chromiumModule.default
+    }
+  }
+
+  const puppeteerModule = await import('puppeteer')
+  return { isVercel: false as const, puppeteer: puppeteerModule.default }
 }
 
 // You can use your existing types/interfaces (HotelInfo, CustomerInfo, InvoiceData, etc.)
@@ -809,7 +818,7 @@ function generateHTML(invoice: InvoiceData): string {
     </style>
 </head>
 
-<body onload="window.print()">
+<body>
   <div class="invoice-container">
         <div class="content-wrapper">
    <div class="header-section">
@@ -1019,22 +1028,23 @@ export const POST = withLogger(async (req: NextRequest) => {
     }
     // return NextResponse.json({ data: invoice }, { status: 200 })
     const htmlContent = generateHTML(invoice)
+    const pdfDependencies = await loadPdfDependencies()
     let browser
-    if (isVercel) {
-      browser = await puppeteer.launch({
-        args: [...chromium.args, '--no-sandbox', '--disable-setuid-sandbox'],
-        executablePath: await chromium.executablePath(),
+    if (pdfDependencies.isVercel) {
+      browser = await pdfDependencies.puppeteer.launch({
+        args: [...pdfDependencies.chromium.args, '--no-sandbox', '--disable-setuid-sandbox'],
+        executablePath: await pdfDependencies.chromium.executablePath(),
         headless: true
       })
     } else {
-      browser = await puppeteer.launch({
+      browser = await pdfDependencies.puppeteer.launch({
         headless: true,
         args: ['--no-sandbox', '--disable-setuid-sandbox']
       })
     }
 
     const page = await browser.newPage()
-    await page.setContent(htmlContent, { waitUntil: 'networkidle0' })
+    await page.setContent(htmlContent, { waitUntil: 'load' })
 
     const pdfBuffer = await page.pdf({
       format: 'A4',
@@ -1043,10 +1053,12 @@ export const POST = withLogger(async (req: NextRequest) => {
     })
 
     const formattedInvoiceId = invoice.invoiceid.replace(/[\\/:*?"<>|/]/g, '-');
+    const pdfArrayBuffer = new ArrayBuffer(pdfBuffer.byteLength)
+    new Uint8Array(pdfArrayBuffer).set(pdfBuffer)
 
     await browser.close()
 
-    return new NextResponse(pdfBuffer, {
+    return new NextResponse(pdfArrayBuffer, {
       status: 200,
       headers: {
         'Content-Type': 'application/pdf',

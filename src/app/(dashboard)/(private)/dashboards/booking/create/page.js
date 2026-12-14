@@ -36,9 +36,9 @@ export default function BookingPage() {
   const [paymentMethods, setPaymentMethods] = useState([])
   const [selectedMethod, setSelectedMethod] = useState(null)
   const [checkInTime, setCheckInTime] = useState(() => {
-    const initialCheckIn = new Date(now)
-    return `${String(initialCheckIn.getHours()).padStart(2, '0')}:${String(initialCheckIn.getMinutes()).padStart(2, '0')}`
-  })
+  const initialCheckIn = toZonedTime(new Date(), INDIA_TIMEZONE)
+  return `${String(initialCheckIn.getHours()).padStart(2, '0')}:${String(initialCheckIn.getMinutes()).padStart(2, '0')}`
+})
 
   const isToday = checkInDate.toDateString() === new Date().toDateString()
   const [rooms, setRooms] = useState([])
@@ -190,12 +190,16 @@ export default function BookingPage() {
     fetchBookingOptions()
   }, [])
 
-  const handleStayChange = e => {
-    const inputValue = e.target.value
-    if (inputValue === '') {
-      setstay('')
-      return
-    }
+ const handleStayChange = e => {
+  const inputValue = e.target.value
+  if (inputValue === '') {
+    setstay(0) // Or keep it 1, but don't make it a string
+    return
+  }
+  if (/^[1-9]\d*$/.test(inputValue)) {
+    setstay(parseInt(inputValue, 10))
+  }
+}
 
     if (/^[1-9]\d*$/.test(inputValue)) {
       const numericValue = parseInt(inputValue, 10)
@@ -436,17 +440,18 @@ export default function BookingPage() {
       // checkIn.setHours(Number(hours), Number(minutes), 0, 0)
 
       function formatISTLocalDateTime(date) {
-        return [
-          date.getFullYear(),
-          String(date.getMonth() + 1).padStart(2, '0'),
-          String(date.getDate()).padStart(2, '0'),
-          'T',
-          String(date.getHours()).padStart(2, '0'),
-          ':',
-          String(date.getMinutes()).padStart(2, '0'),
-          ':00.000'
-        ].join('')
-      }
+  const istDate = toZonedTime(date, 'Asia/Kolkata');
+  return [
+    istDate.getFullYear(),
+    String(istDate.getMonth() + 1).padStart(2, '0'),
+    String(istDate.getDate()).padStart(2, '0'),
+    'T',
+    String(istDate.getHours()).padStart(2, '0'),
+    ':',
+    String(istDate.getMinutes()).padStart(2, '0'),
+    ':00.000'
+  ].join('')
+}
       // ==== 3. CONSTRUCT PAYLOAD ====
       const constructFormDataPayload = () => {
         const formData = new FormData()
@@ -1695,4 +1700,4 @@ export default function BookingPage() {
       </div>
     </Suspense>
   )
-}
+

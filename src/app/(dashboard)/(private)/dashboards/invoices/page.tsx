@@ -375,14 +375,12 @@ export default function BillingTable() {
             setDropdownState({ id: null, x: 0, y: 0 });
             setIsLoading(true);
 
-            // Overall operation timeout
             timeoutId = setTimeout(() => {
-                console.warn('HTML operation timed out');
+                console.warn('PDF print operation timed out');
                 cleanup();
             }, 30000);
 
-            // Fetch HTML instead of PDF
-            const response = await fetch('/api/invoices/html', {
+            const response = await fetch('/api/invoices/pdf', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -392,48 +390,47 @@ export default function BillingTable() {
 
             if (!response.ok) {
                 const errorText = await response.text();
-                throw new Error(`Failed to generate invoice: ${response.status} - ${errorText}`);
+                throw new Error(`Failed to generate PDF: ${response.status} - ${errorText}`);
             }
 
-            // Get HTML content
-            const htmlContent = await response.text();
+            const pdfBlob = await response.blob();
 
-            if (!htmlContent || htmlContent.trim().length === 0) {
-                throw new Error('Generated HTML is empty');
+            if (pdfBlob.size === 0) {
+                throw new Error('Generated PDF is empty');
             }
 
-            // Create a blob with the HTML content
-            const blob = new Blob([htmlContent], { type: 'text/html; charset=utf-8' });
-            const blobUrl = window.URL.createObjectURL(blob);
+            const blobUrl = window.URL.createObjectURL(pdfBlob);
 
-            // Open HTML in new tab
             const newTab = window.open(blobUrl, '_blank');
 
             if (!newTab) {
-                // If popup is blocked, fallback to download
                 const a = document.createElement('a');
                 a.href = blobUrl;
-                a.download = `invoice-${bookingId}.html`;
+                a.download = `invoice-${bookingId}.pdf`;
                 a.style.display = 'none';
                 document.body.appendChild(a);
                 a.click();
                 document.body.removeChild(a);
 
-                toast.info('Popup blocked. HTML invoice downloaded instead.');
+                toast.info('Popup blocked. PDF invoice downloaded instead.');
             } else {
-                // Clean up the blob URL after a delay (to allow the new tab to load)
+                newTab.addEventListener('load', () => {
+                    newTab.focus();
+                    newTab.print();
+                }, { once: true });
+
                 setTimeout(() => {
                     window.URL.revokeObjectURL(blobUrl);
-                }, 5000);
+                }, 60000);
             }
 
             cleanup();
 
         } catch (error) {
-            console.error('Error opening invoice:', error);
+            console.error('Error printing invoice:', error);
 
             const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
-            toast.error(`Failed to open invoice: ${errorMessage}`);
+            toast.error(`Failed to print invoice: ${errorMessage}`);
 
             cleanup();
         }

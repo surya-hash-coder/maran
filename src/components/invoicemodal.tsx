@@ -205,6 +205,11 @@ const EditInvoiceModal: React.FC<EditInvoiceModalProps> = ({ isOpen, onClose, bo
     }))
   }
 
+  const handleExtraBedChange = (roomIndex: number, value: number) => {
+    const extraBeds = Math.max(0, Number.isInteger(value) ? value : 0)
+    handleRoomChange(roomIndex, 'extraBeds', extraBeds)
+  }
+
   const handlePaymentChange = (paymentIndex: number, field: keyof Payment, value: any) => {
     setFormData(prev => ({
       ...prev,
@@ -401,6 +406,38 @@ const EditInvoiceModal: React.FC<EditInvoiceModalProps> = ({ isOpen, onClose, bo
                               value={room.tax || ''}
                               className='w-full pl-10 p-2 text-sm border border-gray-300 rounded-lg bg-gray-50'
                             />
+                          </div>
+                        </div>
+                        <div className='space-y-1'>
+                          <label className='block text-xs font-medium text-gray-600'>Extra Beds</label>
+                          <div className='flex items-center gap-2'>
+                            <button
+                              type='button'
+                              onClick={() => handleExtraBedChange(index, Number(room.extraBeds || 0) - 1)}
+                              disabled={Number(room.extraBeds || 0) <= 0}
+                              className='w-9 h-9 flex items-center justify-center rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed font-bold'
+                              aria-label={`Remove extra bed from room ${room.room?.roomNumber}`}
+                            >
+                              -
+                            </button>
+                            <input
+                              type='number'
+                              min='0'
+                              step='1'
+                              value={room.extraBeds || 0}
+                              onChange={e => handleExtraBedChange(index, parseInt(e.target.value, 10))}
+                              onWheel={e => (e.target as HTMLInputElement).blur()}
+                              className='w-full min-w-14 p-2 text-sm text-center border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500'
+                              aria-label={`Extra beds for room ${room.room?.roomNumber}`}
+                            />
+                            <button
+                              type='button'
+                              onClick={() => handleExtraBedChange(index, Number(room.extraBeds || 0) + 1)}
+                              className='w-9 h-9 flex items-center justify-center rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 font-bold'
+                              aria-label={`Add extra bed to room ${room.room?.roomNumber}`}
+                            >
+                              +
+                            </button>
                           </div>
                         </div>
                         {room.extraBeds > 0 && (

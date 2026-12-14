@@ -40,7 +40,8 @@ import {
   BarChart,
   Calendar,
   Building,
-  CalendarClock
+  CalendarClock,
+    FileSpreadsheet
 } from 'lucide-react'
 
 type RenderExpandIconProps = {
@@ -255,6 +256,26 @@ const VerticalMenu = ({ scrollMenu }: Props) => {
             >
               Customers
             </MenuItem>
+
+                          <MenuItem
+                icon={<FileSpreadsheet size={18} />} // <-- Add this new MenuItem block
+                href='/dashboards/customer-reports'
+                activeUrl='/dashboards/customer-reports'
+                exactMatch={false}
+              >
+                Customer Report
+              </MenuItem>
+
+                          <MenuItem
+                icon={<TrendingUp size={18} />}
+                href='/dashboards/report'
+                activeUrl='/dashboards/report'
+                exactMatch={false}
+              >
+                General Report
+              </MenuItem>
+
+              
 
             <MenuItem
               icon={<FileText size={18} />}

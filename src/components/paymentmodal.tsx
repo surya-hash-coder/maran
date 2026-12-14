@@ -49,7 +49,8 @@ export default function PaymentModal({
   onClose,
   onPaymentSuccess
 }: PaymentModalProps) {
-  const [amount, setAmount] = useState<number>(0)
+  const [amount, setAmount] = useState('')
+  const paymentAmount = Number(amount) || 0
   const [method, setMethod] = useState<string>('CASH')
   const [note, setNote] = useState<string>('')
   const [trans, settrans] = useState<string>('')
@@ -59,7 +60,7 @@ export default function PaymentModal({
 
   useEffect(() => {
     if (isOpen) {
-      setAmount(0)
+      setAmount('')
       setMethod('CASH')
       setNote('')
       settrans('')
@@ -88,11 +89,11 @@ export default function PaymentModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
-    if (!amount || amount <= 0) {
+    if (paymentAmount <= 0) {
       setError('Amount must be greater than 0')
       return
     }
-    if (amount > max) {
+    if (paymentAmount > max) {
       setError(`Amount must not exceed ₹${max}`)
       return
     }
@@ -110,7 +111,7 @@ export default function PaymentModal({
     try {
       const payload = {
         bookingId,
-        amount: Number(amount),
+        amount: paymentAmount,
         method: convertPaymentMethodToNumber(method),
         transact: trans,
         note: note.trim(),
@@ -295,13 +296,15 @@ export default function PaymentModal({
                       <IndianRupee className='h-4 w-4 text-gray-400' />
                     </div>
                     <input
-                      type='number'
-                      value={amount || ''}
-                      max={max}
+                      type='text'
+                      inputMode='decimal'
+                      value={amount}
                       onChange={e => {
-                        const inputValue = Number(e.target.value)
-                        const clampedValue = inputValue > max ? max : inputValue
-                        setAmount(clampedValue)
+                        const value = e.target.value
+                        if (!/^\d*\.?\d*$/.test(value)) return
+
+                        const inputValue = Number(value)
+                        setAmount(inputValue > max ? String(max) : value)
                       }}
                       placeholder={`Up to ₹${max}`}
                       className='w-full pl-9 pr-16 py-2.5 border rounded-lg border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white text-sm'
@@ -312,7 +315,7 @@ export default function PaymentModal({
                     </div>
                   </div>
                   <p className='mt-1 text-xs text-gray-500'>
-                    Balance after: <span className='font-medium text-gray-700'>₹{max - amount}</span>
+                    Balance after: <span className='font-medium text-gray-700'>₹{max - paymentAmount}</span>
                   </p>
                 </div>
 
@@ -436,7 +439,7 @@ export default function PaymentModal({
                   ) : (
                     <>
                       <Wallet className='w-4 h-4 mr-2' />
-                      Pay ₹{amount || '0'}
+                      Pay ₹{paymentAmount || '0'}
                     </>
                   )}
                 </button>
